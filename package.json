@@ -15,7 +15,7 @@
     "prepare": "scripts/install-hooks.sh",
     "python": "scripts/python-check.sh",
     "test": "vitest run --coverage",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p honcho-browser",
     "build:check": "scripts/build.sh --check"
   },
   "devDependencies": {

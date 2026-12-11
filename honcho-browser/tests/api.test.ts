@@ -1,0 +1,36 @@
+import { describe, expect, it } from 'vitest'
+
+import { parsePeers, parseWorkspaces } from '../src/api.ts'
+
+describe(parseWorkspaces, () => {
+  it('reads each workspace, with or without a default peer, and rejects a malformed one', () => {
+    const workspaces = parseWorkspaces({
+      workspaces: [
+        { key: 'a', label: 'default', defaultPeer: 'sam' },
+        { key: 'b', label: 'coder', defaultPeer: null },
+      ],
+    })
+    expect(workspaces.map((w) => w.defaultPeer)).toStrictEqual(['sam', undefined])
+    for (const data of [
+      null,
+      {},
+      { workspaces: [{ key: 'a' }] },
+      { workspaces: [{ label: 'a' }] },
+    ]) {
+      expect(() => parseWorkspaces(data)).toThrow(TypeError)
+    }
+  })
+})
+
+describe(parsePeers, () => {
+  it("reads the peers' IDs and the next cursor, and rejects a malformed page", () => {
+    expect(parsePeers({ peers: [{ id: 'sam' }], nextCursor: 'c2' })).toStrictEqual({
+      peers: ['sam'],
+      nextCursor: 'c2',
+    })
+    expect(parsePeers({ peers: [], nextCursor: null }).nextCursor).toBeUndefined()
+    for (const data of [{ peers: 'sam' }, { peers: [{ name: 'sam' }] }]) {
+      expect(() => parsePeers(data)).toThrow(TypeError)
+    }
+  })
+})

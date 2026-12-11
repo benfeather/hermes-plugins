@@ -1,0 +1,152 @@
+// @vitest-environment happy-dom
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { beforeEach, describe, expect, it } from 'vitest'
+
+import { MemoryPage } from '../src/memory-page.tsx'
+import { fakeBackend } from './support/fake-backend.ts'
+import type { FakeWorkspace } from './support/fake-backend.ts'
+
+const shared: FakeWorkspace = {
+  key: 'w1',
+  label: 'default, coder',
+  defaultPeer: 'sam',
+  peers: ['sam', 'hermes', 'coder'],
+}
+const other: FakeWorkspace = { key: 'w2', label: 'work', defaultPeer: 'ben', peers: ['ben', 'bot'] }
+
+const picker = (name: string): HTMLElement => screen.getByRole('group', { name })
+const chosen = (name: string): string | null =>
+  within(picker(name)).getByRole('combobox').textContent
+// Waits until a picker offers exactly these choices, once its list has loaded
+const offers = (name: string, choices: readonly string[]): Promise<void> =>
+  waitFor(() => {
+    const shown = within(picker(name)).queryAllByRole('option')
+    expect(shown.map((option) => option.textContent)).toStrictEqual(choices)
+  })
+const selectedTab = (): string | null => screen.getByRole('tab', { selected: true }).textContent
+
+function open(hash = ''): ReturnType<typeof fakeBackend> {
+  window.history.replaceState(null, '', `/${hash}`)
+  const backend = fakeBackend([shared, other])
+  render(<MemoryPage rest={backend.rest} />)
+  return backend
+}
+
+// Unmounts the page and opens it again at the current URL, as a reload does
+function reload(backend: ReturnType<typeof fakeBackend>): void {
+  cleanup()
+  render(<MemoryPage rest={backend.rest} />)
+}
+
+beforeEach(() => {
+  window.history.replaceState(null, '', '/')
+})
+
+describe(MemoryPage, () => {
+  it('shows the title and the tab bar at once, with Sessions selected', () => {
+    open()
+    expect(screen.getByRole('heading', { level: 1, name: 'Memory' })).toBeInstanceOf(HTMLElement)
+    const tabs = screen.getAllByRole('tab').map((tab) => tab.textContent)
+    expect(tabs).toStrictEqual(['Profile', 'Sessions', 'Conclusions', 'Dreams', 'Search'])
+    expect(selectedTab()).toBe('Sessions')
+  })
+
+  it("picks the first workspace and its default peer, listing the workspace's peers", async () => {
+    open()
+    await offers('Workspace', ['default, coder', 'work'])
+    await offers('Peer', ['sam', 'hermes', 'coder'])
+    expect(chosen('Peer')).toBe('sam')
+  })
+
+  it('keeps a picked peer and tab in the URL, so a reload reopens them', async () => {
+    const user = userEvent.setup()
+    const backend = open()
+    await offers('Peer', ['sam', 'hermes', 'coder'])
+    await user.click(within(picker('Peer')).getByRole('option', { name: 'coder' }))
+    await user.click(screen.getByRole('tab', { name: 'Dreams' }))
+    expect(chosen('Peer')).toBe('coder')
+    expect(screen.getByText('Coming soon')).toBeInstanceOf(HTMLElement)
+    reload(backend)
+    expect(selectedTab()).toBe('Dreams')
+    expect(chosen('Peer')).toBe('coder')
+  })
+
+  it('switches workspace to its own peers and default peer, and keeps it in the URL', async () => {
+    const user = userEvent.setup()
+    const backend = open('#/memory?peer=coder')
+    await user.click(await within(picker('Workspace')).findByRole('option', { name: 'work' }))
+    await offers('Peer', ['ben', 'bot'])
+    expect(chosen('Peer')).toBe('ben')
+    reload(backend)
+    await offers('Peer', ['ben', 'bot'])
+  })
+
+  it('ignores the peers of a workspace no longer picked when they arrive late', async () => {
+    const user = userEvent.setup()
+    const backend = fakeBackend([shared, other])
+    const { promise: late, resolve } = Promise.withResolvers<void>()
+    backend.delays.set('/peers?workspace=w1', late)
+    render(<MemoryPage rest={backend.rest} />)
+    await user.click(await within(picker('Workspace')).findByRole('option', { name: 'work' }))
+    await offers('Peer', ['ben', 'bot'])
+    resolve()
+    await late
+    await offers('Peer', ['ben', 'bot'])
+    expect(chosen('Peer')).toBe('ben')
+  })
+
+  it('opens a workspace the URL names, and falls back from one it no longer knows', async () => {
+    open('#/memory?workspace=w2&tab=nowhere')
+    await offers('Peer', ['ben', 'bot'])
+    expect(selectedTab()).toBe('Sessions')
+    reload(fakeBackend([shared]))
+    await offers('Peer', ['sam', 'hermes', 'coder'])
+  })
+
+  it('moves between tabs with the arrow keys, Home and End, wrapping at either end', async () => {
+    const user = userEvent.setup()
+    open()
+    screen.getByRole('tab', { selected: true }).focus()
+    const press = async (key: string): Promise<string | null | undefined> => {
+      await user.keyboard(key)
+      expect(document.activeElement?.textContent).toBe(selectedTab())
+      return selectedTab()
+    }
+    expect(await press('{ArrowRight}')).toBe('Conclusions')
+    expect(await press('{End}')).toBe('Search')
+    expect(await press('{ArrowRight}')).toBe('Profile')
+    expect(await press('{ArrowLeft}')).toBe('Search')
+    expect(await press('{Home}')).toBe('Profile')
+    expect(await press('{Enter}')).toBe('Profile')
+  })
+
+  it('picks the first peer in a workspace with no default peer', async () => {
+    window.history.replaceState(null, '', '/')
+    render(<MemoryPage rest={fakeBackend([{ ...other, defaultPeer: null }]).rest} />)
+    await offers('Peer', ['ben', 'bot'])
+    expect(chosen('Peer')).toBe('ben')
+  })
+
+  it("reports the backend's message when the workspaces or peers fail", async () => {
+    const backend = fakeBackend([shared])
+    backend.failures.set('/peers', 'Honcho is unreachable.')
+    render(<MemoryPage rest={backend.rest} />)
+    expect((await screen.findByRole('alert')).textContent).toBe('Honcho is unreachable.')
+    backend.failures.set('/workspaces', 'Honcho is not configured.')
+    reload(backend)
+    expect((await screen.findByRole('alert')).textContent).toBe('Honcho is not configured.')
+  })
+
+  it.each<[string, unknown]>([
+    ['an empty error', new Error('')],
+    ['a value that is no error', 'offline'],
+  ])('reports %s in general terms', async (_, reason) => {
+    const rest = async (): Promise<unknown> => {
+      await Promise.resolve()
+      throw reason
+    }
+    render(<MemoryPage rest={rest} />)
+    expect((await screen.findByRole('alert')).textContent).toBe('Honcho could not be read.')
+  })
+})

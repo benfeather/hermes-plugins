@@ -1,19 +1,29 @@
 import { fileURLToPath } from 'node:url'
 
 import { defineConfig } from 'vitest/config'
+import type { TestProjectInlineConfiguration } from 'vitest/config'
 
-export default defineConfig({
+// Each plugin's tests run against its own stand-in for the Webapp's plugin SDK
+const plugin = (name: string): TestProjectInlineConfiguration => ({
+  extends: true,
   resolve: {
     alias: {
       '@hermes/plugin-sdk': fileURLToPath(
-        new URL('wiki-browser/tests/support/plugin-sdk.tsx', import.meta.url),
+        new URL(`${name}/tests/support/plugin-sdk.tsx`, import.meta.url),
       ),
     },
   },
   test: {
-    include: ['*/tests/**/*.test.{ts,tsx}'],
+    name,
+    include: [`${name}/tests/**/*.test.{ts,tsx}`],
+    setupFiles: [`${name}/tests/support/setup.ts`],
+  },
+})
+
+export default defineConfig({
+  test: {
+    projects: [plugin('wiki-browser'), plugin('honcho-browser')],
     environment: 'node',
-    setupFiles: ['wiki-browser/tests/support/setup.ts'],
     slowTestThreshold: 100,
     testTimeout: 1000,
     coverage: {

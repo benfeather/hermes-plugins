@@ -10,7 +10,7 @@
     "builtins": true,
     "browser": true
   },
-  "ignorePatterns": [".tmp", "node_modules", "wiki-browser/desktop/plugin.js"],
+  "ignorePatterns": [".tmp", "node_modules", "*/desktop/plugin.js"],
   "options": {
     "reportUnusedDisableDirectives": "error",
     "typeAware": true,
@@ -24,7 +24,7 @@
       }
     },
     {
-      "files": ["wiki-browser/src/plugin.tsx"],
+      "files": ["*/src/plugin.tsx"],
       "rules": {
         "import/no-default-export": "off"
       }

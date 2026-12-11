@@ -1,0 +1,58 @@
+// The Webapp supplies its plugin SDK at runtime and npm has no package for it, so this declares the
+// part of it the plugin uses.
+declare module '@hermes/plugin-sdk' {
+  import type { ButtonHTMLAttributes, ComponentType, ReactNode } from 'react'
+
+  /** The area whose entries the Webapp mounts as pages, each at its `data.path`. */
+  export const ROUTES_AREA: string
+  /** The area whose entries the Webapp lists in its sidebar. */
+  export const SIDEBAR_NAV_AREA: string
+
+  /** The Webapp's picker (a Radix select): its trigger, the chosen value and the list of items. */
+  export const Select: ComponentType<{
+    readonly value: string
+    readonly onValueChange: (value: string) => void
+    readonly disabled?: boolean
+    readonly children?: ReactNode
+  }>
+  export const SelectTrigger: ComponentType<ButtonHTMLAttributes<HTMLButtonElement>>
+  export const SelectValue: ComponentType<{ readonly placeholder?: ReactNode }>
+  export const SelectContent: ComponentType<{ readonly children?: ReactNode }>
+  export const SelectItem: ComponentType<{ readonly value: string; readonly children?: ReactNode }>
+
+  /** The Webapp's empty placeholder. */
+  export const EmptyState: ComponentType<{
+    readonly title?: ReactNode
+    readonly description?: ReactNode
+  }>
+
+  /** The app-wide helpers a plugin may call. */
+  export const host: {
+    /** Opens a path of the Webapp's hash router, as `/memory?tab=sessions`. */
+    readonly navigate: (path: string) => void
+  }
+
+  /** An entry a plugin adds to one of the Webapp's areas. */
+  export interface PluginEntry {
+    readonly id: string
+    readonly area: string
+    readonly data: Readonly<Record<string, string>>
+    readonly render?: () => ReactNode
+  }
+
+  /** What the Webapp hands a plugin as it registers. */
+  export interface PluginContext {
+    /** Fetches a path under the plugin's own backend, resolving to its parsed JSON. */
+    readonly rest: (path: string) => Promise<unknown>
+    readonly onDispose: (dispose: () => void) => void
+    readonly registerMany: (entries: readonly PluginEntry[]) => void
+  }
+
+  /** A desktop plugin, as its module's default export. */
+  export interface DesktopPlugin {
+    readonly id: string
+    readonly name: string
+    readonly defaultEnabled: boolean
+    readonly register: (ctx: PluginContext) => void
+  }
+}
