@@ -50,7 +50,7 @@ function TabBody({ backend, scope, location, go }: TabBodyProps): ReactNode {
 }
 
 /**
- * The Memory page: the native page title, the scope bar and the tab bar over the selected tab.
+ * The Memory page: a top bar of tabs and scope pickers over the selected tab, edge to edge.
  * Every pick lives in the URL, and each view's data stays cached until the refresh button.
  * @param props - The Webapp's fetch for the plugin's backend.
  * @returns The page.
@@ -61,43 +61,33 @@ export function MemoryPage({ rest }: MemoryPageProps): ReactNode {
   const scope = useScope(backend, location, go)
   return (
     <section aria-label="Memory" className="honcho-browser" data-page-surface="">
-      <div className="honcho-browser-stage page-stage">
-        <header className="portal-page-header" data-tabs="">
-          <div className="portal-page-header-block">
-            <div className="portal-page-header-title">
-              <h1>Memory</h1>
-              <div className="portal-page-header-description">
-                What Honcho remembers for your Hermes profiles, read-only.
-              </div>
-              <div className="portal-page-header-actions">
-                <ScopeBar {...scope.bar} />
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  aria-label="Refresh"
-                  title="Refresh"
-                  onClick={backend.store.refresh}
-                >
-                  <Codicon name="refresh" aria-hidden="true" />
-                </Button>
-              </div>
-            </div>
-          </div>
-          <PageTabs
-            value={location.tab}
-            onChange={(tab) => {
-              go({ ...location, tab })
-            }}
-          />
-        </header>
-        <section
-          role="tabpanel"
-          aria-label={TAB_LABELS[location.tab]}
-          className="honcho-browser-body"
-        >
-          <TabBody backend={backend} scope={scope} location={location} go={go} />
-        </section>
-      </div>
+      <header className="honcho-browser-header">
+        <PageTabs
+          value={location.tab}
+          onChange={(tab) => {
+            go({ ...location, tab })
+          }}
+        />
+        <div className="honcho-browser-actions">
+          <ScopeBar {...scope.bar} />
+          <Button
+            variant="ghost"
+            size="sm"
+            aria-label="Refresh"
+            title="Refresh"
+            onClick={backend.store.refresh}
+          >
+            <Codicon name="refresh" aria-hidden="true" />
+          </Button>
+        </div>
+      </header>
+      <section
+        role="tabpanel"
+        aria-label={TAB_LABELS[location.tab]}
+        className="honcho-browser-body"
+      >
+        <TabBody backend={backend} scope={scope} location={location} go={go} />
+      </section>
     </section>
   )
 }

@@ -922,86 +922,69 @@ function MemoryPage({ rest }) {
   const backend = backendFor(rest);
   const [location, go] = useMemoryLocation();
   const scope = useScope(backend, location, go);
-  return /* @__PURE__ */ jsx6("section", {
+  return /* @__PURE__ */ jsxs5("section", {
     "aria-label": "Memory",
     className: "honcho-browser",
     "data-page-surface": "",
-    children: /* @__PURE__ */ jsxs5("div", {
-      className: "honcho-browser-stage page-stage",
-      children: [
-        /* @__PURE__ */ jsxs5("header", {
-          className: "portal-page-header",
-          "data-tabs": "",
-          children: [
-            /* @__PURE__ */ jsx6("div", {
-              className: "portal-page-header-block",
-              children: /* @__PURE__ */ jsxs5("div", {
-                className: "portal-page-header-title",
-                children: [
-                  /* @__PURE__ */ jsx6("h1", {
-                    children: "Memory"
-                  }),
-                  /* @__PURE__ */ jsx6("div", {
-                    className: "portal-page-header-description",
-                    children: "What Honcho remembers for your Hermes profiles, read-only."
-                  }),
-                  /* @__PURE__ */ jsxs5("div", {
-                    className: "portal-page-header-actions",
-                    children: [
-                      /* @__PURE__ */ jsx6(ScopeBar, {
-                        ...scope.bar
-                      }),
-                      /* @__PURE__ */ jsx6(Button3, {
-                        variant: "ghost",
-                        size: "sm",
-                        "aria-label": "Refresh",
-                        title: "Refresh",
-                        onClick: backend.store.refresh,
-                        children: /* @__PURE__ */ jsx6(Codicon, {
-                          name: "refresh",
-                          "aria-hidden": "true"
-                        })
-                      })
-                    ]
-                  })
-                ]
+    children: [
+      /* @__PURE__ */ jsxs5("header", {
+        className: "honcho-browser-header",
+        children: [
+          /* @__PURE__ */ jsx6(PageTabs, {
+            value: location.tab,
+            onChange: (tab) => {
+              go({ ...location, tab });
+            }
+          }),
+          /* @__PURE__ */ jsxs5("div", {
+            className: "honcho-browser-actions",
+            children: [
+              /* @__PURE__ */ jsx6(ScopeBar, {
+                ...scope.bar
+              }),
+              /* @__PURE__ */ jsx6(Button3, {
+                variant: "ghost",
+                size: "sm",
+                "aria-label": "Refresh",
+                title: "Refresh",
+                onClick: backend.store.refresh,
+                children: /* @__PURE__ */ jsx6(Codicon, {
+                  name: "refresh",
+                  "aria-hidden": "true"
+                })
               })
-            }),
-            /* @__PURE__ */ jsx6(PageTabs, {
-              value: location.tab,
-              onChange: (tab) => {
-                go({ ...location, tab });
-              }
-            })
-          ]
-        }),
-        /* @__PURE__ */ jsx6("section", {
-          role: "tabpanel",
-          "aria-label": TAB_LABELS[location.tab],
-          className: "honcho-browser-body",
-          children: /* @__PURE__ */ jsx6(TabBody, {
-            backend,
-            scope,
-            location,
-            go
+            ]
           })
+        ]
+      }),
+      /* @__PURE__ */ jsx6("section", {
+        role: "tabpanel",
+        "aria-label": TAB_LABELS[location.tab],
+        className: "honcho-browser-body",
+        children: /* @__PURE__ */ jsx6(TabBody, {
+          backend,
+          scope,
+          location,
+          go
         })
-      ]
-    })
+      })
+    ]
   });
 }
 
 // honcho-browser/src/styles.ts
 var memoryStyles = `
 .honcho-browser{display:flex;flex-direction:column;height:100%;min-height:0;color:var(--portal-text-primary,var(--ui-text-primary));font-size:var(--portal-type-body-size,.875rem)}
-.honcho-browser-stage{display:flex;flex:1;flex-direction:column;min-height:0;padding-block:var(--portal-page-top,1.5rem) 0}
+.honcho-browser-header{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:0 1rem;padding:0 1rem;border-bottom:1px solid var(--portal-stroke-divider,var(--ui-stroke-secondary))}
+.honcho-browser-header .portal-page-tabs{border-bottom:0}
+.honcho-browser-actions{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem;padding-block:.5rem}
 .honcho-browser-scope{display:flex;flex-wrap:wrap;align-items:center;gap:.75rem}
 .honcho-browser-picker{display:flex;align-items:center;gap:.5rem}
 .honcho-browser-picker-label{color:var(--portal-text-tertiary,var(--ui-text-tertiary));font-size:var(--portal-type-meta-size,.75rem)}
 .honcho-browser-picker-trigger{min-width:9rem;max-width:16rem}
 .honcho-browser-body{flex:1;min-height:0;overflow:auto}
 .honcho-browser-split{display:grid;grid-template-columns:minmax(16rem,22rem) minmax(0,1fr);height:100%;min-height:0}
-.honcho-browser-sidebar{display:flex;flex-direction:column;gap:.5rem;min-height:0;overflow:auto;padding:.75rem .5rem .75rem 0;border-right:1px solid var(--portal-stroke-divider,var(--ui-stroke-secondary))}
+.honcho-browser-sidebar{display:flex;flex-direction:column;gap:.5rem;min-height:0;overflow:auto;padding:.75rem .5rem;border-right:1px solid var(--portal-stroke-divider,var(--ui-stroke-secondary))}
 .honcho-browser-detail{min-width:0;overflow:auto;padding:1rem 1.5rem}
 .honcho-browser-filters{display:flex;flex-direction:column;gap:.5rem;padding:0 .25rem .25rem}
 .honcho-browser-dates{display:grid;grid-template-columns:1fr 1fr;gap:.5rem}
@@ -1027,13 +1010,6 @@ button.honcho-browser-row:hover{background:var(--portal-surface-row-hover,var(--
 .honcho-browser-message{display:flex;flex-direction:column;gap:.25rem;padding:.5rem .625rem;border-radius:var(--portal-radius-control,.375rem)}
 .honcho-browser-message[aria-current=true]{background:var(--portal-surface-selected,var(--ui-row-active-background))}
 .honcho-browser-status{margin:0;padding:1rem 0;color:var(--portal-text-danger,var(--ui-red))}
-:where(.honcho-browser) :where(.page-stage){padding-inline:2rem}
-:where(.honcho-browser) :where(.portal-page-header){display:grid;gap:1rem;margin-bottom:1rem}
-:where(.honcho-browser) :where(.portal-page-header-block){display:grid}
-:where(.honcho-browser) :where(.portal-page-header-title){display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:'title actions' 'description description';align-items:center;column-gap:1rem}
-:where(.honcho-browser) :where(.portal-page-header-title>h1){grid-area:title;margin:0;font-size:1.5rem}
-:where(.honcho-browser) :where(.portal-page-header-description){grid-area:description;margin-top:.375rem;color:var(--portal-page-description-ink,var(--ui-text-secondary))}
-:where(.honcho-browser) :where(.portal-page-header-actions){display:flex;grid-area:actions;justify-content:flex-end;gap:.5rem}
 :where(.honcho-browser) :where(.portal-page-tabs){display:flex;border-bottom:1px solid var(--portal-stroke-divider,var(--ui-stroke-secondary))}
 :where(.honcho-browser) :where(.portal-page-tabs-list){display:flex;gap:1.5rem}
 :where(.honcho-browser) :where(.portal-page-tabs-list>[role=tab]){height:3rem;padding:0;border:0;border-bottom:2px solid transparent;margin-bottom:-1px;background:none;color:var(--portal-tab-ink,var(--ui-text-secondary));font:inherit;cursor:pointer}
