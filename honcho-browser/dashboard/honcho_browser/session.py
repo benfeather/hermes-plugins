@@ -3,6 +3,7 @@ Honcho's calls for it sent concurrently."""
 
 from collections.abc import Mapping
 from concurrent.futures import ThreadPoolExecutor
+from typing import cast
 
 from fastapi import HTTPException
 
@@ -17,9 +18,7 @@ def messages_page(
     workspace: Workspace, session: str, cursor: str | None
 ) -> dict[str, object]:
     """One page of the session's messages, oldest first, and the next page's cursor."""
-    listing = Listing(
-        f"/sessions/{segment(session)}/messages/list", newest_first=False
-    )
+    listing = Listing(f"/sessions/{segment(session)}/messages/list", newest_first=False)
     page = list_page(workspace, listing, cursor)
     return {
         "messages": [
@@ -37,7 +36,9 @@ def messages_page(
 
 def _summary(summaries: Mapping[str, object], name: str) -> object:
     summary = summaries.get(name)
-    return summary.get("content") if isinstance(summary, dict) else None
+    if not isinstance(summary, dict):
+        return None
+    return cast("dict[str, object]", summary).get("content")
 
 
 def _row(workspace: Workspace, session: str) -> Mapping[str, object]:
@@ -55,7 +56,9 @@ def detail(workspace: Workspace, session: str) -> dict[str, object]:
     with ThreadPoolExecutor(DETAIL_CALLS) as pool:
         row = pool.submit(_row, workspace, session)
         summaries = pool.submit(get, workspace, f"{path}/summaries")
-        members = pool.submit(list_all, workspace, Listing(f"{path}/peers", method="GET"))
+        members = pool.submit(
+            list_all, workspace, Listing(f"{path}/peers", method="GET")
+        )
         messages = pool.submit(messages_page, workspace, session, None)
         found = row.result()
         return {

@@ -57,7 +57,7 @@ function parse(query: string): MemoryLocation {
   }
 }
 
-function query(location: MemoryLocation): string {
+function viewQuery(location: MemoryLocation): string {
   const params = new URLSearchParams()
   if (location.workspace !== undefined) params.set('workspace', location.workspace)
   if (location.peer !== undefined) params.set('peer', location.peer)
@@ -80,18 +80,19 @@ function saved(): string | undefined {
 
 function save(location: MemoryLocation): void {
   try {
-    window.localStorage.setItem(SAVED_VIEW, query(location))
+    window.localStorage.setItem(SAVED_VIEW, viewQuery(location))
   } catch {
     // Without storage, a reload reopens the page's default view
   }
 }
 
-const href = (location: MemoryLocation): string => `${MEMORY_PATH}?${query(location)}`
+const href = (location: MemoryLocation): string => `${MEMORY_PATH}?${viewQuery(location)}`
 
 // Edits the current history entry, then tells the Webapp's router, which follows `popstate`
 function replace(path: string): void {
-  window.history.replaceState(window.history.state, '', `#${path}`)
-  window.dispatchEvent(new PopStateEvent('popstate', { state: window.history.state }))
+  const state: unknown = window.history.state
+  window.history.replaceState(state, '', `#${path}`)
+  window.dispatchEvent(new PopStateEvent('popstate', { state }))
 }
 
 // The URL's view, or when it holds none, the last view saved, which the URL then shows

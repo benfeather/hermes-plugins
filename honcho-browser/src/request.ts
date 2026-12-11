@@ -65,7 +65,7 @@ export interface PagedList<T, P = Page<T>> {
 }
 
 /** The type of a page's items. */
-type ItemOf<P extends Page<unknown>> = P['items'][number]
+export type ItemOf<P extends Page<unknown>> = P['items'][number]
 
 interface Walk<T, P> {
   readonly first: P | undefined
