@@ -45,9 +45,16 @@ beforeEach(() => {
 })
 
 describe(MemoryPage, () => {
-  it('shows the title and the tab bar at once, with Sessions selected', () => {
+  it('opens on one top bar of tabs and scope controls, with no title, and Sessions selected', () => {
     open()
-    expect(screen.getByRole('heading', { level: 1, name: 'Memory' })).toBeInstanceOf(HTMLElement)
+    expect(screen.queryByRole('heading', { level: 1 })).toBeNull()
+    const bar = screen.getByRole('tablist').closest('header')
+    expect(bar, 'the tabs sit in the top bar').toBeInstanceOf(HTMLElement)
+    const inBar = within(bar ?? document.body)
+    for (const control of ['Workspace', 'Peer']) {
+      expect(inBar.getByRole('group', { name: control })).toBeInstanceOf(HTMLElement)
+    }
+    expect(inBar.getByRole('button', { name: 'Refresh' })).toBeInstanceOf(HTMLElement)
     const tabs = screen.getAllByRole('tab').map((tab) => tab.textContent)
     expect(tabs).toStrictEqual(['Profile', 'Sessions', 'Conclusions', 'Dreams', 'Search'])
     expect(selectedTab()).toBe('Sessions')

@@ -8,7 +8,7 @@ const source = new URL('../src/', import.meta.url)
 const components = readdirSync(source).filter((file) => file.endsWith('.tsx'))
 
 // The Webapp compiles only the utility classes its own source uses, and may rename the internal
-// header and tab classes the page borrows, so every class the page names has a rule here
+// tab classes the page borrows, so every class the page names has a rule here
 it.each(components)('styles every class %s names', (file) => {
   const markup = readFileSync(new URL(file, source), 'utf8')
   expect(markup, 'a class name is a string literal, so this test can see it').not.toMatch(

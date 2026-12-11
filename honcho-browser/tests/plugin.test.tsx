@@ -23,7 +23,7 @@ it('adds the Memory page and its sidebar entry at one path, styled while the plu
   expect(page?.data['path']).toBe(nav?.data['path'])
   expect(nav?.data['label']).toBe('Memory')
   render(page?.render?.())
-  expect(screen.getByRole('heading', { name: 'Memory' })).toBeInstanceOf(HTMLElement)
+  expect(screen.getByRole('region', { name: 'Memory' })).toBeInstanceOf(HTMLElement)
   const styled = (): boolean =>
     [...document.querySelectorAll('style')].some((style) =>
       style.textContent.includes('.honcho-browser'),
