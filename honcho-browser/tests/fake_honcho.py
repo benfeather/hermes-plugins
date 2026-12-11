@@ -2,6 +2,7 @@ import json
 import threading
 from dataclasses import dataclass
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from collections.abc import Callable
 from typing import final, override
 from urllib.parse import parse_qs, urlsplit
 
@@ -21,12 +22,12 @@ class Request:
 class FakeHoncho:
     """A Honcho server on a local port that answers canned `/v3` responses and records every request.
 
-    `answers` maps a method and path to a status and JSON body; anything else answers 404.
+    `answers` maps a method and path to an `Answer`; anything else answers 404.
     """
 
     def __init__(self) -> None:
         self.requests: list[Request] = []
-        self.answers: dict[tuple[str, str], tuple[int, object]] = {}
+        self.answers: dict[tuple[str, str], Answer] = {}
         fake = self
 
         @final
@@ -35,23 +36,21 @@ class FakeHoncho:
                 url = urlsplit(self.path)
                 length = int(self.headers.get("Content-Length") or 0)
                 raw = self.rfile.read(length) if length else b""
-                fake.requests.append(
-                    Request(
-                        method=self.command,
-                        path=url.path,
-                        query={
-                            k: v[0]
-                            for k, v in parse_qs(
-                                url.query, keep_blank_values=True
-                            ).items()
-                        },
-                        body=json.loads(raw) if raw else None,
-                        authorization=self.headers.get("Authorization"),
-                    )
+                request = Request(
+                    method=self.command,
+                    path=url.path,
+                    query={
+                        k: v[0]
+                        for k, v in parse_qs(url.query, keep_blank_values=True).items()
+                    },
+                    body=json.loads(raw) if raw else None,
+                    authorization=self.headers.get("Authorization"),
                 )
-                status, body = fake.answers.get(
+                fake.requests.append(request)
+                answer = fake.answers.get(
                     (self.command, url.path), (404, {"detail": "Not found"})
                 )
+                status, body = answer if isinstance(answer, tuple) else answer(request)
                 payload = json.dumps(body).encode()
                 self.send_response(status)
                 self.send_header("Content-Type", "application/json")

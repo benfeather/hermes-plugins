@@ -45,8 +45,7 @@ def _failure(error: OSError) -> HTTPException:
 def _post(
     workspace: Workspace, path: str, query: Mapping[str, str], body: object
 ) -> object:
-    workspace_id = urllib.parse.quote(workspace.name, safe="")
-    url = f"{workspace.base_url}/v3/workspaces/{workspace_id}{path}?{urllib.parse.urlencode(query)}"
+    url = f"{workspace.base_url}/v3/workspaces/{segment(workspace.name)}{path}?{urllib.parse.urlencode(query)}"
     headers = {"Content-Type": "application/json", "Accept": "application/json"}
     if workspace.api_key:
         headers["Authorization"] = f"Bearer {workspace.api_key}"
@@ -70,12 +69,12 @@ def list_page(
     cursor: str | None,
     body: Mapping[str, object] | None = None,
 ) -> Page:
-    """Read one page of the list at `path` (as `/peers`).
+    """Read one page, newest first, of the list Honcho's `POST <path>` returns (as `/peers/list`).
 
-    Calls Honcho's `POST <path>/list` in cursor mode: `cursor` None reads the first page.
+    Uses cursor mode: `cursor` None reads the first page.
     """
-    query = {"size": str(PAGE_SIZE), "cursor": cursor or ""}
-    data = _post(workspace, f"{path}/list", query, body or {})
+    query = {"size": str(PAGE_SIZE), "cursor": cursor or "", "reverse": "true"}
+    data = _post(workspace, path, query, body or {})
     if not isinstance(data, dict):
         raise HTTPException(502, MALFORMED)
     page = cast("dict[str, object]", data)
@@ -93,3 +92,22 @@ def list_page(
         items=list(rows),
         next_cursor=next_page if isinstance(next_page, str) and next_page else None,
     )
+
+
+def list_all(
+    workspace: Workspace, path: str, body: Mapping[str, object] | None = None
+) -> list[Mapping[str, object]]:
+    """Read every page of the list Honcho's `POST <path>` returns, for lists the page needs whole."""
+    items: list[Mapping[str, object]] = []
+    cursor: str | None = None
+    while True:
+        page = list_page(workspace, path, cursor, body)
+        items.extend(page.items)
+        if page.next_cursor is None:
+            return items
+        cursor = page.next_cursor
+
+
+def segment(name: str) -> str:
+    """A Honcho ID as one path segment."""
+    return urllib.parse.quote(name, safe="")

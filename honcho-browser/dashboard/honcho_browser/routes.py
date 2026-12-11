@@ -2,12 +2,18 @@
 and returns only the fields the page shows."""
 
 import os
+from datetime import date, timedelta
+from typing import Annotated
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Query
 from fastapi.responses import JSONResponse
+from pydantic import BaseModel, ConfigDict, Field
 
 from .config import Workspace, workspaces
-from .honcho import list_page
+from .honcho import list_all, list_page, segment
+
+# Honcho names the peer behind each scope with this prefix
+SCOPE_PEER_PREFIX = "scope."
 
 router = APIRouter()
 NOT_CONFIGURED = (
@@ -48,7 +54,7 @@ def list_workspaces() -> JSONResponse:
 @router.get("/peers")
 def list_peers(workspace: str, cursor: str | None = None) -> JSONResponse:
     scope = _workspace(workspace)
-    page = list_page(scope, "/peers", cursor)
+    page = list_page(scope, "/peers/list", cursor)
     ids = [item.get("id") for item in page.items]
     return _json(
         {
@@ -56,6 +62,76 @@ def list_peers(workspace: str, cursor: str | None = None) -> JSONResponse:
                 {"id": peer, "default": peer == scope.default_peer}
                 for peer in ids
                 if isinstance(peer, str)
+            ],
+            "nextCursor": page.next_cursor,
+        }
+    )
+
+
+@router.get("/scopes")
+def list_scopes(workspace: str) -> JSONResponse:
+    """The scopes (the repositories and machines Hermes joins sessions to) the workspace has."""
+    peers = list_all(_workspace(workspace), "/peers/list", {"kind": "scope"})
+    ids = [peer.get("id") for peer in peers]
+    return _json(
+        {
+            "scopes": [
+                name.removeprefix(SCOPE_PEER_PREFIX)
+                for name in ids
+                if isinstance(name, str) and name.startswith(SCOPE_PEER_PREFIX)
+            ]
+        }
+    )
+
+
+class SessionFilters(BaseModel):
+    """The Sessions sidebar's filters, and the cursor of the page to read."""
+
+    model_config = ConfigDict(populate_by_name=True)
+
+    scope: str | None = None
+    start: date | None = Field(None, alias="from")
+    end: date | None = Field(None, alias="to")
+    q: str | None = None
+    cursor: str | None = None
+
+
+def _session_filters(scope: Workspace, filters: SessionFilters) -> dict[str, object]:
+    """Honcho's list filters for `filters`: a scope as the IDs of its member sessions, and the end
+    date as the whole of that day."""
+    created: dict[str, str] = {}
+    if filters.start is not None:
+        created["gte"] = filters.start.isoformat()
+    if filters.end is not None:
+        created["lt"] = (filters.end + timedelta(days=1)).isoformat()
+    session_id: dict[str, object] = {}
+    if filters.scope:
+        members = list_all(scope, f"/scopes/{segment(filters.scope)}/sessions/list")
+        session_id["in"] = [m.get("id") for m in members]
+    if filters.q:
+        session_id["icontains"] = filters.q
+    found = {"created_at": created, "id": session_id}
+    return {name: value for name, value in found.items() if value}
+
+
+@router.get("/sessions")
+def list_sessions(
+    workspace: str, peer: str, filters: Annotated[SessionFilters, Query()]
+) -> JSONResponse:
+    """One page of the peer's sessions, newest first, narrowed by the sidebar's filters."""
+    scope = _workspace(workspace)
+    honcho_filters = _session_filters(scope, filters)
+    page = list_page(
+        scope,
+        f"/peers/{segment(peer)}/sessions",
+        filters.cursor,
+        {"filters": honcho_filters} if honcho_filters else None,
+    )
+    return _json(
+        {
+            "sessions": [
+                {"id": item.get("id"), "createdAt": item.get("created_at")}
+                for item in page.items
             ],
             "nextCursor": page.next_cursor,
         }

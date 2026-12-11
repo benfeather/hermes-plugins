@@ -6,21 +6,34 @@ import tempfile
 import unittest
 from collections.abc import Callable, Generator
 from contextlib import contextmanager
+from datetime import date
 from pathlib import Path
 from typing import ClassVar, cast, override
 from unittest import mock
 
-from fake_honcho import FakeHoncho
+from fake_honcho import FakeHoncho, Request
 from fastapi import HTTPException
 from fastapi.responses import JSONResponse
 from fastapi.routing import APIRoute
 from honcho_browser import routes
+from honcho_browser.routes import SessionFilters
 
 # Every Honcho call the backend may make (the spec's allowlist, as far as the routes so far need it)
 ALLOWLIST = [
     ("POST", re.compile(r"/v3/workspaces/[^/]+/peers/list")),
+    ("POST", re.compile(r"/v3/workspaces/[^/]+/peers/[^/]+/sessions")),
+    ("POST", re.compile(r"/v3/workspaces/[^/]+/scopes/[^/]+/sessions/list")),
 ]
 PEERS = "/v3/workspaces/shared/peers/list"
+SAM_SESSIONS = "/v3/workspaces/shared/peers/sam/sessions"
+LAPTOP_SESSIONS = "/v3/workspaces/shared/scopes/sam-laptop/sessions/list"
+
+
+def paged(
+    pages: dict[str, dict[str, object]],
+) -> Callable[[Request], tuple[int, object]]:
+    """Honcho's cursor pages: the page for each request's cursor, the first page for an empty one."""
+    return lambda request: (200, pages[request.query.get("cursor", "")])
 
 
 def body(response: JSONResponse) -> dict[str, object]:
@@ -55,9 +68,30 @@ class RoutesTest(unittest.TestCase):
         self.home = Path(directory.name)
         self.profile(None, "hermes", {"peerName": "sam"})
         self.profile("coder", "hermes_coder", {"apiKey": "secret-key"})
-        self.honcho.answers[("POST", PEERS)] = (
+        self.honcho.answers[("POST", PEERS)] = paged(
+            {
+                "": {
+                    "items": [{"id": "sam"}, {"id": "hermes"}],
+                    "next_page": "cursor-2",
+                },
+                "cursor-2": {"items": [], "next_page": None},
+            }
+        )
+        self.honcho.answers[("POST", SAM_SESSIONS)] = (
             200,
-            {"items": [{"id": "sam"}, {"id": "hermes"}], "next_page": "cursor-2"},
+            {
+                "items": [
+                    {
+                        "id": "20261003_191204_8c2f1a",
+                        "created_at": "2026-10-03T19:12:00Z",
+                        "metadata": {"secret": "unshown"},
+                        "is_active": True,
+                        "workspace_id": "shared",
+                        "configuration": {},
+                    }
+                ],
+                "next_page": "sessions-2",
+            },
         )
 
     def profile(self, name: str | None, host: str, block: dict[str, str]) -> None:
@@ -128,7 +162,7 @@ class RoutesTest(unittest.TestCase):
             },
         )
         [request] = self.honcho.requests
-        self.assertEqual(request.query, {"size": "50", "cursor": ""})
+        self.assertEqual(request.query, {"size": "50", "cursor": "", "reverse": "true"})
         self.assertEqual(request.authorization, "Bearer secret-key")
 
     def test_pages_on_with_the_cursor_to_the_end(self) -> None:
@@ -177,11 +211,93 @@ class RoutesTest(unittest.TestCase):
         self.assertEqual(refusal.status_code, 502)
         self.assertIn("unreachable", str(refusal.detail))
 
+    def sessions(self, filters: SessionFilters) -> dict[str, object]:
+        key = self.workspace_key()
+        with self.environment():
+            return body(routes.list_sessions(key, "sam", filters))
+
+    def test_lists_a_peers_sessions_newest_first_with_only_their_id_and_start(
+        self,
+    ) -> None:
+        self.assertEqual(
+            self.sessions(SessionFilters()),
+            {
+                "sessions": [
+                    {
+                        "id": "20261003_191204_8c2f1a",
+                        "createdAt": "2026-10-03T19:12:00Z",
+                    }
+                ],
+                "nextCursor": "sessions-2",
+            },
+        )
+        [request] = self.honcho.requests
+        self.assertEqual(request.path, SAM_SESSIONS)
+        self.assertEqual(request.query, {"size": "50", "cursor": "", "reverse": "true"})
+        self.assertEqual(request.body, {})
+
+    def test_pages_on_through_a_peers_sessions(self) -> None:
+        _ = self.sessions(SessionFilters(cursor="sessions-2"))
+        self.assertEqual(self.honcho.requests[0].query["cursor"], "sessions-2")
+
+    def test_filters_sessions_by_start_date_and_id_through_honcho(self) -> None:
+        _ = self.sessions(
+            SessionFilters(start=date(2026, 10, 1), end=date(2026, 10, 31), q="8c2f")
+        )
+        self.assertEqual(
+            self.honcho.requests[0].body,
+            {
+                "filters": {
+                    "created_at": {"gte": "2026-10-01", "lt": "2026-11-01"},
+                    "id": {"icontains": "8c2f"},
+                }
+            },
+        )
+
+    def test_filters_sessions_by_scope_through_the_scopes_members(self) -> None:
+        self.honcho.answers[("POST", LAPTOP_SESSIONS)] = paged(
+            {
+                "": {"items": [{"id": "s1"}, {"id": "s2"}], "next_page": "more"},
+                "more": {"items": [{"id": "s3"}], "next_page": None},
+            }
+        )
+        _ = self.sessions(SessionFilters(scope="sam-laptop", q="s"))
+        *scope_pages, listing = self.honcho.requests
+        self.assertEqual([r.path for r in scope_pages], [LAPTOP_SESSIONS] * 2)
+        self.assertEqual(
+            listing.body,
+            {"filters": {"id": {"in": ["s1", "s2", "s3"], "icontains": "s"}}},
+        )
+
+    def test_lists_the_workspaces_scopes_by_name_from_its_scope_peers(self) -> None:
+        self.honcho.answers[("POST", PEERS)] = paged(
+            {
+                "": {"items": [{"id": "scope.sam-laptop"}], "next_page": "more"},
+                "more": {"items": [{"id": "scope.hermes-plugins"}], "next_page": None},
+            }
+        )
+        key = self.workspace_key()
+        with self.environment():
+            scopes = body(routes.list_scopes(key))
+        self.assertEqual(scopes, {"scopes": ["sam-laptop", "hermes-plugins"]})
+        self.assertEqual(
+            [r.body for r in self.honcho.requests], [{"kind": "scope"}] * 2
+        )
+
     def test_no_route_calls_honcho_outside_the_allowlist(self) -> None:
         key = self.workspace_key()
+        self.honcho.answers[("POST", LAPTOP_SESSIONS)] = (
+            200,
+            {"items": [{"id": "s1"}], "next_page": None},
+        )
+        everything = SessionFilters(
+            scope="sam-laptop", start=date(2026, 1, 1), end=date(2026, 12, 31), q="s"
+        )
         calls: dict[str, Callable[[], object]] = {
             "/workspaces": routes.list_workspaces,
             "/peers": lambda: routes.list_peers(key, cursor="cursor-2"),
+            "/scopes": lambda: routes.list_scopes(key),
+            "/sessions": lambda: routes.list_sessions(key, "sam", everything),
         }
         paths = {r.path for r in routes.router.routes if isinstance(r, APIRoute)}
         self.assertEqual(paths, set(calls), "every route is called below")
