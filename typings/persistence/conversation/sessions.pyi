@@ -12,6 +12,11 @@ class SessionWindow:
     limit: int | None
     offset: int = 0
 
+@dataclass(frozen=True)
+class NewSession:
+    session_id: str
+    source: str
+
 class SessionRecord:
     session_id: str
     title: str | None
@@ -21,6 +26,9 @@ class SessionListEntry:
     lineage_root_id: str | None
 
 class Sessions:
+    def create(self, spec: NewSession) -> str: ...
+    def get(self, session_id: str) -> SessionRecord | None: ...
+    def set_title(self, session_id: str, title: str | None) -> bool: ...
     def list_sessions(
         self,
         query: SessionQuery,

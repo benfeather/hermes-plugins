@@ -5,6 +5,7 @@
     {
       "key": "lisbon",
       "id": "20261003_191204_8c2f1a",
+      "title": "Lisbon itinerary",
       "ai_peer": "hermes",
       "started": "2026-10-03T19:12:00Z",
       "scopes": ["sam-laptop"],
@@ -55,6 +56,7 @@
     {
       "key": "sourdough",
       "id": "20261012_084530_41be07",
+      "title": "Why won't my loaf rise?",
       "ai_peer": "hermes",
       "started": "2026-10-12T08:45:00Z",
       "scopes": ["sam-laptop"],
@@ -93,6 +95,7 @@
     {
       "key": "ci",
       "id": "20261020_213317_d07a95",
+      "title": "Flaky CSV import test",
       "ai_peer": "coder",
       "started": "2026-10-20T21:33:00Z",
       "scopes": ["ledger", "sam-laptop"],
@@ -139,6 +142,7 @@
     {
       "key": "marathon",
       "id": "20261026_070912_5a3e6c",
+      "title": "Half marathon training block",
       "ai_peer": "hermes",
       "started": "2026-10-26T07:09:00Z",
       "scopes": ["sam-laptop"],
@@ -182,6 +186,7 @@
     {
       "key": "migration",
       "id": "20261106_141022_9e4b30",
+      "title": "Invoice currency migration",
       "ai_peer": "coder",
       "started": "2026-11-06T14:10:00Z",
       "scopes": ["billing-api", "sam-laptop"],
@@ -223,6 +228,7 @@
     {
       "key": "gift",
       "id": "20261114_202745_c61f88",
+      "title": "Pottery gift ideas",
       "ai_peer": "hermes",
       "started": "2026-11-14T20:27:00Z",
       "scopes": ["sam-laptop"],
@@ -299,6 +305,7 @@
     {
       "key": "refactor",
       "id": "20261202_200418_7bd512",
+      "title": "Untangling main.rs",
       "ai_peer": "coder",
       "started": "2026-12-02T20:04:00Z",
       "scopes": ["ledger", "sam-laptop"],

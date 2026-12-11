@@ -1,0 +1,1 @@
+Type stubs for the parts of Hermes' own modules that code here imports when it runs inside Hermes: the honcho-browser backend and the dev stack's `hermes-chats.py`. They declare only what that code uses, matching NousResearch/hermes-agent 1.0.2.

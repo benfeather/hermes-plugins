@@ -28,6 +28,7 @@ Set `HERMES_PORT` or `HONCHO_PORT` to move either service to another port.
 - **Profiles.** Two Hermes profiles, `default` and `coder`, share the Honcho workspace `hermes`. Each has a `honcho.json` host block (`hosts.hermes` and `hosts.hermes_coder`) that points at the stack's Honcho, so plugins read their config as they do in a real install.
 - **Model.** Both profiles use Honcho's mock provider as their model. Chats work, but replies are synthetic text.
 - **Memory.** The user peer `sam` and the AI peers `hermes` and `coder` have 8 sessions with their messages and summaries, peer cards, 44 conclusions at every level with their premises and cited messages, and 7 dream runs.
+- **Chats.** Each seeded session with a `title` in `seed/content.json` has a Hermes chat of that title under the same session ID, in the profile its AI peer names (`hermes` is `default`). One session has none, as a chat from another machine would. `hermes-setup` writes them through Hermes' own store on each start, skipping chats already there.
 
 ## Reset the stack
 
@@ -45,5 +46,7 @@ The seed's memory is in `seed/content.json`. Keep it to the shapes Honcho makes:
 dev-stack/scripts/seed.py
 dev-stack/scripts/up.sh --reset
 ```
+
+A session's `title` belongs to Hermes, not Honcho, so a title change needs no new dump: `dev-stack/scripts/up.sh --reset` writes it.
 
 `seed.py` runs a throwaway Honcho beside a running stack, so the stack keeps its data until the reset. It writes the content through Honcho's API, then writes what the API cannot set with `seed/complete.sql`: conclusion levels, premises and cited messages, session summaries and dream runs. These are stored as Honcho's deriver, summarizer and dreamer store them, so no model generates them and the seed costs nothing.

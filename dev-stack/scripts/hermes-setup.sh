@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # hermes-setup.sh: prepares the dev stack's Hermes home before the gateway starts. It turns the
 # Webapp on, creates the second profile, links every plugin in the repository (a top-level folder
-# with a plugin.yaml) into both profiles and enables it there, and gives each profile a honcho.json
-# host block for the stack's Honcho. compose.yaml runs it in the hermes-setup service on every
+# with a plugin.yaml) into both profiles and enables it there, gives each profile a honcho.json
+# host block for the stack's Honcho, and gives the profiles the seed's titled Hermes chats. compose.yaml runs it in the hermes-setup service on every
 # start, so a new plugin needs only a restart; each step is idempotent.
 #
 #   hermes-setup.sh   (inside the Hermes image, as the hermes user, with HERMES_HOME set)
@@ -76,5 +76,8 @@ EOF
 }
 write_honcho_json "$HERMES_HOME" hermes hermes
 write_honcho_json "$profile_home" "hermes_$profile" "$profile"
+
+# Hermes' own Python, first on the image's PATH, writes the chats through Hermes' store
+python3 "$repo/dev-stack/scripts/hermes-chats.py" "$repo/dev-stack/seed/content.json"
 
 echo "hermes-setup: enabled ${plugins[*]:-no plugins} in the default and $profile profiles"

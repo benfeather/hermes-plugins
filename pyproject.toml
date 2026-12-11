@@ -7,7 +7,5 @@
 typeCheckingMode = "recommended"
 # The tests import the backend as Hermes loads it, from its own folder
 extraPaths = ["wiki-browser/dashboard", "honcho-browser/dashboard", "honcho-browser/tests"]
-# Stubs for the Hermes modules the backends import inside Hermes
-stubPath = "honcho-browser/typings"
-# Those modules exist only inside Hermes, so their stubs never have a source beside them here
+# typings/ stubs the Hermes modules that code here imports inside Hermes, which has their source
 reportMissingModuleSource = false
