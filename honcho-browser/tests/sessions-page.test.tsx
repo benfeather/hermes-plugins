@@ -193,6 +193,16 @@ describe('the Sessions sidebar', () => {
     expect(backend.requests.filter((path) => path === laptop)).toHaveLength(1)
   })
 
+  it('reopens visited views without a request after leaving the page and coming back', async () => {
+    const backend = open()
+    await listed(sessionIds([lisbon, plugins, garden]))
+    const asked = backend.requests.length
+    cleanup()
+    render(<MemoryPage rest={backend.rest} />)
+    expect(rows()).toStrictEqual(sessionIds([lisbon, plugins, garden]))
+    expect(backend.requests).toHaveLength(asked)
+  })
+
   it('fetches nothing while idle', async () => {
     const backend = open()
     await listed(sessionIds([lisbon, plugins, garden]))

@@ -1,8 +1,7 @@
 import { Button, Codicon, EmptyState } from '@hermes/plugin-sdk'
-import { useMemo } from 'react'
 import type { ReactNode } from 'react'
 
-import { createBackend } from './backend.ts'
+import { backendFor } from './backend.ts'
 import type { Backend, Rest } from './backend.ts'
 import { useMemoryLocation } from './location.ts'
 import type { MemoryLocation } from './location.ts'
@@ -57,7 +56,7 @@ function TabBody({ backend, scope, location, go }: TabBodyProps): ReactNode {
  * @returns The page.
  */
 export function MemoryPage({ rest }: MemoryPageProps): ReactNode {
-  const backend = useMemo(() => createBackend(rest), [rest])
+  const backend = backendFor(rest)
   const [location, go] = useMemoryLocation()
   const scope = useScope(backend, location, go)
   return (

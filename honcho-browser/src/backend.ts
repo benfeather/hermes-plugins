@@ -127,12 +127,23 @@ function resource<T>(store: MutableStore, rest: Rest, parse: (data: unknown) => 
   }
 }
 
+const backends = new WeakMap<Rest, Backend>()
+
 /**
- * Builds the page's backend over the Webapp's fetch.
+ * The backend over the Webapp's fetch, one per fetch, so its cache outlives the page: leaving
+ * Memory and coming back reopens each view without a request.
  * @param rest - The Webapp's fetch for the plugin's backend.
  * @returns The store and a cached resource for each backend route.
  */
-export function createBackend(rest: Rest): Backend {
+export function backendFor(rest: Rest): Backend {
+  const known = backends.get(rest)
+  if (known !== undefined) return known
+  const backend = createBackend(rest)
+  backends.set(rest, backend)
+  return backend
+}
+
+function createBackend(rest: Rest): Backend {
   const store = createStore()
   return {
     store,

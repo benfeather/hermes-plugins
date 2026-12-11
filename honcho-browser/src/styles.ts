@@ -10,7 +10,7 @@ export const memoryStyles = `
 .honcho-browser-picker-label{color:var(--portal-text-tertiary,var(--ui-text-tertiary));font-size:var(--portal-type-meta-size,.75rem)}
 .honcho-browser-picker-trigger{min-width:9rem;max-width:16rem}
 .honcho-browser-body{flex:1;min-height:0;overflow:auto}
-.honcho-browser-split{display:grid;grid-template-columns:minmax(16rem,22rem) minmax(0,1fr);height:100%;min-height:0;border-top:1px solid var(--portal-stroke-divider,var(--ui-stroke-secondary))}
+.honcho-browser-split{display:grid;grid-template-columns:minmax(16rem,22rem) minmax(0,1fr);height:100%;min-height:0}
 .honcho-browser-sidebar{display:flex;flex-direction:column;gap:.5rem;min-height:0;overflow:auto;padding:.75rem .5rem .75rem 0;border-right:1px solid var(--portal-stroke-divider,var(--ui-stroke-secondary))}
 .honcho-browser-detail{min-width:0;overflow:auto;padding:1rem 1.5rem}
 .honcho-browser-filters{display:flex;flex-direction:column;gap:.5rem;padding:0 .25rem .25rem}

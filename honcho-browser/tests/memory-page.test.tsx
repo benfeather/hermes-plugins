@@ -33,10 +33,11 @@ function open(hash = ''): ReturnType<typeof fakeBackend> {
   return backend
 }
 
-// Unmounts the page and opens it again at the current URL, as a reload does
+// Unmounts the page and opens it again at the current URL, as a reload does: with a new fetch, so
+// with nothing cached
 function reload(backend: ReturnType<typeof fakeBackend>): void {
   cleanup()
-  render(<MemoryPage rest={backend.rest} />)
+  render(<MemoryPage rest={(path) => backend.rest(path)} />)
 }
 
 beforeEach(() => {
