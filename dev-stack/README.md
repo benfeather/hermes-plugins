@@ -27,7 +27,7 @@ Set `HERMES_PORT` or `HONCHO_PORT` to move either service to another port.
 - **Plugins.** Every top-level folder with a `plugin.yaml` is linked into Hermes and enabled. The repository is mounted read-only: a change to a plugin's page shows after a page reload, and a change to its backend after `docker compose -f dev-stack/compose.yaml restart hermes`. A new plugin needs only `up.sh` again.
 - **Profiles.** Two Hermes profiles, `default` and `coder`, share the Honcho workspace `hermes`. Each has a `honcho.json` host block (`hosts.hermes` and `hosts.hermes_coder`) that points at the stack's Honcho, so plugins read their config as they do in a real install.
 - **Model.** Both profiles use Honcho's mock provider as their model. Chats work, but replies are synthetic text.
-- **Memory.** The user peer `sam` and the AI peers `hermes` and `coder` have 8 sessions with their messages and summaries, peer cards, 43 conclusions at every level with their premises and cited messages, and 6 dream runs.
+- **Memory.** The user peer `sam` and the AI peers `hermes` and `coder` have 8 sessions with their messages and summaries, peer cards, 44 conclusions at every level with their premises and cited messages, and 7 dream runs.
 
 ## Reset the stack
 
@@ -39,7 +39,7 @@ dev-stack/scripts/up.sh --reset
 
 ## Change the seed
 
-The seed's memory is in `seed/content.json`. To change it, edit that file, then regenerate the dump and commit both:
+The seed's memory is in `seed/content.json`. Keep it to the shapes Honcho makes: an explicit conclusion cites messages from its own session, and a deductive, inductive or contradiction conclusion rests on other conclusions and is created by one of the dream runs. To change the seed, edit that file, then regenerate the dump and commit both:
 
 ```sh
 dev-stack/scripts/seed.py

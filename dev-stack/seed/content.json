@@ -383,10 +383,7 @@
       "level": "explicit",
       "content": "Sam's partner is called Maya.",
       "session": "lisbon",
-      "messages": [
-        ["lisbon", 0],
-        ["gift", 0]
-      ],
+      "messages": [["lisbon", 0]],
       "times_derived": 3
     },
     {
@@ -420,10 +417,8 @@
       "level": "explicit",
       "content": "Sam likes to run early in the morning, before others are up.",
       "session": "lisbon",
-      "messages": [
-        ["lisbon", 6],
-        ["marathon", 2]
-      ]
+      "messages": [["lisbon", 6]],
+      "times_derived": 2
     },
     {
       "key": "h7",
@@ -506,6 +501,14 @@
       "messages": [["review", 0]]
     },
     {
+      "key": "h27",
+      "observer": "hermes",
+      "level": "explicit",
+      "content": "Sam can run three or four times a week, mornings only, before work.",
+      "session": "marathon",
+      "messages": [["marathon", 2]]
+    },
+    {
       "key": "h26",
       "observer": "hermes",
       "level": "explicit",
@@ -517,12 +520,8 @@
       "key": "h17",
       "observer": "hermes",
       "level": "contradiction",
-      "content": "Sam said they can run three or four times a week, but skipped every run in a busy work week.",
-      "session": "review",
-      "messages": [
-        ["marathon", 2],
-        ["review", 0]
-      ]
+      "content": "Sam plans to run three or four times a week, yet skipped every run in a busy work week.",
+      "premises": ["h27", "h16"]
     },
     {
       "key": "h18",
@@ -786,7 +785,8 @@
       "created": [
         ["h20", "deduction"],
         ["h23", "induction"],
-        ["h24", "induction"]
+        ["h24", "induction"],
+        ["h17", "deduction"]
       ],
       "removed": [
         {
@@ -840,6 +840,14 @@
         "Tests first; no retries that hide flaky tests",
         "Prefers small, separately reviewable PRs"
       ]
+    },
+    {
+      "observer": "sam",
+      "status": "completed",
+      "trigger_reason": "document_threshold",
+      "started_at": "2026-12-03T02:30:00Z",
+      "minutes": 2,
+      "created": [["s4", "deduction"]]
     }
   ]
 }
