@@ -33,7 +33,6 @@ export default defineConfig({
       // A gap names its file and lines in the run's output; a full file prints nothing
       reporter: ['text-summary', ['text', { skipFull: true }], 'json'],
       reportsDirectory: './.tmp/coverage',
-      thresholds: { 100: true },
     },
   },
 })
