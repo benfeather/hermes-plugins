@@ -8,11 +8,26 @@ export const MEMORY_PATH = '/memory'
 export const TABS = ['profile', 'sessions', 'conclusions', 'dreams', 'search'] as const
 export type Tab = (typeof TABS)[number]
 
+/** The Sessions page's filters and selected session, each undefined when unset. */
+export interface SessionsView {
+  /** The scope (a repository or machine) sessions were joined to. */
+  readonly scope?: string | undefined
+  /** The first and last days of the sessions' starts, as `YYYY-MM-DD`. */
+  readonly from?: string | undefined
+  readonly to?: string | undefined
+  /** Text the session ID contains. */
+  readonly q?: string | undefined
+  readonly session?: string | undefined
+}
+
+const SESSIONS_VIEW = ['scope', 'from', 'to', 'q', 'session'] as const
+
 /** What the page shows, as its URL holds it. A pick left out falls back to its default. */
 export interface MemoryLocation {
   readonly workspace: string | undefined
   readonly peer: string | undefined
   readonly tab: Tab
+  readonly sessions: SessionsView
 }
 
 function read(): MemoryLocation {
@@ -23,6 +38,12 @@ function read(): MemoryLocation {
     workspace: params.get('workspace') ?? undefined,
     peer: params.get('peer') ?? undefined,
     tab: TABS.find((tab) => tab === params.get('tab')) ?? 'sessions',
+    sessions: Object.fromEntries(
+      SESSIONS_VIEW.flatMap((name) => {
+        const value = params.get(name)
+        return value === null || value === '' ? [] : [[name, value]]
+      }),
+    ),
   }
 }
 
@@ -31,6 +52,10 @@ function href(location: MemoryLocation): string {
   if (location.workspace !== undefined) params.set('workspace', location.workspace)
   if (location.peer !== undefined) params.set('peer', location.peer)
   params.set('tab', location.tab)
+  for (const name of SESSIONS_VIEW) {
+    const value = location.sessions[name]
+    if (value !== undefined && value !== '') params.set(name, value)
+  }
   return `${MEMORY_PATH}?${params.toString()}`
 }
 

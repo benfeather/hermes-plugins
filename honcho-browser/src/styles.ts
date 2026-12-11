@@ -10,6 +10,22 @@ export const memoryStyles = `
 .honcho-browser-picker-label{color:var(--portal-text-tertiary,var(--ui-text-tertiary));font-size:var(--portal-type-meta-size,.75rem)}
 .honcho-browser-picker-trigger{min-width:9rem;max-width:16rem}
 .honcho-browser-body{flex:1;min-height:0;overflow:auto}
+.honcho-browser-split{display:grid;grid-template-columns:minmax(16rem,22rem) minmax(0,1fr);height:100%;min-height:0;border-top:1px solid var(--portal-stroke-divider,var(--ui-stroke-secondary))}
+.honcho-browser-sidebar{display:flex;flex-direction:column;gap:.5rem;min-height:0;overflow:auto;padding:.75rem .5rem .75rem 0;border-right:1px solid var(--portal-stroke-divider,var(--ui-stroke-secondary))}
+.honcho-browser-detail{min-width:0;overflow:auto;padding:1rem 1.5rem}
+.honcho-browser-filters{display:flex;flex-direction:column;gap:.5rem;padding:0 .25rem .25rem}
+.honcho-browser-dates{display:grid;grid-template-columns:1fr 1fr;gap:.5rem}
+.honcho-browser-rows{display:flex;flex-direction:column;gap:1px;margin:0;padding:0;list-style:none}
+.honcho-browser-rows[aria-busy=true]>li>button{opacity:.6;transition:opacity var(--portal-motion-base,.2s)}
+.honcho-browser-row{display:flex;flex-direction:column;gap:.25rem;width:100%;padding:.5rem .625rem;border:0;border-radius:var(--portal-radius-control,.375rem);background:none;color:inherit;font:inherit;text-align:left}
+button.honcho-browser-row{cursor:pointer}
+button.honcho-browser-row:hover{background:var(--portal-surface-row-hover,var(--ui-row-hover-background))}
+.honcho-browser-row[aria-current=true]{background:var(--portal-surface-selected,var(--ui-row-active-background))}
+.honcho-browser-row-title{font-weight:var(--portal-weight-medium,500)}
+.honcho-browser-row-meta{overflow-wrap:anywhere;color:var(--portal-text-tertiary,var(--ui-text-tertiary));font-size:var(--portal-type-meta-size,.75rem)}
+.honcho-browser-skeleton-title{height:.875rem;width:70%;margin-block:.0625rem}
+.honcho-browser-skeleton-meta{height:.625rem;width:55%;margin-block:.0625rem}
+.honcho-browser-more{align-self:center;margin:.25rem 0}
 .honcho-browser-status{margin:0;padding:1rem 0;color:var(--portal-text-danger,var(--ui-red))}
 :where(.honcho-browser) :where(.page-stage){padding-inline:2rem}
 :where(.honcho-browser) :where(.portal-page-header){display:grid;gap:1rem;margin-bottom:1rem}

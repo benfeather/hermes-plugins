@@ -10,10 +10,17 @@ export interface Workspace {
   readonly defaultPeer: string | undefined
 }
 
-/** One page of a workspace's peers. */
-export interface PeerPage {
-  readonly peers: readonly string[]
+/** One page of a list the backend pages through, and the cursor of the next, if any. */
+export interface Page<T> {
+  readonly items: readonly T[]
   readonly nextCursor: string | undefined
+}
+
+/** A session, as the Sessions sidebar lists it. */
+export interface SessionRow {
+  readonly id: string
+  /** When it started, as an ISO 8601 time. */
+  readonly createdAt: string
 }
 
 function field(data: unknown, name: string): unknown {
@@ -49,17 +56,51 @@ export function parseWorkspaces(data: unknown): readonly Workspace[] {
   })
 }
 
+function text(entry: unknown, name: string, what: string): string {
+  const value = field(entry, name)
+  if (typeof value !== 'string') throw new TypeError(`The backend sent a malformed ${what}.`)
+  return value
+}
+
+function page<T>(data: unknown, name: string, read: (entry: unknown) => T): Page<T> {
+  return {
+    items: list(data, name).map((entry) => read(entry)),
+    nextCursor: optionalText(field(data, 'nextCursor')),
+  }
+}
+
 /**
  * Reads `/peers`'s response.
  * @param data - The response's parsed JSON.
  * @returns The peers' IDs and the next page's cursor.
  * @throws {TypeError} When a peer has no ID.
  */
-export function parsePeers(data: unknown): PeerPage {
-  const peers = list(data, 'peers').map((peer) => {
-    const id = field(peer, 'id')
-    if (typeof id !== 'string') throw new TypeError('The backend sent a malformed peer.')
-    return id
+export function parsePeers(data: unknown): Page<string> {
+  return page(data, 'peers', (peer) => text(peer, 'id', 'peer'))
+}
+
+/**
+ * Reads `/scopes`'s response.
+ * @param data - The response's parsed JSON.
+ * @returns The scopes' names.
+ * @throws {TypeError} When a scope is no name.
+ */
+export function parseScopes(data: unknown): readonly string[] {
+  return list(data, 'scopes').map((scope) => {
+    if (typeof scope !== 'string') throw new TypeError('The backend sent a malformed scope.')
+    return scope
   })
-  return { peers, nextCursor: optionalText(field(data, 'nextCursor')) }
+}
+
+/**
+ * Reads `/sessions`'s response.
+ * @param data - The response's parsed JSON.
+ * @returns The sessions and the next page's cursor.
+ * @throws {TypeError} When a session has no ID or start.
+ */
+export function parseSessions(data: unknown): Page<SessionRow> {
+  return page(data, 'sessions', (session) => ({
+    id: text(session, 'id', 'session'),
+    createdAt: text(session, 'createdAt', 'session'),
+  }))
 }

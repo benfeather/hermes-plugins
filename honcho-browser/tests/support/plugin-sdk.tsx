@@ -1,7 +1,7 @@
 // A stand-in for the Webapp's plugin SDK, which only the Webapp supplies. Its picker keeps its items
 // open, as `option`s beside the `combobox` trigger, so a test picks one with a click.
 import { createContext, use, useMemo } from 'react'
-import type { ButtonHTMLAttributes, ReactNode } from 'react'
+import type { ButtonHTMLAttributes, HTMLAttributes, InputHTMLAttributes, ReactNode } from 'react'
 
 export const ROUTES_AREA = 'routes'
 export const SIDEBAR_NAV_AREA = 'sidebar-nav'
@@ -83,4 +83,30 @@ export function EmptyState({
       <p>{description}</p>
     </div>
   )
+}
+
+export function Button({
+  variant: _variant,
+  size: _size,
+  ...props
+}: ButtonHTMLAttributes<HTMLButtonElement> & {
+  readonly variant?: string
+  readonly size?: string
+}): ReactNode {
+  return <button type="button" {...props} />
+}
+
+export function Input(props: InputHTMLAttributes<HTMLInputElement>): ReactNode {
+  return <input {...props} />
+}
+
+export function Skeleton(props: HTMLAttributes<HTMLDivElement>): ReactNode {
+  return <div {...props} />
+}
+
+export function Codicon({
+  name,
+  ...props
+}: HTMLAttributes<HTMLElement> & { readonly name: string }): ReactNode {
+  return <i data-codicon={name} {...props} />
 }

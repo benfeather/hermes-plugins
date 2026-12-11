@@ -1,8 +1,8 @@
 import json
 import threading
+from collections.abc import Callable
 from dataclasses import dataclass
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from collections.abc import Callable
 from typing import final, override
 from urllib.parse import parse_qs, urlsplit
 
@@ -16,6 +16,10 @@ class Request:
     query: dict[str, str]
     body: object
     authorization: str | None
+
+
+# A canned answer: a status and JSON body, or a function of the request that gives one
+Answer = tuple[int, object] | Callable[[Request], tuple[int, object]]
 
 
 @final

@@ -3,7 +3,7 @@ and returns only the fields the page shows."""
 
 import os
 from datetime import date, timedelta
-from typing import Annotated
+from typing import Annotated, ClassVar
 
 from fastapi import APIRouter, HTTPException, Query
 from fastapi.responses import JSONResponse
@@ -84,19 +84,24 @@ def list_scopes(workspace: str) -> JSONResponse:
     )
 
 
-class SessionFilters(BaseModel):
-    """The Sessions sidebar's filters, and the cursor of the page to read."""
+class SessionsQuery(BaseModel):
+    """`/sessions`'s query: the workspace and peer, the sidebar's filters, and the page's cursor.
 
-    model_config = ConfigDict(populate_by_name=True)
+    FastAPI reads a query model only as a route's sole query parameter, so it holds them all.
+    """
 
+    model_config: ClassVar[ConfigDict] = ConfigDict(populate_by_name=True)
+
+    workspace: str
+    peer: str
     scope: str | None = None
-    start: date | None = Field(None, alias="from")
-    end: date | None = Field(None, alias="to")
+    start: date | None = Field(default=None, validation_alias="from")
+    end: date | None = Field(default=None, validation_alias="to")
     q: str | None = None
     cursor: str | None = None
 
 
-def _session_filters(scope: Workspace, filters: SessionFilters) -> dict[str, object]:
+def _session_filters(scope: Workspace, filters: SessionsQuery) -> dict[str, object]:
     """Honcho's list filters for `filters`: a scope as the IDs of its member sessions, and the end
     date as the whole of that day."""
     created: dict[str, str] = {}
@@ -115,16 +120,14 @@ def _session_filters(scope: Workspace, filters: SessionFilters) -> dict[str, obj
 
 
 @router.get("/sessions")
-def list_sessions(
-    workspace: str, peer: str, filters: Annotated[SessionFilters, Query()]
-) -> JSONResponse:
+def list_sessions(query: Annotated[SessionsQuery, Query()]) -> JSONResponse:
     """One page of the peer's sessions, newest first, narrowed by the sidebar's filters."""
-    scope = _workspace(workspace)
-    honcho_filters = _session_filters(scope, filters)
+    scope = _workspace(query.workspace)
+    honcho_filters = _session_filters(scope, query)
     page = list_page(
         scope,
-        f"/peers/{segment(peer)}/sessions",
-        filters.cursor,
+        f"/peers/{segment(query.peer)}/sessions",
+        query.cursor,
         {"filters": honcho_filters} if honcho_filters else None,
     )
     return _json(

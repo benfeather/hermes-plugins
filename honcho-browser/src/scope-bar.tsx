@@ -7,14 +7,20 @@ export interface Choice {
   readonly label: string
 }
 
-interface PickerProps {
+/** A labelled picker: its label, the picked value, the choices and what picking one does. */
+export interface PickerProps {
   readonly label: string
   readonly value: string | undefined
   readonly choices: readonly Choice[]
   readonly pick: (value: string) => void
 }
 
-function Picker({ label, value, choices, pick }: PickerProps): ReactNode {
+/**
+ * A labelled picker in the Webapp's own select.
+ * @param props - The label, the picked value, the choices and what picking one does.
+ * @returns The picker.
+ */
+export function Picker({ label, value, choices, pick }: PickerProps): ReactNode {
   return (
     <div role="group" aria-label={label} className="honcho-browser-picker">
       <span aria-hidden="true" className="honcho-browser-picker-label">

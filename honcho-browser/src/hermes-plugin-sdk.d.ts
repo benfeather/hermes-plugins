@@ -1,7 +1,13 @@
 // The Webapp supplies its plugin SDK at runtime and npm has no package for it, so this declares the
 // part of it the plugin uses.
 declare module '@hermes/plugin-sdk' {
-  import type { ButtonHTMLAttributes, ComponentType, ReactNode } from 'react'
+  import type {
+    ButtonHTMLAttributes,
+    ComponentType,
+    HTMLAttributes,
+    InputHTMLAttributes,
+    ReactNode,
+  } from 'react'
 
   /** The area whose entries the Webapp mounts as pages, each at its `data.path`. */
   export const ROUTES_AREA: string
@@ -19,6 +25,20 @@ declare module '@hermes/plugin-sdk' {
   export const SelectValue: ComponentType<{ readonly placeholder?: ReactNode }>
   export const SelectContent: ComponentType<{ readonly children?: ReactNode }>
   export const SelectItem: ComponentType<{ readonly value: string; readonly children?: ReactNode }>
+
+  /** The Webapp's button. */
+  export const Button: ComponentType<
+    ButtonHTMLAttributes<HTMLButtonElement> & {
+      readonly variant?: 'default' | 'outline' | 'secondary' | 'chip' | 'ghost' | 'link' | 'text'
+      readonly size?: 'default' | 'xs' | 'sm' | 'lg'
+    }
+  >
+  /** The Webapp's text field. */
+  export const Input: ComponentType<InputHTMLAttributes<HTMLInputElement>>
+  /** The Webapp's loading placeholder block. */
+  export const Skeleton: ComponentType<HTMLAttributes<HTMLDivElement>>
+  /** The Webapp's icon glyph, by codicon name. */
+  export const Codicon: ComponentType<HTMLAttributes<HTMLElement> & { readonly name: string }>
 
   /** The Webapp's empty placeholder. */
   export const EmptyState: ComponentType<{

@@ -16,7 +16,7 @@ from fastapi import HTTPException
 from fastapi.responses import JSONResponse
 from fastapi.routing import APIRoute
 from honcho_browser import routes
-from honcho_browser.routes import SessionFilters
+from honcho_browser.routes import SessionsQuery
 
 # Every Honcho call the backend may make (the spec's allowlist, as far as the routes so far need it)
 ALLOWLIST = [
@@ -211,16 +211,19 @@ class RoutesTest(unittest.TestCase):
         self.assertEqual(refusal.status_code, 502)
         self.assertIn("unreachable", str(refusal.detail))
 
-    def sessions(self, filters: SessionFilters) -> dict[str, object]:
+    def sessions(self, query: SessionsQuery) -> dict[str, object]:
+        """Lists sam's sessions in the configured workspace, with `query`'s filters."""
         key = self.workspace_key()
         with self.environment():
-            return body(routes.list_sessions(key, "sam", filters))
+            return body(
+                routes.list_sessions(query.model_copy(update={"workspace": key}))
+            )
 
     def test_lists_a_peers_sessions_newest_first_with_only_their_id_and_start(
         self,
     ) -> None:
         self.assertEqual(
-            self.sessions(SessionFilters()),
+            self.sessions(SessionsQuery(workspace="", peer="sam")),
             {
                 "sessions": [
                     {
@@ -237,12 +240,18 @@ class RoutesTest(unittest.TestCase):
         self.assertEqual(request.body, {})
 
     def test_pages_on_through_a_peers_sessions(self) -> None:
-        _ = self.sessions(SessionFilters(cursor="sessions-2"))
+        _ = self.sessions(SessionsQuery(workspace="", peer="sam", cursor="sessions-2"))
         self.assertEqual(self.honcho.requests[0].query["cursor"], "sessions-2")
 
     def test_filters_sessions_by_start_date_and_id_through_honcho(self) -> None:
         _ = self.sessions(
-            SessionFilters(start=date(2026, 10, 1), end=date(2026, 10, 31), q="8c2f")
+            SessionsQuery(
+                workspace="",
+                peer="sam",
+                start=date(2026, 10, 1),
+                end=date(2026, 10, 31),
+                q="8c2f",
+            )
         )
         self.assertEqual(
             self.honcho.requests[0].body,
@@ -261,7 +270,9 @@ class RoutesTest(unittest.TestCase):
                 "more": {"items": [{"id": "s3"}], "next_page": None},
             }
         )
-        _ = self.sessions(SessionFilters(scope="sam-laptop", q="s"))
+        _ = self.sessions(
+            SessionsQuery(workspace="", peer="sam", scope="sam-laptop", q="s")
+        )
         *scope_pages, listing = self.honcho.requests
         self.assertEqual([r.path for r in scope_pages], [LAPTOP_SESSIONS] * 2)
         self.assertEqual(
@@ -290,14 +301,21 @@ class RoutesTest(unittest.TestCase):
             200,
             {"items": [{"id": "s1"}], "next_page": None},
         )
-        everything = SessionFilters(
-            scope="sam-laptop", start=date(2026, 1, 1), end=date(2026, 12, 31), q="s"
+        everything = SessionsQuery(
+            workspace="",
+            peer="sam",
+            scope="sam-laptop",
+            start=date(2026, 1, 1),
+            end=date(2026, 12, 31),
+            q="s",
         )
         calls: dict[str, Callable[[], object]] = {
             "/workspaces": routes.list_workspaces,
             "/peers": lambda: routes.list_peers(key, cursor="cursor-2"),
             "/scopes": lambda: routes.list_scopes(key),
-            "/sessions": lambda: routes.list_sessions(key, "sam", everything),
+            "/sessions": lambda: routes.list_sessions(
+                everything.model_copy(update={"workspace": key})
+            ),
         }
         paths = {r.path for r in routes.router.routes if isinstance(r, APIRoute)}
         self.assertEqual(paths, set(calls), "every route is called below")

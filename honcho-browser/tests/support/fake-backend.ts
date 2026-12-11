@@ -1,9 +1,18 @@
-/** One workspace of the fake backend: its entry and its peers' IDs. */
+/** One session of the fake backend: its ID, its start, and the scope it was joined to. */
+export interface FakeSession {
+  readonly id: string
+  readonly createdAt: string
+  readonly scope?: string
+}
+
+/** One workspace of the fake backend: its entry, its peers' IDs and each peer's sessions. */
 export interface FakeWorkspace {
   readonly key: string
   readonly label: string
   readonly defaultPeer: string | null
   readonly peers: readonly string[]
+  /** Each peer's sessions, newest first. */
+  readonly sessions?: Readonly<Record<string, readonly FakeSession[]>>
 }
 
 /** The plugin's backend in memory, answering `rest` the way its dashboard API does. */
@@ -13,8 +22,51 @@ export interface FakeBackend {
   readonly requests: string[]
   /** Makes every request whose path starts with a prefix fail with a message. */
   readonly failures: Map<string, string>
-  /** Holds back the answer to a request for a path until its promise settles. */
+  /** Holds back the answer to the next request for a path until its promise settles. The answer
+   * is the one the backend held when the request arrived. */
   readonly delays: Map<string, Promise<void>>
+}
+
+/** The backend's page size, which the fake shares so that a test can fill more than one page. */
+export const PAGE_SIZE = 50
+
+// One page of a list, as the backend's cursor paging gives it: the cursor is the next item's index
+function page<T>(items: readonly T[], cursor: string | null): [T[], string | null] {
+  const start = Number(cursor ?? 0)
+  const end = start + PAGE_SIZE
+  return [items.slice(start, end), end < items.length ? String(end) : null]
+}
+
+const day = (session: FakeSession): string => session.createdAt.slice(0, 10)
+const unset = (value: string | undefined): boolean => value === undefined || value === ''
+
+function sessionsOf(workspace: FakeWorkspace, query: URLSearchParams): unknown {
+  const { scope, from, to, q } = Object.fromEntries(query)
+  const found = (workspace.sessions?.[query.get('peer') ?? ''] ?? []).filter(
+    (session) =>
+      (unset(scope) || session.scope === scope) &&
+      (unset(from) || day(session) >= (from ?? '')) &&
+      (unset(to) || day(session) <= (to ?? '')) &&
+      (unset(q) || session.id.toLowerCase().includes((q ?? '').toLowerCase())),
+  )
+  const [shown, nextCursor] = page(found, query.get('cursor'))
+  return { sessions: shown.map(({ id, createdAt }) => ({ id, createdAt })), nextCursor }
+}
+
+function answer(workspace: FakeWorkspace, url: URL): unknown {
+  const query = url.searchParams
+  if (url.pathname === '/peers') {
+    const [shown, nextCursor] = page(workspace.peers, query.get('cursor'))
+    return { peers: shown.map((id) => ({ id, default: id === workspace.defaultPeer })), nextCursor }
+  }
+  if (url.pathname === '/scopes') {
+    const scopes = Object.values(workspace.sessions ?? {}).flatMap((sessions) =>
+      sessions.flatMap((session) => (session.scope === undefined ? [] : [session.scope])),
+    )
+    return { scopes: [...new Set(scopes)] }
+  }
+  if (url.pathname === '/sessions') return sessionsOf(workspace, query)
+  throw new Error(`No route for ${url.pathname}`)
 }
 
 /**
@@ -28,9 +80,15 @@ export function fakeBackend(workspaces: readonly FakeWorkspace[]): FakeBackend {
   const delays = new Map<string, Promise<void>>()
   const rest = async (path: string): Promise<unknown> => {
     requests.push(path)
-    await (delays.get(path) ?? Promise.resolve())
+    const delay = delays.get(path) ?? Promise.resolve()
+    delays.delete(path)
     const failure = [...failures].find(([prefix]) => path.startsWith(prefix))
-    if (failure) throw new Error(failure[1])
+    const answered = failure ? new Error(failure[1]) : answerFor(path)
+    await delay
+    if (answered instanceof Error) throw answered
+    return answered
+  }
+  const answerFor = (path: string): unknown => {
     const url = new URL(path, 'http://backend')
     if (url.pathname === '/workspaces') {
       return {
@@ -38,9 +96,12 @@ export function fakeBackend(workspaces: readonly FakeWorkspace[]): FakeBackend {
       }
     }
     const workspace = workspaces.find((w) => w.key === url.searchParams.get('workspace'))
-    if (url.pathname !== '/peers' || !workspace) throw new Error(`No route for ${path}`)
-    const peers = workspace.peers.map((id) => ({ id, default: id === workspace.defaultPeer }))
-    return { peers, nextCursor: null }
+    if (!workspace) return new Error(`No workspace for ${path}`)
+    try {
+      return answer(workspace, url)
+    } catch (error) {
+      return error
+    }
   }
   return { rest, requests, failures, delays }
 }
