@@ -36,6 +36,8 @@ def _failure(error: OSError) -> HTTPException:
     """Honcho's failures, as the page reports them: never Honcho's own 401, which the Webapp would
     take as its own sign-in expiring."""
     if isinstance(error, urllib.error.HTTPError):
+        # An error answer holds its response open until closed
+        error.close()
         if error.code == 401:
             return HTTPException(502, EXPIRED)
         return HTTPException(502, f"Honcho answered {error.code}.")
