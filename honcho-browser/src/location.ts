@@ -32,9 +32,17 @@ export interface MemoryLocation {
   readonly sessions: SessionsView
 }
 
-function read(): MemoryLocation {
-  const { hash } = window.location
-  const query = hash.includes('?') ? hash.slice(hash.indexOf('?') + 1) : ''
+// Where the last view is kept, for a load whose URL holds none: the Webapp sends a reload of a
+// plugin route to `#/`, so the URL alone cannot reopen the view
+const SAVED_VIEW = 'honcho-browser:view'
+
+/** How a change of view treats the browser's history: a new entry, or an edit of the current one. */
+export type HistoryMode = 'push' | 'replace'
+
+/** Opens another view of the page. */
+export type Go = (next: MemoryLocation, mode?: HistoryMode) => void
+
+function parse(query: string): MemoryLocation {
   const params = new URLSearchParams(query)
   return {
     workspace: params.get('workspace') ?? undefined,
@@ -49,7 +57,7 @@ function read(): MemoryLocation {
   }
 }
 
-function href(location: MemoryLocation): string {
+function query(location: MemoryLocation): string {
   const params = new URLSearchParams()
   if (location.workspace !== undefined) params.set('workspace', location.workspace)
   if (location.peer !== undefined) params.set('peer', location.peer)
@@ -58,14 +66,51 @@ function href(location: MemoryLocation): string {
     const value = location.sessions[name]
     if (value !== undefined && value !== '') params.set(name, value)
   }
-  return `${MEMORY_PATH}?${params.toString()}`
+  return params.toString()
+}
+
+// Storage may be off (a private window, a blocked site): the page then works from the URL alone
+function saved(): string | undefined {
+  try {
+    return window.localStorage.getItem(SAVED_VIEW) ?? undefined
+  } catch {
+    return undefined
+  }
+}
+
+function save(location: MemoryLocation): void {
+  try {
+    window.localStorage.setItem(SAVED_VIEW, query(location))
+  } catch {
+    // Without storage, a reload reopens the page's default view
+  }
+}
+
+const href = (location: MemoryLocation): string => `${MEMORY_PATH}?${query(location)}`
+
+// Edits the current history entry, then tells the Webapp's router, which follows `popstate`
+function replace(path: string): void {
+  window.history.replaceState(window.history.state, '', `#${path}`)
+  window.dispatchEvent(new PopStateEvent('popstate', { state: window.history.state }))
+}
+
+// The URL's view, or when it holds none, the last view saved, which the URL then shows
+function read(): MemoryLocation {
+  const { hash } = window.location
+  const fromUrl = hash.includes('?') ? hash.slice(hash.indexOf('?') + 1) : ''
+  const restored = fromUrl ? undefined : saved()
+  const location = parse(fromUrl || (restored ?? ''))
+  if (restored !== undefined) replace(href(location))
+  return location
 }
 
 /**
- * Follows the page's URL, so a reload or a shared link reopens the same view.
+ * Follows the page's URL, so a link reopens the same view, and keeps the last view in storage, so
+ * a reload, which reaches the page with no view in its URL, reopens it too. The URL wins when it
+ * holds a view.
  * @returns The current location, and a function that opens another.
  */
-export function useMemoryLocation(): readonly [MemoryLocation, (next: MemoryLocation) => void] {
+export function useMemoryLocation(): readonly [MemoryLocation, Go] {
   const [location, setLocation] = useState(read)
   useEffect(() => {
     const update = (): void => {
@@ -76,9 +121,13 @@ export function useMemoryLocation(): readonly [MemoryLocation, (next: MemoryLoca
       window.removeEventListener('hashchange', update)
     }
   }, [])
-  const go = (next: MemoryLocation): void => {
+  useEffect(() => {
+    save(location)
+  }, [location])
+  const go: Go = (next, mode = 'push') => {
     setLocation(next)
-    host.navigate(href(next))
+    if (mode === 'replace') replace(href(next))
+    else host.navigate(href(next))
   }
   return [location, go] as const
 }

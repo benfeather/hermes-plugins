@@ -126,6 +126,20 @@ describe('the Sessions sidebar', () => {
     })
   })
 
+  it('edits the filters in place, but adds a history entry for each session picked', async () => {
+    const user = userEvent.setup()
+    open()
+    await listed(sessionIds([lisbon, plugins, garden]))
+    const entries = window.history.length
+    await user.type(screen.getByLabelText('Session ID'), '8c2f')
+    await user.type(screen.getByLabelText('From'), '2026-10-01')
+    await listed([lisbon.id])
+    expect(window.location.hash).toContain('q=8c2f')
+    expect(window.history.length).toBe(entries)
+    await user.click(within(list()).getByRole('button', { name: /8c2f1a/u }))
+    expect(window.history.length).toBe(entries + 1)
+  })
+
   it('says when no session matches, and when the peer has none', async () => {
     const user = userEvent.setup()
     open()

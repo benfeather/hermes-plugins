@@ -73,6 +73,24 @@ describe(MemoryPage, () => {
     expect(chosen('Peer')).toBe('coder')
   })
 
+  it('reopens the last view when a reload lands on the bare route, but follows a URL with state', async () => {
+    const user = userEvent.setup()
+    const backend = open()
+    await offers('Peer', shared.peers)
+    await user.click(within(picker('Peer')).getByRole('option', { name: 'hermes' }))
+    await user.click(screen.getByRole('tab', { name: 'Dreams' }))
+    // The Webapp sends a reload of a plugin route to `#/`, and the sidebar opens the bare route
+    window.history.replaceState(null, '', '/#/memory')
+    reload(backend)
+    expect(chosen('Peer')).toBe('hermes')
+    expect(selectedTab()).toBe('Dreams')
+    expect(window.location.hash).toContain('peer=hermes')
+    window.history.replaceState(null, '', '/#/memory?peer=coder')
+    reload(backend)
+    expect(chosen('Peer')).toBe('coder')
+    expect(selectedTab()).toBe('Sessions')
+  })
+
   it('switches workspace to its own peers and default peer, and keeps it in the URL', async () => {
     const user = userEvent.setup()
     const backend = open('#/memory?peer=coder')

@@ -1,6 +1,6 @@
 import type { Workspace } from './api.ts'
 import type { Backend } from './backend.ts'
-import type { MemoryLocation } from './location.ts'
+import type { Go, MemoryLocation } from './location.ts'
 import { dataOf, errorOf, usePages, useResource } from './request.ts'
 import type { Choice, ScopeBarProps } from './scope-bar.tsx'
 
@@ -40,11 +40,7 @@ function pickedWorkspace(
  * @param go - Opens another location.
  * @returns The scope.
  */
-export function useScope(
-  backend: Backend,
-  location: MemoryLocation,
-  go: (next: MemoryLocation) => void,
-): Scope {
+export function useScope(backend: Backend, location: MemoryLocation, go: Go): Scope {
   const listing = useResource(backend.store, backend.workspaces, '/workspaces')
   const workspaces = dataOf(listing) ?? []
   const picked = pickedWorkspace(workspaces, location.workspace)

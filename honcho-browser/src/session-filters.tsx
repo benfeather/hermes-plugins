@@ -1,7 +1,7 @@
 import { Input } from '@hermes/plugin-sdk'
 import type { ReactNode } from 'react'
 
-import type { SessionsView } from './location.ts'
+import type { HistoryMode, SessionsView } from './location.ts'
 import { Picker } from './scope-bar.tsx'
 
 // The scope picker's "every scope" choice: Honcho's scope names never hold a `*`
@@ -11,7 +11,7 @@ const ALL_SCOPES = '*'
 export interface SessionFiltersProps {
   readonly view: SessionsView
   readonly scopes: readonly string[]
-  readonly change: (view: SessionsView) => void
+  readonly change: (view: SessionsView, mode?: HistoryMode) => void
 }
 
 /**
@@ -21,7 +21,7 @@ export interface SessionFiltersProps {
  */
 export function SessionFilters({ view, scopes, change }: SessionFiltersProps): ReactNode {
   const set = (name: 'scope' | 'from' | 'to' | 'q', value: string): void => {
-    change({ ...view, [name]: value || undefined })
+    change({ ...view, [name]: value || undefined }, 'replace')
   }
   return (
     <div role="search" aria-label="Session filters" className="honcho-browser-filters">

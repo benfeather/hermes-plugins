@@ -4,7 +4,7 @@ import type { ReactNode } from 'react'
 import { backendFor } from './backend.ts'
 import type { Backend, Rest } from './backend.ts'
 import { useMemoryLocation } from './location.ts'
-import type { MemoryLocation } from './location.ts'
+import type { Go, MemoryLocation } from './location.ts'
 import { PageTabs, TAB_LABELS } from './page-tabs.tsx'
 import { ScopeBar } from './scope-bar.tsx'
 import { useScope } from './scope.ts'
@@ -20,7 +20,7 @@ interface TabBodyProps {
   readonly backend: Backend
   readonly scope: Scope
   readonly location: MemoryLocation
-  readonly go: (next: MemoryLocation) => void
+  readonly go: Go
 }
 
 function TabBody({ backend, scope, location, go }: TabBodyProps): ReactNode {
@@ -38,8 +38,8 @@ function TabBody({ backend, scope, location, go }: TabBodyProps): ReactNode {
         workspace={scope.workspace}
         peer={scope.peer}
         view={location.sessions}
-        change={(sessions) => {
-          go({ ...location, workspace: scope.workspace, peer: scope.peer, sessions })
+        change={(sessions, mode) => {
+          go({ ...location, workspace: scope.workspace, peer: scope.peer, sessions }, mode)
         }}
       />
     )

@@ -3,7 +3,7 @@ import type { ReactNode } from 'react'
 
 import type { SessionRow } from './api.ts'
 import type { Backend } from './backend.ts'
-import type { SessionsView } from './location.ts'
+import type { HistoryMode, SessionsView } from './location.ts'
 import { usePages, useResource } from './request.ts'
 import type { PagedList } from './request.ts'
 import { SessionDetailView } from './session-detail.tsx'
@@ -16,7 +16,7 @@ export interface SessionsPageProps {
   readonly workspace: string | undefined
   readonly peer: string | undefined
   readonly view: SessionsView
-  readonly change: (view: SessionsView) => void
+  readonly change: (view: SessionsView, mode?: HistoryMode) => void
 }
 
 const PLACEHOLDER_ROWS = 8
@@ -73,7 +73,7 @@ function filtered(view: SessionsView): boolean {
 interface SessionListProps {
   readonly list: PagedList<SessionRow>
   readonly view: SessionsView
-  readonly change: (view: SessionsView) => void
+  readonly change: (view: SessionsView, mode?: HistoryMode) => void
 }
 
 function SessionList({ list, view, change }: SessionListProps): ReactNode {
