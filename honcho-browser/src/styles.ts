@@ -26,6 +26,16 @@ button.honcho-browser-row:hover{background:var(--portal-surface-row-hover,var(--
 .honcho-browser-skeleton-title{height:.875rem;width:70%;margin-block:.0625rem}
 .honcho-browser-skeleton-meta{height:.625rem;width:55%;margin-block:.0625rem}
 .honcho-browser-more{align-self:center;margin:.25rem 0}
+.honcho-browser-session{display:flex;flex-direction:column;gap:1.25rem;max-width:56rem}
+.honcho-browser-session[aria-busy=true]{opacity:.6;transition:opacity var(--portal-motion-base,.2s)}
+.honcho-browser-title{margin:0;font-size:1.125rem;font-weight:var(--portal-weight-medium,500)}
+.honcho-browser-block{display:flex;flex-direction:column;gap:.375rem}
+.honcho-browser-heading{margin:0;color:var(--portal-text-secondary,var(--ui-text-secondary));font-size:var(--portal-type-meta-size,.75rem);font-weight:var(--portal-weight-medium,500);text-transform:uppercase;letter-spacing:.04em}
+.honcho-browser-text{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
+.honcho-browser-members{display:flex;flex-wrap:wrap;gap:.5rem;margin:0;padding:0;list-style:none}
+.honcho-browser-messages{display:flex;flex-direction:column;gap:.25rem}
+.honcho-browser-message{display:flex;flex-direction:column;gap:.25rem;padding:.5rem .625rem;border-radius:var(--portal-radius-control,.375rem)}
+.honcho-browser-message[aria-current=true]{background:var(--portal-surface-selected,var(--ui-row-active-background))}
 .honcho-browser-status{margin:0;padding:1rem 0;color:var(--portal-text-danger,var(--ui-red))}
 :where(.honcho-browser) :where(.page-stage){padding-inline:2rem}
 :where(.honcho-browser) :where(.portal-page-header){display:grid;gap:1rem;margin-bottom:1rem}

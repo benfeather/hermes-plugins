@@ -6,6 +6,7 @@ import type { Backend } from './backend.ts'
 import type { SessionsView } from './location.ts'
 import { usePages, useResource } from './request.ts'
 import type { PagedList } from './request.ts'
+import { SessionDetailView } from './session-detail.tsx'
 import { SessionFilters } from './session-filters.tsx'
 
 /** The Sessions page's scope, view, and what changing the view does. */
@@ -92,7 +93,7 @@ function SessionList({ list, view, change }: SessionListProps): ReactNode {
           sessions={list.items}
           selected={view.session}
           pick={(session) => {
-            change({ ...view, session })
+            change({ ...view, session, message: undefined })
           }}
         />
       </ul>
@@ -116,6 +117,14 @@ function SessionList({ list, view, change }: SessionListProps): ReactNode {
   )
 }
 
+// The instant a local `YYYY-MM-DD` day starts, `offset` days on, so the date range covers the days
+// the rows show, in the user's time zone
+function dayStart(day: string | undefined, offset = 0): string | undefined {
+  if (day === undefined) return undefined
+  const [year = 0, month = 1, date = 1] = day.split('-').map(Number)
+  return new Date(year, month - 1, date + offset).toISOString()
+}
+
 function sessionsPath(
   workspace: string | undefined,
   peer: string | undefined,
@@ -123,7 +132,8 @@ function sessionsPath(
 ): string {
   if (workspace === undefined || peer === undefined) return ''
   const { scope, from, to, q } = view
-  return `/sessions?${query({ workspace, peer, scope, from, to, q })}`
+  const range = { from: dayStart(from), before: dayStart(to, 1) }
+  return `/sessions?${query({ workspace, peer, scope, ...range, q })}`
 }
 
 /**
@@ -156,14 +166,16 @@ export function SessionsPage({
         <SessionList list={list} view={view} change={change} />
       </aside>
       <section aria-label="Session" className="honcho-browser-detail">
-        <EmptyState
-          title={view.session ?? 'No session selected'}
-          description={
-            view.session === undefined
-              ? 'Pick a session to read it.'
-              : "The session's summaries, members and messages are coming soon."
-          }
-        />
+        {view.session === undefined || workspace === undefined ? (
+          <EmptyState title="No session selected" description="Pick a session to read it." />
+        ) : (
+          <SessionDetailView
+            backend={backend}
+            workspace={workspace}
+            session={view.session}
+            message={view.message}
+          />
+        )}
       </section>
     </div>
   )

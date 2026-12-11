@@ -104,3 +104,62 @@ export function parseSessions(data: unknown): Page<SessionRow> {
     createdAt: text(session, 'createdAt', 'session'),
   }))
 }
+
+/** A message of a session, as the session's detail shows it. */
+export interface MessageRow {
+  readonly id: string
+  /** The peer who sent it. */
+  readonly peer: string
+  readonly content: string
+  /** When it was sent, as an ISO 8601 time. */
+  readonly createdAt: string
+}
+
+/** A session's own detail: its start, its summaries and its member peers. */
+export interface SessionDetail {
+  readonly id: string
+  readonly createdAt: string
+  readonly short: string | undefined
+  readonly long: string | undefined
+  readonly members: readonly string[]
+}
+
+/** A page of a session's messages, oldest first. The first page also holds the session's detail. */
+export interface SessionPage extends Page<MessageRow> {
+  readonly detail: SessionDetail | undefined
+}
+
+function message(entry: unknown): MessageRow {
+  return {
+    id: text(entry, 'id', 'message'),
+    peer: text(entry, 'peer', 'message'),
+    content: text(entry, 'content', 'message'),
+    createdAt: text(entry, 'createdAt', 'message'),
+  }
+}
+
+function sessionDetail(data: unknown): SessionDetail | undefined {
+  const session = field(data, 'session')
+  if (session === undefined) return undefined
+  const summaries = field(data, 'summaries')
+  return {
+    id: text(session, 'id', 'session'),
+    createdAt: text(session, 'createdAt', 'session'),
+    short: optionalText(field(summaries, 'short')),
+    long: optionalText(field(summaries, 'long')),
+    members: list(data, 'members').map((member) => {
+      if (typeof member !== 'string') throw new TypeError('The backend sent a malformed member.')
+      return member
+    }),
+  }
+}
+
+/**
+ * Reads `/session`'s response: a page of messages, and on the first page, the session's detail.
+ * @param data - The response's parsed JSON.
+ * @returns The messages, the next page's cursor and the detail, if the page has it.
+ * @throws {TypeError} When a message or the detail is malformed.
+ */
+export function parseSessionPage(data: unknown): SessionPage {
+  return { ...page(data, 'messages', message), detail: sessionDetail(data) }
+}

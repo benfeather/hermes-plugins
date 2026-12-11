@@ -1,7 +1,7 @@
 // The page's cache of backend responses: each path is fetched once, kept until refresh, and shown
 // stale while a refresh refetches it, so nothing flashes blank.
-import { parsePeers, parseScopes, parseSessions, parseWorkspaces } from './api.ts'
-import type { Page, SessionRow, Workspace } from './api.ts'
+import { parsePeers, parseScopes, parseSessionPage, parseSessions, parseWorkspaces } from './api.ts'
+import type { Page, SessionPage, SessionRow, Workspace } from './api.ts'
 
 /** A finished request: its parsed data, or the message of the error that stopped it. */
 export type BackendResponse<T> = { readonly data: T } | { readonly error: string }
@@ -44,6 +44,8 @@ export interface Backend {
   readonly peers: Resource<Page<string>>
   readonly scopes: Resource<readonly string[]>
   readonly sessions: Resource<Page<SessionRow>>
+  /** A session's messages, page by page, with its detail on the first. */
+  readonly session: Resource<SessionPage>
 }
 
 interface MutableStore extends Store {
@@ -151,5 +153,6 @@ function createBackend(rest: Rest): Backend {
     peers: resource(store, rest, parsePeers),
     scopes: resource(store, rest, parseScopes),
     sessions: resource(store, rest, parseSessions),
+    session: resource(store, rest, parseSessionPage),
   }
 }

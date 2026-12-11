@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, onTestFinished } from 'vitest'
 
 import { MemoryPage } from '../src/memory-page.tsx'
 import { fakeBackend, PAGE_SIZE } from './support/fake-backend.ts'
@@ -105,6 +105,25 @@ describe('the Sessions sidebar', () => {
     await user.type(screen.getByLabelText('Session ID'), '44D9')
     await listed([garden.id])
     expect(window.location.hash).toContain('q=44D9')
+  })
+
+  it("narrows the date range by the user's own days, not UTC's", async () => {
+    // Node takes the time zone from TZ, and follows it as it changes
+    const { env } = process
+    const zone = env['TZ']
+    onTestFinished(() => {
+      env['TZ'] = zone
+    })
+    // Auckland is 13 hours ahead of UTC in October
+    env['TZ'] = 'Pacific/Auckland'
+    const lateOnTheSecond: FakeSession = { id: 'early-3rd', createdAt: '2026-10-02T12:30:00Z' }
+    const earlyOnTheFourth: FakeSession = { id: 'early-4th', createdAt: '2026-10-03T12:00:00Z' }
+    open('#/memory?from=2026-10-03&to=2026-10-03', [
+      { ...shared, sessions: { sam: [earlyOnTheFourth, lateOnTheSecond] } },
+    ])
+    await waitFor(() => {
+      expect(rows()).toStrictEqual([lateOnTheSecond.id])
+    })
   })
 
   it('says when no session matches, and when the peer has none', async () => {

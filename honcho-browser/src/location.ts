@@ -18,9 +18,11 @@ export interface SessionsView {
   /** Text the session ID contains. */
   readonly q?: string | undefined
   readonly session?: string | undefined
+  /** A message of the selected session to highlight, as a link from another page names it. */
+  readonly message?: string | undefined
 }
 
-const SESSIONS_VIEW = ['scope', 'from', 'to', 'q', 'session'] as const
+const SESSIONS_VIEW = ['scope', 'from', 'to', 'q', 'session', 'message'] as const
 
 /** What the page shows, as its URL holds it. A pick left out falls back to its default. */
 export interface MemoryLocation {

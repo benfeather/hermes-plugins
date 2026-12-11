@@ -49,7 +49,9 @@ export function useResource<T>(
 }
 
 /** A paged list as a view shows it. */
-export interface PagedList<T> {
+export interface PagedList<T, P = Page<T>> {
+  /** The list's first page, which some routes extend with what the list belongs to. */
+  readonly first: P | undefined
   /** The items of every page loaded so far, or undefined until the first page arrives. */
   readonly items: readonly T[] | undefined
   /** The message of the request that failed, if one did. */
@@ -62,7 +64,11 @@ export interface PagedList<T> {
   readonly loadMore: (() => void) | undefined
 }
 
-interface Walk<T> {
+/** The type of a page's items. */
+type ItemOf<P extends Page<unknown>> = P['items'][number]
+
+interface Walk<T, P> {
+  readonly first: P | undefined
   readonly items: T[]
   readonly error: string | undefined
   /** The first page not in the cache, or the first stale one, which is fetched next. */
@@ -75,7 +81,8 @@ function pagePath(base: string, cursor: string | undefined): string {
   return cursor === undefined ? base : `${base}&${new URLSearchParams({ cursor })}`
 }
 
-const NOTHING: Walk<never> = {
+const NOTHING: Walk<never, never> = {
+  first: undefined,
   items: [],
   error: undefined,
   wanted: undefined,
@@ -84,9 +91,14 @@ const NOTHING: Walk<never> = {
 }
 
 // Reads a list's first `count` pages from the cache, up to the first one it lacks
-function walk<T>(resource: Resource<Page<T>>, base: string, count: number): Walk<T> {
+function walk<P extends Page<unknown>>(
+  resource: Resource<P>,
+  base: string,
+  count: number,
+): Walk<ItemOf<P>, P> {
   if (!base) return NOTHING
-  const items: T[] = []
+  let first: P | undefined
+  const items: ItemOf<P>[] = []
   let wanted: string | undefined
   let cursor: string | undefined
   for (let index = 0; index < count; index += 1) {
@@ -94,15 +106,17 @@ function walk<T>(resource: Resource<Page<T>>, base: string, count: number): Walk
     const cached = resource.read(path)
     if (cached === undefined || !cached.fresh) wanted ??= path
     if (cached === undefined)
-      return { items, error: undefined, wanted, nextCursor: cursor, started: index > 0 }
+      return { first, items, error: undefined, wanted, nextCursor: cursor, started: index > 0 }
     if ('error' in cached.response) {
-      return { items, error: cached.response.error, wanted, nextCursor: undefined, started: true }
+      const { error } = cached.response
+      return { first, items, error, wanted, nextCursor: undefined, started: true }
     }
+    first ??= cached.response.data
     items.push(...cached.response.data.items)
     cursor = cached.response.data.nextCursor
     if (cursor === undefined) break
   }
-  return { items, error: undefined, wanted, nextCursor: cursor, started: true }
+  return { first, items, error: undefined, wanted, nextCursor: cursor, started: true }
 }
 
 // How many pages of a list to show: one for a new list, and one more for each `loadMore`
@@ -131,18 +145,19 @@ function useShownBase(base: string, started: boolean): string {
  * @param all - Whether to fetch every page at once, rather than one per `loadMore`.
  * @returns The list as loaded so far.
  */
-export function usePages<T>(
+export function usePages<P extends Page<unknown>>(
   store: Store,
-  resource: Resource<Page<T>>,
+  resource: Resource<P>,
   base: string,
   all = false,
-): PagedList<T> {
+): PagedList<ItemOf<P>, P> {
   const [count, more] = usePageCount(base, all)
   const current = walk(resource, base, count)
   const shownBase = useShownBase(base, current.started)
   const shown = shownBase === base ? current : walk(resource, shownBase, 1)
   useRequest(store, resource, current.wanted)
   return {
+    first: shown.first,
     items: shown.started ? shown.items : undefined,
     error: shown.error,
     current: current.started,
