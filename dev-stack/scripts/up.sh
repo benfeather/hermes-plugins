@@ -1,21 +1,25 @@
 #!/usr/bin/env bash
 # up.sh: starts the dev stack, waits until the Webapp answers, and prints its URL and sign-in.
-# A first start restores Honcho from seed/honcho.sql.gz. --reset deletes the stack's volumes
-# first, so Honcho returns to the seed and Hermes to a fresh home.
+# A first start restores Honcho from seed/honcho.sql.gz. --restart reruns Hermes' setup and restarts
+# it, to load a new plugin or a changed backend. --reset deletes the stack's volumes first, so
+# Honcho returns to the seed and Hermes to a fresh home.
 #
-#   dev-stack/scripts/up.sh [--reset]
+#   dev-stack/scripts/up.sh [--restart | --reset]
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
 port=${HERMES_PORT:-19120}
 honcho_port=${HONCHO_PORT:-18000}
 
-if [[ ${1-} == --reset ]]; then
-  docker compose down --volumes --remove-orphans
-elif [[ $# -gt 0 ]]; then
-  echo "usage: $0 [--reset]" >&2
-  exit 2
-fi
+case ${1-} in
+  --reset) docker compose down --volumes --remove-orphans ;;
+  --restart) docker compose rm --stop --force hermes-setup hermes ;;
+  '') ;;
+  *)
+    echo "usage: $0 [--restart | --reset]" >&2
+    exit 2
+    ;;
+esac
 
 docker compose up --detach --wait --quiet-pull
 
