@@ -1,0 +1,106 @@
+# The shared test stack for this repository's plugins: Hermes serving the Webapp with every plugin in
+# the repository enabled, and a self-hosted Honcho (auth off) restored from the committed seed.
+# scripts/up.sh starts it; README.md has the rest.
+
+name: hermes-plugins-dev
+
+# Upstream images, pinned by digest. Honcho's is the build of plastic-labs/honcho@da42e7b, Hermes'
+# of NousResearch/hermes-agent@750c82d (1.0.2).
+x-honcho-image: &honcho-image ghcr.io/plastic-labs/honcho:latest@sha256:a8bab6e35fc1557a1930787d6fb1ebe2e1f1f96236f06fc83af20fffe84ce7e1
+x-hermes-image: &hermes-image nousresearch/hermes-agent:latest@sha256:08cb9e4a747055943ab6e7d9c3940c1a622cd032e7bf2f0c63cf9afcb080158a
+
+x-honcho-env: &honcho-env
+  DB_CONNECTION_URI: postgresql+psycopg://postgres:postgres@honcho-db:5432/postgres
+  AUTH_USE_AUTH: 'false'
+  CACHE_ENABLED: 'false'
+  # Honcho's deterministic mock provider stands in for every model, so nothing here spends. Its
+  # embeddings are hashes: conclusion writes work, but vector search ranks nothing by meaning.
+  LLM_OPENAI_API_KEY: mock-provider-no-key
+  LLM_OPENAI_BASE_URL: http://honcho-mock:8000/v1
+  EMBEDDING_MODEL_CONFIG__OVERRIDES__BASE_URL: http://honcho-mock:8000/v1
+
+x-hermes-env: &hermes-env
+  PLUGINS_REPO: /plugins
+  SECOND_PROFILE: coder
+  HONCHO_URL: http://honcho:8000
+  MOCK_MODEL_URL: http://honcho-mock:8000/v1
+  HONCHO_WORKSPACE: hermes
+  HONCHO_USER_PEER: sam
+  WEBAPP_PUBLIC_URL: http://localhost:${HERMES_PORT:-19120}
+
+services:
+  honcho-db:
+    image: pgvector/pgvector:pg15@sha256:a5d6858530e7969de86f546e075b1abb7fb875d002a7b3053154576ab7811a1a
+    environment:
+      POSTGRES_DB: postgres
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      PGDATA: /var/lib/postgresql/data/pgdata
+    volumes:
+      - honcho-db:/var/lib/postgresql/data
+      # Postgres restores this only into an empty volume: a fresh stack starts from the seed dump.
+      - ${HONCHO_SEED_DUMP:-./seed/honcho.sql.gz}:/docker-entrypoint-initdb.d/honcho.sql.gz:ro
+    healthcheck:
+      test: [CMD-SHELL, pg_isready -U postgres -d postgres]
+      interval: 2s
+      timeout: 5s
+      retries: 60
+
+  honcho-mock:
+    image: *honcho-image
+    entrypoint: [/app/.venv/bin/fastapi, run, --host, 0.0.0.0, src/mock_provider/main.py]
+
+  honcho:
+    image: *honcho-image
+    entrypoint: [sh, docker/entrypoint.sh]
+    depends_on:
+      honcho-db:
+        condition: service_healthy
+      honcho-mock:
+        condition: service_started
+    ports:
+      - 127.0.0.1:${HONCHO_PORT:-18000}:8000
+    environment: *honcho-env
+    healthcheck:
+      test:
+        - CMD
+        - /app/.venv/bin/python
+        - -c
+        - import urllib.request; urllib.request.urlopen('http://localhost:8000/health', timeout=2).read()
+      interval: 2s
+      timeout: 5s
+      retries: 60
+
+  hermes-setup:
+    image: *hermes-image
+    entrypoint: [/bin/bash, /plugins/dev-stack/scripts/hermes-setup.sh]
+    user: 10000:10000
+    environment: *hermes-env
+    volumes:
+      - hermes-home:/opt/data
+      - ..:/plugins:ro
+
+  hermes:
+    image: *hermes-image
+    command: [gateway, run]
+    depends_on:
+      hermes-setup:
+        condition: service_completed_successfully
+      honcho:
+        condition: service_healthy
+    ports:
+      - 127.0.0.1:${HERMES_PORT:-19120}:9120
+    environment:
+      <<: *hermes-env
+      # The Webapp binds 0.0.0.0 to be reachable from the host, and refuses a non-loopback bind
+      # without a sign-in provider. These dev-only credentials are that provider.
+      HERMES_DASHBOARD_BASIC_AUTH_USERNAME: dev
+      HERMES_DASHBOARD_BASIC_AUTH_PASSWORD: dev
+      HERMES_DASHBOARD_BASIC_AUTH_SECRET: hermes-plugins-dev-stack-signing-key-not-secret
+    volumes:
+      - hermes-home:/opt/data
+      - ..:/plugins:ro
+
+volumes:
+  honcho-db:
+  hermes-home:

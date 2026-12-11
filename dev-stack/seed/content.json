@@ -1,0 +1,845 @@
+{
+  "workspace": "hermes",
+  "user_peer": "sam",
+  "sessions": [
+    {
+      "key": "lisbon",
+      "id": "20261003_191204_8c2f1a",
+      "ai_peer": "hermes",
+      "started": "2026-10-03T19:12:00Z",
+      "scopes": ["sam-laptop"],
+      "summaries": {
+        "short": "Sam planned a 6–11 November Lisbon trip with Maya: one base in flat Campo de Ourique, vegetarian food, a Cascais day trip and an early riverside run to Belém.",
+        "long": "Sam and their partner Maya are visiting Lisbon from 6 to 11 November. They want one base for the whole trip, somewhere walkable and calm, and Maya's knee rules out steep hills, so Hermes suggested Campo de Ourique over Alfama or Bairro Alto, using tram 28 for the climbs. Both are vegetarian and care more about markets and food than museums. Sintra was swapped for a flat Cascais day trip by train. Sam wants one early run along the river from Cais do Sodré to Belém. Hermes produced a five-day plan: market dinner, Baixa and Chiado, the Belém run and LX Factory, Cascais, then the Gulbenkian garden and a farewell dinner."
+      },
+      "messages": [
+        [
+          "user",
+          "Maya and I are finally doing Lisbon, 6 to 11 November. Can you help me rough out the days?"
+        ],
+        [
+          "ai",
+          "Gladly. Five full days is a good length. Do you want one base the whole time, or a night or two in Sintra or on the coast?"
+        ],
+        [
+          "user",
+          "One base. We hate packing up mid-trip. Somewhere walkable, not party central. Maya's knee isn't great on steep hills."
+        ],
+        [
+          "ai",
+          "Then I'd skip upper Alfama and Bairro Alto. Príncipe Real or Campo de Ourique are calmer, and the 28 tram covers the steep bits. Campo de Ourique is flatter."
+        ],
+        [
+          "user",
+          "Campo de Ourique sounds right. We're vegetarian, by the way, so markets and food places matter more than museums."
+        ],
+        [
+          "ai",
+          "Good to know. Mercado de Campo de Ourique is on your doorstep. For a day trip, Sintra is lovely but hilly; Cascais is flat along the seafront and easy by train."
+        ],
+        [
+          "user",
+          "Cascais then. And I want one proper run along the river while we're there, early, before Maya's up."
+        ],
+        [
+          "ai",
+          "The riverside path from Cais do Sodré to Belém is about 7 km, flat and quiet before 8am. You can tram back."
+        ],
+        ["user", "Perfect. Can you put that into a day-by-day list?"],
+        [
+          "ai",
+          "Day 1: arrive, settle in, dinner at the market. Day 2: Baixa and Chiado on foot, tram 28 back. Day 3: your early Belém run, then LX Factory. Day 4: Cascais by train. Day 5: slow morning, Gulbenkian garden, farewell dinner."
+        ]
+      ]
+    },
+    {
+      "key": "sourdough",
+      "id": "20261012_084530_41be07",
+      "ai_peer": "hermes",
+      "started": "2026-10-12T08:45:00Z",
+      "scopes": ["sam-laptop"],
+      "summaries": {
+        "short": "Sam's sourdough is flat because the 17°C kitchen slows fermentation; Hermes suggested proving in the oven with the light on, 20% rye in the starter, and a bake log."
+      },
+      "messages": [
+        ["user", "My sourdough keeps coming out flat and dense. Starter is about three weeks old."],
+        [
+          "ai",
+          "Three weeks is young but usually fine. How does the starter behave after a feed? Does it double, and how long does it take?"
+        ],
+        [
+          "user",
+          "It rises maybe 50% in 8 hours. Kitchen is cold, the flat's about 17°C in the mornings."
+        ],
+        [
+          "ai",
+          "That's the culprit, I think. At 17°C both the starter and the bulk ferment crawl. Try the oven with just the light on, or a cool box with a jar of warm water."
+        ],
+        [
+          "user",
+          "Oven with the light on, I can do that. Should I change the flour too? I'm using plain white."
+        ],
+        [
+          "ai",
+          "Swap 20% of it for wholemeal or rye in the starter feeds. It gives the yeast more to eat. Keep the dough itself as it is for now, so you change one thing at a time."
+        ],
+        ["user", "One variable at a time, yes, very me. I'll keep a log."],
+        [
+          "ai",
+          "A log is a great idea. Note the temperature, the rise and the bulk time each bake. You'll see the pattern in three or four loaves."
+        ]
+      ]
+    },
+    {
+      "key": "ci",
+      "id": "20261020_213317_d07a95",
+      "ai_peer": "coder",
+      "started": "2026-10-20T21:33:00Z",
+      "scopes": ["ledger", "sam-laptop"],
+      "summaries": {
+        "short": "coder fixed ledger's flaky test_import_csv: stable and nightly jobs raced on a shared /tmp fixture. Each fixture test now uses its own temp dir, with no retries, and proptest failures persist."
+      },
+      "messages": [
+        [
+          "user",
+          "CI on ledger is flaky again. test_import_csv passes locally every time and fails on CI about one run in five."
+        ],
+        [
+          "ai",
+          "Let me look at the test. It writes the fixture to a fixed path under /tmp and the import test reads it back. Do the CI jobs run in parallel on the same runner?"
+        ],
+        ["user", "Yes, the matrix runs stable and nightly side by side."],
+        [
+          "ai",
+          "Then the two toolchains race on /tmp/ledger-fixture.csv. One job truncates the file while the other reads it. I'd use tempfile::tempdir() so each test owns its own directory."
+        ],
+        [
+          "user",
+          "Ugh, of course. Do it. And please don't add a retry. I'd rather it fail loudly than hide a race."
+        ],
+        [
+          "ai",
+          "Agreed, no retry. I've switched the three fixture tests to tempdir() and removed the shared path constant. cargo test passes locally with --test-threads=16."
+        ],
+        [
+          "user",
+          "Nice. Can you also make CI print the seed when proptest fails? I lose the case every time."
+        ],
+        [
+          "ai",
+          "Done: PROPTEST_VERBOSE=1 in the workflow, and failures persist to proptest-regressions/, which I've committed so the case reruns forever."
+        ],
+        ["user", "Great. Merge it once CI is green twice in a row."],
+        [
+          "ai",
+          "Two green runs on both toolchains. Merged as 'Give each fixture test its own temp dir'."
+        ]
+      ]
+    },
+    {
+      "key": "marathon",
+      "id": "20261026_070912_5a3e6c",
+      "ai_peer": "hermes",
+      "started": "2026-10-26T07:09:00Z",
+      "scopes": ["sam-laptop"],
+      "summaries": {
+        "short": "Hermes built Sam an 18-week Bath Half plan from a comfortable 10k: three morning runs a week, the Lisbon week as a light week, and calf raises in place of the strength work Sam dislikes."
+      },
+      "messages": [
+        [
+          "user",
+          "I've signed up for the Bath half on 8 March. I can run 10k comfortably now. Plan?"
+        ],
+        [
+          "ai",
+          "Nice! From a comfortable 10k you have plenty of time. How many days a week can you run, and any injuries I should know about?"
+        ],
+        [
+          "user",
+          "Three runs a week, maybe four. Left calf tightens up if I ramp too fast. Mornings only, before work."
+        ],
+        [
+          "ai",
+          "Then three runs plus optional strength work. An easy run, an interval or tempo session, and a long run building from 12 km to 19 km by late February, with a lighter week every fourth week."
+        ],
+        ["user", "I'll be in Lisbon 6 to 11 November, can we work around that?"],
+        [
+          "ai",
+          "Sure. That week becomes the light week, with your riverside run as the long one. The block shifts by a week and still finishes on time."
+        ],
+        ["user", "And honestly, I'd rather not do strength work. I find it really boring."],
+        [
+          "ai",
+          "Fair. Then at least ten minutes of calf raises after the easy run. It's the cheapest insurance for that left calf."
+        ],
+        ["user", "Fine, calf raises I can live with. Can you send it as a table I can print?"],
+        [
+          "ai",
+          "Here it is: 18 weeks, three runs each, the light weeks shaded, and calf raises listed under every easy run."
+        ]
+      ]
+    },
+    {
+      "key": "migration",
+      "id": "20261106_141022_9e4b30",
+      "ai_peer": "coder",
+      "started": "2026-11-06T14:10:00Z",
+      "scopes": ["billing-api", "sam-laptop"],
+      "summaries": {
+        "short": "coder reviewed Sam's migration adding a NOT NULL currency column to 40M invoices and split it into three PRs: a nullable column, a batched backfill with --batch-size and --sleep-ms, and a NOT VALID check before NOT NULL.",
+        "long": "Sam asked coder to review a migration adding a NOT NULL currency column with a default to the invoices table, about 40 million rows on Postgres 15. coder pointed out that the single backfill UPDATE would rewrite every row under one lock and block writes. The safe plan is three deploys: add the column as nullable with no default; backfill in batches of 10k by id outside a transaction while watching replication lag, halving the batch if lag passes a few seconds; then add a CHECK (currency IS NOT NULL) NOT VALID, validate it, and set NOT NULL without a full scan. Sam liked the three small PRs for review and rollback. 0042_add_currency_nullable is merged and deployed; the backfill command is ready."
+      },
+      "messages": [
+        [
+          "user",
+          "Review my migration before I ship it? Adds a NOT NULL currency column to invoices. 40 million rows."
+        ],
+        [
+          "ai",
+          "As written it runs ALTER TABLE ... ADD COLUMN currency text NOT NULL DEFAULT 'GBP', then backfills in one UPDATE. The UPDATE rewrites all 40M rows under one lock, which will block writes for a long time."
+        ],
+        ["user", "That's what I was worried about. What's the safe version?"],
+        [
+          "ai",
+          "Three deploys. First, add the column as nullable with no default. Then backfill in batches of 10k by id, outside a transaction. Finally add a CHECK (currency IS NOT NULL) NOT VALID, validate it, and set NOT NULL, which Postgres 12+ can do without a full scan."
+        ],
+        ["user", "We're on Postgres 15, so fine. Batch size, is 10k a guess?"],
+        [
+          "ai",
+          "A starting point. Watch replication lag while it runs; if lag passes a few seconds, halve it. I can add a --batch-size flag and a sleep between batches."
+        ],
+        [
+          "user",
+          "Yes please. And I like that it's three small PRs. Easier to review and to roll back."
+        ],
+        [
+          "ai",
+          "I've split it: 0042_add_currency_nullable, a backfill command with --batch-size and --sleep-ms, and 0043_currency_not_null with the NOT VALID check."
+        ],
+        ["user", "Looks right. Ship the first one."],
+        ["ai", "0042 is merged and deployed. The backfill is ready whenever you want to run it."]
+      ]
+    },
+    {
+      "key": "gift",
+      "id": "20261114_202745_c61f88",
+      "ai_peer": "hermes",
+      "started": "2026-11-14T20:27:00Z",
+      "scopes": ["sam-laptop"],
+      "summaries": {
+        "short": "Sam chose underglaze paints, brushes and a Portuguese tile book (about £80) for Maya's 3 December birthday, tying her pottery classes to the Lisbon tiles; a reminder is set for 25 November."
+      },
+      "messages": [
+        ["user", "Maya's birthday is on the 3rd of December and I've got nothing. Help."],
+        ["ai", "Let's find something. What has she been into lately?"],
+        [
+          "user",
+          "She loved the tiles in Lisbon. Took about a hundred photos of them. And she's started doing pottery on Thursday evenings."
+        ],
+        [
+          "ai",
+          "Those fit together nicely. A hand-painted azulejo tile workshop, or a set of underglaze paints for her pottery so she can paint her own tiles?"
+        ],
+        ["user", "The paints! She'd love making her own. Budget's about £80."],
+        [
+          "ai",
+          "A starter set of 12 underglazes is around £45, plus a set of fine brushes and a book on Portuguese tile patterns would land near £80."
+        ],
+        ["user", "Brilliant. Remind me on the 25th to order it so it arrives in time?"],
+        [
+          "ai",
+          "I've set a reminder for 25 November: order the underglaze set, brushes and tile book."
+        ]
+      ]
+    },
+    {
+      "key": "review",
+      "id": "20261128_173055_2f90d4",
+      "ai_peer": "hermes",
+      "started": "2026-11-28T17:30:00Z",
+      "scopes": ["sam-laptop"],
+      "summaries": {
+        "short": "Weekly review: Sam missed both runs during the invoice backfill and on-call week, so the long run moved to Sunday. The calf is fine, Maya's present is ordered and the sourdough finally worked."
+      },
+      "messages": [
+        [
+          "user",
+          "Weekly review time. Training's going OK, but I skipped both runs this week. Work's been brutal."
+        ],
+        [
+          "ai",
+          "That happens. You're in week 5 of 18, so one missed week costs very little. What made work brutal?"
+        ],
+        [
+          "user",
+          "The invoice backfill. It ran fine, but I was up at 6 watching replication lag. Then the on-call week on top."
+        ],
+        [
+          "ai",
+          "That's a lot. Shall I move this week's long run to Sunday and drop the intervals, so you ease back in?"
+        ],
+        [
+          "user",
+          "Yes. Also my calf has been fine, which is nice. I think the calf raises are working."
+        ],
+        [
+          "ai",
+          "Good to hear. On other things: the gift order reminder fired on the 25th. Did the underglaze set get ordered?"
+        ],
+        [
+          "user",
+          "Ordered, arriving Tuesday. And the sourdough finally worked! Oven light trick plus 20% rye. Proper ear on the loaf."
+        ],
+        [
+          "ai",
+          "Excellent, three wins in one week. I've moved the long run to Sunday and noted that the bread works now."
+        ]
+      ]
+    },
+    {
+      "key": "refactor",
+      "id": "20261202_200418_7bd512",
+      "ai_peer": "coder",
+      "started": "2026-12-02T20:04:00Z",
+      "scopes": ["ledger", "sam-laptop"],
+      "summaries": {
+        "short": "coder split ledger's 900-line main.rs into clap subcommands (import, report, budget, export), pinning every flag with --help snapshot tests first and separating the CSV and OFX parsers.",
+        "long": "Sam wanted ledger's 900-line main.rs of match arms turned into real clap-derive subcommands without changing any flag, since people script against them. coder first added snapshot tests of every subcommand's --help output, then moved import, the largest arm, into its own module with the CSV and OFX parsers behind a Parser trait. report, budget and export followed the same pattern. main.rs is now 60 lines that only dispatch, all snapshots are unchanged, and the PR 'Split the CLI into clap subcommands' is open with the full suite passing."
+      },
+      "messages": [
+        [
+          "user",
+          "ledger's main.rs is 900 lines of match arms. I want real subcommands with clap derive."
+        ],
+        [
+          "ai",
+          "Makes sense. I'd give each subcommand its own module: import, report, budget, export. Each gets an Args struct and a run function, and main just dispatches."
+        ],
+        ["user", "Yes. Keep the CLI flags exactly as they are, people script against them."],
+        [
+          "ai",
+          "I'll pin them first: a snapshot test that runs --help for every subcommand and compares the output, so a renamed flag fails the build."
+        ],
+        ["user", "Good call. Tests first is how I like it anyway."],
+        [
+          "ai",
+          "The snapshot tests are in. Moving import next: it's the largest arm, about 300 lines, with CSV and OFX parsing mixed together."
+        ],
+        ["user", "Split the parsers out while you're in there?"],
+        [
+          "ai",
+          "Done: import/csv.rs and import/ofx.rs behind a Parser trait. The match arm is now four lines. All snapshots unchanged."
+        ],
+        ["user", "Lovely. Do report and budget the same way, then open the PR."],
+        [
+          "ai",
+          "All four subcommands are moved and main.rs is 60 lines. The PR is open: 'Split the CLI into clap subcommands'. Snapshots and the full suite pass."
+        ]
+      ]
+    }
+  ],
+  "peer_cards": [
+    {
+      "observer": "hermes",
+      "observed": "sam",
+      "card": [
+        "Name: Sam",
+        "Partner: Maya, birthday 3 December, does pottery",
+        "Vegetarian",
+        "Runs early in the morning; left calf tightens if training ramps too fast",
+        "Training for the Bath Half, 8 March 2027",
+        "Bakes sourdough in a cold flat"
+      ]
+    },
+    {
+      "observer": "coder",
+      "observed": "sam",
+      "card": [
+        "Name: Sam",
+        "Backend engineer on a Postgres 15 billing API",
+        "Maintains ledger, a Rust finance CLI",
+        "Tests first; no retries that hide flaky tests",
+        "Prefers small, separately reviewable PRs"
+      ]
+    },
+    {
+      "observer": "sam",
+      "observed": "sam",
+      "card": ["Name: Sam", "Backend engineer", "Partner: Maya"]
+    }
+  ],
+  "conclusions": [
+    {
+      "key": "h1",
+      "observer": "hermes",
+      "level": "explicit",
+      "content": "Sam is travelling to Lisbon with Maya from 6 to 11 November 2026.",
+      "session": "lisbon",
+      "messages": [["lisbon", 0]]
+    },
+    {
+      "key": "h2",
+      "observer": "hermes",
+      "level": "explicit",
+      "content": "Sam's partner is called Maya.",
+      "session": "lisbon",
+      "messages": [
+        ["lisbon", 0],
+        ["gift", 0]
+      ],
+      "times_derived": 3
+    },
+    {
+      "key": "h3",
+      "observer": "hermes",
+      "level": "explicit",
+      "content": "Maya's knee makes steep hills hard for her.",
+      "session": "lisbon",
+      "messages": [["lisbon", 2]]
+    },
+    {
+      "key": "h4",
+      "observer": "hermes",
+      "level": "explicit",
+      "content": "Sam prefers one base for a whole trip to moving between places.",
+      "session": "lisbon",
+      "messages": [["lisbon", 2]]
+    },
+    {
+      "key": "h5",
+      "observer": "hermes",
+      "level": "explicit",
+      "content": "Sam and Maya are vegetarian.",
+      "session": "lisbon",
+      "messages": [["lisbon", 4]],
+      "times_derived": 2
+    },
+    {
+      "key": "h6",
+      "observer": "hermes",
+      "level": "explicit",
+      "content": "Sam likes to run early in the morning, before others are up.",
+      "session": "lisbon",
+      "messages": [
+        ["lisbon", 6],
+        ["marathon", 2]
+      ]
+    },
+    {
+      "key": "h7",
+      "observer": "hermes",
+      "level": "explicit",
+      "content": "Sam's flat is about 17°C in the mornings.",
+      "session": "sourdough",
+      "messages": [["sourdough", 2]]
+    },
+    {
+      "key": "h8",
+      "observer": "hermes",
+      "level": "explicit",
+      "content": "Sam bakes sourdough from a starter begun in late September 2026.",
+      "session": "sourdough",
+      "messages": [["sourdough", 0]]
+    },
+    {
+      "key": "h9",
+      "observer": "hermes",
+      "level": "explicit",
+      "content": "Sam prefers to change one variable at a time and keep a log.",
+      "session": "sourdough",
+      "messages": [["sourdough", 6]]
+    },
+    {
+      "key": "h10",
+      "observer": "hermes",
+      "level": "explicit",
+      "content": "Sam is training for the Bath Half Marathon on 8 March 2027.",
+      "session": "marathon",
+      "messages": [["marathon", 0]]
+    },
+    {
+      "key": "h11",
+      "observer": "hermes",
+      "level": "explicit",
+      "content": "Sam's left calf tightens when training ramps up too fast.",
+      "session": "marathon",
+      "messages": [["marathon", 2]]
+    },
+    {
+      "key": "h12",
+      "observer": "hermes",
+      "level": "explicit",
+      "content": "Sam finds strength training boring and would rather skip it.",
+      "session": "marathon",
+      "messages": [["marathon", 6]]
+    },
+    {
+      "key": "h13",
+      "observer": "hermes",
+      "level": "explicit",
+      "content": "Maya's birthday is on 3 December.",
+      "session": "gift",
+      "messages": [["gift", 0]]
+    },
+    {
+      "key": "h14",
+      "observer": "hermes",
+      "level": "explicit",
+      "content": "Maya has started pottery classes on Thursday evenings.",
+      "session": "gift",
+      "messages": [["gift", 2]]
+    },
+    {
+      "key": "h15",
+      "observer": "hermes",
+      "level": "explicit",
+      "content": "Sam's sourdough rose properly once the dough proved in the oven with the light on and the starter had 20% rye.",
+      "session": "review",
+      "messages": [["review", 6]]
+    },
+    {
+      "key": "h16",
+      "observer": "hermes",
+      "level": "explicit",
+      "content": "Sam skipped both training runs in the week of 23 November because of work.",
+      "session": "review",
+      "messages": [["review", 0]]
+    },
+    {
+      "key": "h26",
+      "observer": "hermes",
+      "level": "explicit",
+      "content": "Sam asked for a reminder on 25 November to order Maya's birthday present.",
+      "session": "gift",
+      "messages": [["gift", 6]]
+    },
+    {
+      "key": "h17",
+      "observer": "hermes",
+      "level": "contradiction",
+      "content": "Sam said they can run three or four times a week, but skipped every run in a busy work week.",
+      "session": "review",
+      "messages": [
+        ["marathon", 2],
+        ["review", 0]
+      ]
+    },
+    {
+      "key": "h18",
+      "observer": "hermes",
+      "level": "deductive",
+      "content": "Routes and places Sam plans with Maya should avoid steep climbs.",
+      "premises": ["h3", "h1"]
+    },
+    {
+      "key": "h19",
+      "observer": "hermes",
+      "level": "deductive",
+      "content": "Restaurant suggestions for Sam should be vegetarian.",
+      "premises": ["h5"]
+    },
+    {
+      "key": "h21",
+      "observer": "hermes",
+      "level": "deductive",
+      "content": "Sam's half-marathon plan needs a gradual build to protect the left calf.",
+      "premises": ["h10", "h11"]
+    },
+    {
+      "key": "h22",
+      "observer": "hermes",
+      "level": "deductive",
+      "content": "Presents linked to tiles or pottery are likely to please Maya.",
+      "premises": ["h14", "h13"]
+    },
+    {
+      "key": "h25",
+      "observer": "hermes",
+      "level": "inductive",
+      "content": "Sam plans ahead for important dates and asks to be reminded.",
+      "premises": ["h13", "h26"]
+    },
+    {
+      "key": "h20",
+      "observer": "hermes",
+      "level": "deductive",
+      "content": "Sam's flat sourdough came from the cold kitchen, not from a weak starter.",
+      "premises": ["h7", "h15"]
+    },
+    {
+      "key": "h23",
+      "observer": "hermes",
+      "level": "inductive",
+      "content": "Sam treats hobbies like engineering problems: isolate one variable, measure, iterate.",
+      "premises": ["h9", "h15", "h20"]
+    },
+    {
+      "key": "h24",
+      "observer": "hermes",
+      "level": "inductive",
+      "content": "Sam's training slips when work is stressful.",
+      "premises": ["h16", "h17"]
+    },
+    {
+      "key": "c1",
+      "observer": "coder",
+      "level": "explicit",
+      "content": "Sam maintains ledger, a personal finance CLI written in Rust.",
+      "session": "ci",
+      "messages": [["ci", 0]]
+    },
+    {
+      "key": "c2",
+      "observer": "coder",
+      "level": "explicit",
+      "content": "ledger's CI runs a matrix of stable and nightly Rust.",
+      "session": "ci",
+      "messages": [["ci", 2]]
+    },
+    {
+      "key": "c3",
+      "observer": "coder",
+      "level": "explicit",
+      "content": "Sam rejects retries that hide flaky tests and wants them to fail loudly.",
+      "session": "ci",
+      "messages": [["ci", 4]],
+      "times_derived": 2
+    },
+    {
+      "key": "c4",
+      "observer": "coder",
+      "level": "explicit",
+      "content": "Sam wants failing proptest cases kept so that they rerun.",
+      "session": "ci",
+      "messages": [["ci", 6]]
+    },
+    {
+      "key": "c9",
+      "observer": "coder",
+      "level": "explicit",
+      "content": "The invoices table in Sam's billing API has about 40 million rows.",
+      "session": "migration",
+      "messages": [["migration", 0]]
+    },
+    {
+      "key": "c5",
+      "observer": "coder",
+      "level": "explicit",
+      "content": "Sam's billing API runs on Postgres 15.",
+      "session": "migration",
+      "messages": [["migration", 4]]
+    },
+    {
+      "key": "c6",
+      "observer": "coder",
+      "level": "explicit",
+      "content": "Sam prefers large changes split into small PRs that are reviewed and rolled back separately.",
+      "session": "migration",
+      "messages": [["migration", 6]],
+      "times_derived": 2
+    },
+    {
+      "key": "c7",
+      "observer": "coder",
+      "level": "explicit",
+      "content": "Sam wants ledger's CLI flags kept stable because people script against them.",
+      "session": "refactor",
+      "messages": [["refactor", 2]]
+    },
+    {
+      "key": "c8",
+      "observer": "coder",
+      "level": "explicit",
+      "content": "Sam likes tests written before a refactor.",
+      "session": "refactor",
+      "messages": [["refactor", 4]]
+    },
+    {
+      "key": "c11",
+      "observer": "coder",
+      "level": "deductive",
+      "content": "Schema changes to Sam's billing API must avoid long table locks.",
+      "premises": ["c9", "c5"]
+    },
+    {
+      "key": "c10",
+      "observer": "coder",
+      "level": "deductive",
+      "content": "Changes to ledger's CLI need snapshot tests of every subcommand's help output.",
+      "premises": ["c7", "c8"]
+    },
+    {
+      "key": "c12",
+      "observer": "coder",
+      "level": "inductive",
+      "content": "Sam values reproducibility and explicit failure over convenience.",
+      "premises": ["c3", "c4", "c8"]
+    },
+    {
+      "key": "c13",
+      "observer": "coder",
+      "level": "inductive",
+      "content": "Sam favours small, reversible steps in code and in data migrations alike.",
+      "premises": ["c6", "c11", "c8"]
+    },
+    {
+      "key": "s1",
+      "observer": "sam",
+      "level": "explicit",
+      "content": "Sam is a backend engineer who owns database migrations at work.",
+      "session": "migration",
+      "messages": [["migration", 0]]
+    },
+    {
+      "key": "s2",
+      "observer": "sam",
+      "level": "explicit",
+      "content": "Sam is on call some weeks.",
+      "session": "review",
+      "messages": [["review", 2]]
+    },
+    {
+      "key": "s3",
+      "observer": "sam",
+      "level": "explicit",
+      "content": "Sam got up at 6am to watch replication lag during the invoice backfill.",
+      "session": "review",
+      "messages": [["review", 2]]
+    },
+    {
+      "key": "s4",
+      "observer": "sam",
+      "level": "deductive",
+      "content": "Sam's routines slip in on-call weeks and around big releases.",
+      "premises": ["s2", "s3"]
+    }
+  ],
+  "dreams": [
+    {
+      "observer": "hermes",
+      "status": "completed",
+      "trigger_reason": "document_threshold",
+      "started_at": "2026-10-30T03:10:00Z",
+      "minutes": 4,
+      "created": [
+        ["h18", "deduction"],
+        ["h19", "deduction"],
+        ["h21", "deduction"]
+      ],
+      "removed": [
+        {
+          "content": "Sam is planning a trip to Portugal at some point.",
+          "level": "explicit",
+          "session": "lisbon",
+          "replaced_by": "h1"
+        }
+      ],
+      "card_before": ["Name: Sam", "Partner: Maya"],
+      "card_after": [
+        "Name: Sam",
+        "Partner: Maya",
+        "Vegetarian",
+        "Runs early in the morning",
+        "Training for the Bath Half, 8 March 2027"
+      ]
+    },
+    {
+      "observer": "coder",
+      "status": "completed",
+      "trigger_reason": "document_threshold",
+      "started_at": "2026-11-10T02:40:00Z",
+      "minutes": 3,
+      "created": [["c11", "deduction"]],
+      "removed": [
+        {
+          "content": "Sam's CI retries flaky tests automatically.",
+          "level": "explicit",
+          "session": "ci"
+        }
+      ]
+    },
+    {
+      "observer": "hermes",
+      "status": "interrupted",
+      "trigger_reason": "document_threshold",
+      "started_at": "2026-11-20T04:05:00Z",
+      "minutes": 2,
+      "created": [
+        ["h22", "deduction"],
+        ["h25", "induction"]
+      ]
+    },
+    {
+      "observer": "coder",
+      "status": "failed",
+      "trigger_reason": "manual",
+      "started_at": "2026-11-25T22:15:00Z",
+      "minutes": 1,
+      "created": []
+    },
+    {
+      "observer": "hermes",
+      "status": "completed",
+      "trigger_reason": "document_threshold",
+      "started_at": "2026-12-01T03:20:00Z",
+      "minutes": 6,
+      "created": [
+        ["h20", "deduction"],
+        ["h23", "induction"],
+        ["h24", "induction"]
+      ],
+      "removed": [
+        {
+          "content": "Sam's sourdough starter is too weak to raise a loaf.",
+          "level": "deductive",
+          "session": "sourdough",
+          "replaced_by": "h20"
+        },
+        {
+          "content": "Sam trains four times a week without fail.",
+          "level": "inductive",
+          "replaced_by": "h24"
+        }
+      ],
+      "card_before": [
+        "Name: Sam",
+        "Partner: Maya",
+        "Vegetarian",
+        "Runs early in the morning",
+        "Training for the Bath Half, 8 March 2027"
+      ],
+      "card_after": [
+        "Name: Sam",
+        "Partner: Maya, birthday 3 December, does pottery",
+        "Vegetarian",
+        "Runs early in the morning; left calf tightens if training ramps too fast",
+        "Training for the Bath Half, 8 March 2027",
+        "Bakes sourdough in a cold flat"
+      ]
+    },
+    {
+      "observer": "coder",
+      "status": "completed",
+      "trigger_reason": "manual",
+      "started_at": "2026-12-05T01:50:00Z",
+      "minutes": 5,
+      "created": [
+        ["c10", "deduction"],
+        ["c12", "induction"],
+        ["c13", "induction"]
+      ],
+      "card_before": [
+        "Name: Sam",
+        "Backend engineer on a Postgres 15 billing API",
+        "Maintains ledger, a Rust finance CLI"
+      ],
+      "card_after": [
+        "Name: Sam",
+        "Backend engineer on a Postgres 15 billing API",
+        "Maintains ledger, a Rust finance CLI",
+        "Tests first; no retries that hide flaky tests",
+        "Prefers small, separately reviewable PRs"
+      ]
+    }
+  ]
+}
