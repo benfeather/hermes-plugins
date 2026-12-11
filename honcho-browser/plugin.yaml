@@ -1,0 +1,4 @@
+name: honcho-browser
+version: 0.1.0
+description: Browse the Honcho memory behind Hermes, read-only, in the Hermes Webapp.
+author: Ben Feather

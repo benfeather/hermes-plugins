@@ -1,0 +1,6 @@
+{
+  "name": "honcho-browser",
+  "label": "Memory",
+  "description": "Read-only access to the Honcho memory behind Hermes.",
+  "api": "honcho_browser/__init__.py"
+}
