@@ -142,14 +142,13 @@ class RoutesTest(RoutesCase):
         _ = self.sessions(SessionsQuery(workspace="", peer="sam", cursor="sessions-2"))
         self.assertEqual(self.honcho.requests[0].query["cursor"], "sessions-2")
 
-    def test_filters_sessions_by_start_time_range_and_id_through_honcho(self) -> None:
+    def test_filters_sessions_by_start_time_range_through_honcho(self) -> None:
         _ = self.sessions(
             SessionsQuery(
                 workspace="",
                 peer="sam",
                 start=datetime(2026, 9, 30, 23, tzinfo=UTC),
                 before=datetime(2026, 10, 31, 23, tzinfo=UTC),
-                q="8c2f",
             )
         )
         self.assertEqual(
@@ -160,7 +159,6 @@ class RoutesTest(RoutesCase):
                         "gte": "2026-09-30T23:00:00+00:00",
                         "lt": "2026-10-31T23:00:00+00:00",
                     },
-                    "id": {"icontains": "8c2f"},
                 }
             },
         )
@@ -172,14 +170,12 @@ class RoutesTest(RoutesCase):
                 "more": {"items": [{"id": "s3"}], "next_page": None},
             }
         )
-        _ = self.sessions(
-            SessionsQuery(workspace="", peer="sam", scope="sam-laptop", q="s")
-        )
+        _ = self.sessions(SessionsQuery(workspace="", peer="sam", scope="sam-laptop"))
         *scope_pages, listing = self.honcho.requests
         self.assertEqual([r.path for r in scope_pages], [LAPTOP_SESSIONS] * 2)
         self.assertEqual(
             listing.body,
-            {"filters": {"id": {"in": ["s1", "s2", "s3"], "icontains": "s"}}},
+            {"filters": {"id": {"in": ["s1", "s2", "s3"]}}},
         )
 
     def test_lists_the_workspaces_scopes_by_name_from_its_scope_peers(self) -> None:
@@ -280,7 +276,11 @@ class RoutesTest(RoutesCase):
         key = self.workspace_key()
         self.honcho.answers[("POST", LAPTOP_SESSIONS)] = (
             200,
-            {"items": [{"id": "s1"}], "next_page": None},
+            {"items": [{"id": "lisbon"}], "next_page": None},
+        )
+        self.honcho.answers[("POST", SAM_SESSIONS)] = (
+            200,
+            {"items": [{"id": "lisbon", "created_at": "2026-10-03T19:12:00Z"}]},
         )
         everything = SessionsQuery(
             workspace="",
@@ -294,9 +294,13 @@ class RoutesTest(RoutesCase):
             "/workspaces": routes.list_workspaces,
             "/peers": lambda: routes.list_peers(key, cursor="cursor-2"),
             "/scopes": lambda: routes.list_scopes(key),
-            "/sessions": lambda: routes.list_sessions(
-                everything.model_copy(update={"workspace": key})
+            "/sessions": lambda: (
+                routes.list_sessions(everything.model_copy(update={"workspace": key})),
+                routes.list_sessions(
+                    everything.model_copy(update={"workspace": key, "q": None})
+                ),
             ),
+            "/summaries": lambda: routes.list_summaries(key, ["lisbon"]),
             "/session": lambda: (
                 routes.show_session(key, "lisbon"),
                 routes.show_session(key, "lisbon", cursor="messages-2"),

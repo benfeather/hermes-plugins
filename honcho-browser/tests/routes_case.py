@@ -66,7 +66,11 @@ class RoutesCase(unittest.TestCase):
     honcho: ClassVar[FakeHoncho]
     home: Path = Path()
     # Each profile home's Hermes chats, by Hermes session ID: the titles Hermes' state reader gives
-    chats: dict[Path, dict[str, str]] = {}  # setUp gives each test its own
+    chats: dict[Path, dict[str, str]]
+
+    def __init__(self, methodName: str = "runTest") -> None:
+        super().__init__(methodName)
+        self.chats = {}
 
     @override
     @classmethod

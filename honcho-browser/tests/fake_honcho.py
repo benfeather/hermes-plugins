@@ -25,6 +25,13 @@ Answer = Reply | Callable[[Request], Reply]
 
 
 @final
+class _Server(ThreadingHTTPServer):
+    # Room for every connection the backend opens at once: past the default of 5, a connection
+    # waits a second for the kernel to retry it
+    request_queue_size = 64
+
+
+@final
 class FakeHoncho:
     """A Honcho server on a local port that answers canned `/v3` responses and records every request.
 
@@ -70,7 +77,7 @@ class FakeHoncho:
             def log_message(self, format: str, *args: object) -> None:
                 pass
 
-        self.server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        self.server = _Server(("127.0.0.1", 0), Handler)
         self.thread = threading.Thread(
             target=self.server.serve_forever,
             kwargs={"poll_interval": 0.01},

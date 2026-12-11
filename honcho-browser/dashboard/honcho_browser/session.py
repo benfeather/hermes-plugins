@@ -34,11 +34,21 @@ def messages_page(
     }
 
 
-def _summary(summaries: Mapping[str, object], name: str) -> object:
+def _summary(summaries: Mapping[str, object], name: str) -> str | None:
     summary = summaries.get(name)
     if not isinstance(summary, dict):
         return None
-    return cast("dict[str, object]", summary).get("content")
+    content = cast("dict[str, object]", summary).get("content")
+    return content if isinstance(content, str) else None
+
+
+def summaries(workspace: Workspace, session: str) -> dict[str, str | None]:
+    """The session's short and long summaries, each None until Honcho has written it."""
+    found = get(workspace, f"/sessions/{segment(session)}/summaries")
+    return {
+        "short": _summary(found, "short_summary"),
+        "long": _summary(found, "long_summary"),
+    }
 
 
 def _row(workspace: Workspace, session: str) -> Mapping[str, object]:
@@ -55,7 +65,7 @@ def detail(workspace: Workspace, session: str) -> dict[str, object]:
     path = f"/sessions/{segment(session)}"
     with ThreadPoolExecutor(DETAIL_CALLS) as pool:
         row = pool.submit(_row, workspace, session)
-        summaries = pool.submit(get, workspace, f"{path}/summaries")
+        written = pool.submit(summaries, workspace, session)
         members = pool.submit(
             list_all, workspace, Listing(f"{path}/peers", method="GET")
         )
@@ -63,10 +73,7 @@ def detail(workspace: Workspace, session: str) -> dict[str, object]:
         found = row.result()
         return {
             "session": {"id": found.get("id"), "createdAt": found.get("created_at")},
-            "summaries": {
-                "short": _summary(summaries.result(), "short_summary"),
-                "long": _summary(summaries.result(), "long_summary"),
-            },
+            "summaries": written.result(),
             "members": [member.get("id") for member in members.result()],
             **messages.result(),
         }

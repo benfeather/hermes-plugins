@@ -2,7 +2,9 @@
 and returns only the fields the page shows."""
 
 import os
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
+from functools import partial
 from typing import Annotated, ClassVar
 
 from fastapi import APIRouter, HTTPException, Query
@@ -10,8 +12,9 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field
 
 from .config import Workspace, workspaces
-from .honcho import Listing, list_all, list_page, segment
-from .session import detail, messages_page
+from .honcho import PAGE_SIZE, Listing, list_all, list_page, segment
+from .search import Search, find, scope_members
+from .session import detail, messages_page, summaries
 from .titles import session_titles
 
 # Honcho names the peer behind each scope with this prefix
@@ -101,7 +104,9 @@ class SessionsQuery(BaseModel):
     # decides which days its dates name
     start: datetime | None = Field(default=None, validation_alias="from")
     before: datetime | None = None
+    # Text a session's title or summaries hold, and the refresh epoch the page searches in
     q: str | None = None
+    epoch: str = ""
     cursor: str | None = None
 
 
@@ -112,22 +117,41 @@ def _session_filters(scope: Workspace, filters: SessionsQuery) -> dict[str, obje
         created["gte"] = filters.start.isoformat()
     if filters.before is not None:
         created["lt"] = filters.before.isoformat()
-    session_id: dict[str, object] = {}
+    found: dict[str, object] = {"created_at": created} if created else {}
     if filters.scope:
-        members = list_all(
-            scope, Listing(f"/scopes/{segment(filters.scope)}/sessions/list")
-        )
-        session_id["in"] = [m.get("id") for m in members]
-    if filters.q:
-        session_id["icontains"] = filters.q
-    found = {"created_at": created, "id": session_id}
-    return {name: value for name, value in found.items() if value}
+        found["id"] = {"in": sorted(scope_members(scope, filters.scope))}
+    return found
+
+
+def _row(session: object, created_at: object, titles: dict[str, str]) -> object:
+    return {"id": session, "createdAt": created_at, "title": titles.get(str(session))}
+
+
+def _search(scope: Workspace, query: SessionsQuery, text: str) -> JSONResponse:
+    titles = session_titles(scope)
+    search = Search(
+        peer=query.peer,
+        text=text,
+        epoch=query.epoch,
+        scope=query.scope,
+        start=query.start,
+        before=query.before,
+    )
+    page = find(scope, search, titles, query.cursor)
+    return _json(
+        {
+            "sessions": [_row(s.id, s.created_at, titles) for s in page.sessions],
+            "nextCursor": page.next_cursor,
+        }
+    )
 
 
 @router.get("/sessions")
 def list_sessions(query: Annotated[SessionsQuery, Query()]) -> JSONResponse:
     """One page of the peer's sessions, newest first, narrowed by the sidebar's filters."""
     scope = _workspace(query.workspace)
+    if query.q and query.q.strip():
+        return _search(scope, query, query.q.strip())
     honcho_filters = _session_filters(scope, query)
     listing = Listing(
         f"/peers/{segment(query.peer)}/sessions",
@@ -138,14 +162,28 @@ def list_sessions(query: Annotated[SessionsQuery, Query()]) -> JSONResponse:
     return _json(
         {
             "sessions": [
-                {
-                    "id": item.get("id"),
-                    "createdAt": item.get("created_at"),
-                    "title": titles.get(str(item.get("id"))),
-                }
+                _row(item.get("id"), item.get("created_at"), titles)
                 for item in page.items
             ],
             "nextCursor": page.next_cursor,
+        }
+    )
+
+
+@router.get("/summaries")
+def list_summaries(
+    workspace: str, id: Annotated[list[str], Query(max_length=PAGE_SIZE)]
+) -> JSONResponse:
+    """The short and long summaries of a page of sessions, read concurrently."""
+    scope = _workspace(workspace)
+    with ThreadPoolExecutor(max(len(id), 1)) as pool:
+        found = list(pool.map(partial(summaries, scope), id))
+    return _json(
+        {
+            "summaries": [
+                {"id": session, **written}
+                for session, written in zip(id, found, strict=True)
+            ]
         }
     )
 
