@@ -1,0 +1,49 @@
+# Dev stack
+
+A Docker test stack for every plugin in this repository: Hermes serving the Webapp, with a self-hosted Honcho filled with made-up memory. It needs Docker with Compose v2.
+
+| Service        | What it runs                                                                                    |
+| -------------- | ----------------------------------------------------------------------------------------------- |
+| `hermes`       | The Hermes gateway and its Webapp, on <http://localhost:19120>                                  |
+| `hermes-setup` | A one-shot that links and enables the plugins and writes each profile's config, before `hermes` |
+| `honcho`       | The Honcho API with auth off, on <http://localhost:18000/v3>                                    |
+| `honcho-db`    | Honcho's Postgres, restored from `seed/honcho.sql.gz` on first start                            |
+| `honcho-mock`  | Honcho's deterministic mock model provider, so nothing in the stack calls a paid model          |
+
+## Start the stack
+
+```sh
+dev-stack/scripts/up.sh
+```
+
+The script waits until the Webapp answers, then prints its URL. Sign in as `dev` with the password `dev`.
+
+Each plugin's Webapp page is off until you turn it on, once per browser: open **Settings > Plugins** and turn on the plugin. Hermes keeps that choice in the browser, not on the server.
+
+Set `HERMES_PORT` or `HONCHO_PORT` to move either service to another port.
+
+## What the stack sets up
+
+- **Plugins.** Every top-level folder with a `plugin.yaml` is linked into Hermes and enabled. The repository is mounted read-only: a change to a plugin's page shows after a page reload, and a change to its backend after `docker compose -f dev-stack/compose.yaml restart hermes`. A new plugin needs only `up.sh` again.
+- **Profiles.** Two Hermes profiles, `default` and `coder`, share the Honcho workspace `hermes`. Each has a `honcho.json` host block (`hosts.hermes` and `hosts.hermes_coder`) that points at the stack's Honcho, so plugins read their config as they do in a real install.
+- **Model.** Both profiles use Honcho's mock provider as their model. Chats work, but replies are synthetic text.
+- **Memory.** The user peer `sam` and the AI peers `hermes` and `coder` have 8 sessions with their messages and summaries, peer cards, 43 conclusions at every level with their premises and cited messages, and 6 dream runs.
+
+## Reset the stack
+
+```sh
+dev-stack/scripts/up.sh --reset
+```
+
+`--reset` deletes the stack's volumes before it starts: Honcho returns to the seed, and Hermes to a fresh home. Stop the stack without losing data with `docker compose -f dev-stack/compose.yaml down`.
+
+## Change the seed
+
+The seed's memory is in `seed/content.json`. To change it, edit that file, then regenerate the dump and commit both:
+
+```sh
+dev-stack/scripts/seed.py
+dev-stack/scripts/up.sh --reset
+```
+
+`seed.py` runs a throwaway Honcho beside a running stack, so the stack keeps its data until the reset. It writes the content through Honcho's API, then writes what the API cannot set with `seed/complete.sql`: conclusion levels, premises and cited messages, session summaries and dream runs. These are stored as Honcho's deriver, summarizer and dreamer store them, so no model generates them and the seed costs nothing.

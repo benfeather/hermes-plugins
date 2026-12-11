@@ -50,6 +50,12 @@ bun run check
 
 `nix flake check` runs the Nix lint and the Python checks without the dev shell.
 
+To try a plugin in a real Webapp, start the dev stack: Hermes with every plugin here enabled, and a Honcho filled with made-up memory. See [dev-stack/README.md](dev-stack/README.md).
+
+```sh
+dev-stack/scripts/up.sh
+```
+
 ## License
 
 [MIT](LICENSE)
