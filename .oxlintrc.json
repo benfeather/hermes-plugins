@@ -1,0 +1,174 @@
+{
+  "$schema": "node_modules/oxlint/configuration_schema.json",
+  "categories": {
+    "correctness": "error",
+    "pedantic": "error",
+    "perf": "error",
+    "suspicious": "error"
+  },
+  "env": {
+    "builtins": true,
+    "browser": true
+  },
+  "ignorePatterns": [".tmp", "node_modules", "wiki-browser/desktop/plugin.js"],
+  "options": {
+    "reportUnusedDisableDirectives": "error",
+    "typeAware": true,
+    "typeCheck": true
+  },
+  "overrides": [
+    {
+      "files": ["*.config.ts"],
+      "rules": {
+        "import/no-default-export": "off"
+      }
+    },
+    {
+      "files": ["wiki-browser/src/plugin.tsx"],
+      "rules": {
+        "import/no-default-export": "off"
+      }
+    },
+    {
+      "files": ["**/*.test.ts", "**/*.test.tsx"],
+      "env": {
+        "node": true
+      },
+      "rules": {
+        "eslint/max-lines": "off",
+        "eslint/max-lines-per-function": "off",
+        "eslint/max-nested-callbacks": "off",
+        "typescript/explicit-module-boundary-types": "off",
+        "typescript/no-non-null-assertion": "off",
+        "unicorn/consistent-function-scoping": "off",
+        "vitest/no-conditional-in-test": "off"
+      }
+    }
+  ],
+  "jsPlugins": [
+    {
+      "name": "eslint-comments",
+      "specifier": "@eslint-community/eslint-plugin-eslint-comments"
+    }
+  ],
+  "plugins": [
+    "eslint",
+    "import",
+    "jsdoc",
+    "node",
+    "oxc",
+    "promise",
+    "typescript",
+    "unicorn",
+    "vitest",
+    "react"
+  ],
+  "rules": {
+    "eslint/guard-for-in": "error",
+    "eslint/max-depth": [
+      "error",
+      {
+        "max": 3
+      }
+    ],
+    "eslint/max-lines": [
+      "error",
+      {
+        "max": 300,
+        "skipBlankLines": true,
+        "skipComments": true
+      }
+    ],
+    "eslint/max-lines-per-function": [
+      "error",
+      {
+        "max": 60,
+        "skipBlankLines": true,
+        "skipComments": true
+      }
+    ],
+    "eslint/max-nested-callbacks": [
+      "error",
+      {
+        "max": 3
+      }
+    ],
+    "eslint/max-params": [
+      "error",
+      {
+        "max": 4
+      }
+    ],
+    "eslint/no-console": "error",
+    "eslint/no-param-reassign": "error",
+    "import/no-cycle": "error",
+    "import/no-default-export": "error",
+    "jsdoc/require-param-type": "off",
+    "jsdoc/require-property-type": "off",
+    "jsdoc/require-returns-type": "off",
+    "jsdoc/require-throws-type": "off",
+    "jsdoc/require-yields-type": "off",
+    "node/no-process-env": "error",
+    "promise/prefer-await-to-then": "error",
+    "typescript/ban-ts-comment": [
+      "error",
+      {
+        "minimumDescriptionLength": 10,
+        "ts-expect-error": "allow-with-description",
+        "ts-ignore": true,
+        "ts-nocheck": true
+      }
+    ],
+    "typescript/consistent-type-imports": "error",
+    "typescript/explicit-module-boundary-types": "error",
+    "typescript/no-explicit-any": "error",
+    "typescript/no-non-null-assertion": "error",
+    "typescript/no-unnecessary-condition": "error",
+    "typescript/only-throw-error": "error",
+    "typescript/prefer-readonly-parameter-types": "off",
+    "typescript/switch-exhaustiveness-check": "error",
+    "unicorn/filename-case": [
+      "error",
+      {
+        "case": "kebabCase"
+      }
+    ],
+    "unicorn/no-abusive-eslint-disable": "error",
+    "unicorn/no-useless-undefined": "off",
+    "vitest/consistent-test-it": [
+      "error",
+      {
+        "fn": "it"
+      }
+    ],
+    "vitest/expect-expect": "error",
+    "vitest/no-disabled-tests": "error",
+    "vitest/no-focused-tests": "error",
+    "vitest/prefer-strict-boolean-matchers": "error",
+    "vitest/valid-title": "off",
+    "import/max-dependencies": [
+      "error",
+      {
+        "max": 10
+      }
+    ],
+    "eslint-comments/require-description": [
+      "error",
+      {
+        "additionalDirectives": [
+          "oxlint-disable",
+          "oxlint-disable-line",
+          "oxlint-disable-next-line",
+          "oxlint-enable"
+        ]
+      }
+    ],
+    "react/react-in-jsx-scope": "off",
+    "jsdoc/require-param": [
+      "error",
+      {
+        "checkDestructured": false
+      }
+    ]
+  }
+}

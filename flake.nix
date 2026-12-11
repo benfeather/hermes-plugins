@@ -17,54 +17,59 @@
         ] (system: f nixpkgs.legacyPackages.${system});
       # The Python the dashboard backend runs on inside Hermes, as far as its imports go
       python = pkgs: pkgs.python3.withPackages (ps: [ ps.fastapi ]);
+      pythonTools = pkgs: [
+        pkgs.basedpyright
+        pkgs.ruff
+        (python pkgs)
+      ];
+      nixTools = pkgs: [
+        pkgs.deadnix
+        pkgs.nixfmt
+        pkgs.statix
+      ];
     in
     {
       packages = forAllSystems (pkgs: {
         # Named after the plugin: Hermes' `extraPlugins` links each package under its derivation's name
         wiki-browser = pkgs.runCommandLocal "wiki-browser" { } ''
           cp -r --no-preserve=mode ${./wiki-browser} $out
-          rm -r $out/tests
+          rm -r $out/src $out/tests
         '';
       });
 
       checks = forAllSystems (pkgs: {
-        lint =
-          pkgs.runCommandLocal "lint"
-            {
-              nativeBuildInputs = with pkgs; [
-                basedpyright
-                deadnix
-                nixfmt
-                ruff
-                statix
-              ];
-            }
-            ''
-              cd ${self}
-              statix check .
-              deadnix --fail .
-              find . -name '*.nix' -exec nixfmt --check {} +
-              ruff check --no-cache .
-              ruff format --check --no-cache .
-              basedpyright --warnings --pythonpath ${lib.getExe (python pkgs)}
-              touch $out
-            '';
+        nix = pkgs.runCommandLocal "nix-lint" { nativeBuildInputs = nixTools pkgs; } ''
+          cd ${self}
+          statix check .
+          deadnix --fail .
+          find . -name '*.nix' -exec nixfmt --check {} +
+          touch $out
+        '';
 
-        wiki-browser =
-          pkgs.runCommandLocal "wiki-browser-tests"
+        python =
+          pkgs.runCommandLocal "python-check"
             {
-              nativeBuildInputs = [
-                pkgs.git
-                pkgs.nodejs_24
-                (python pkgs)
-              ];
+              nativeBuildInputs = [ pkgs.git ] ++ pythonTools pkgs;
             }
             ''
-              cd ${./wiki-browser}
-              node --test --test-isolation=none --import ./tests/host-modules.mjs tests/markdown.test.mjs
-              PYTHONPATH=dashboard python -B -m unittest discover --start-directory tests
+              cp -r --no-preserve=mode ${self} src
+              bash src/scripts/python-check.sh
               touch $out
             '';
+      });
+
+      # The gate, `bun run check`, runs in this shell
+      devShells = forAllSystems (pkgs: {
+        default = pkgs.mkShell {
+          packages = [
+            pkgs.bun
+            pkgs.git
+            pkgs.nodejs_24
+            pkgs.shellcheck
+          ]
+          ++ pythonTools pkgs
+          ++ nixTools pkgs;
+        };
       });
 
       formatter = forAllSystems (pkgs: pkgs.nixfmt-tree);

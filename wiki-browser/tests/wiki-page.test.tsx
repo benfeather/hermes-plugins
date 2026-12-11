@@ -1,0 +1,146 @@
+// @vitest-environment happy-dom
+import { fireEvent, render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { describe, expect, it, vi } from 'vitest'
+
+import { WikiPage } from '../src/wiki-page.tsx'
+import { fakeWiki } from './support/fake-wiki.ts'
+
+const vault = {
+  'index.md': '---\ntitle: Home\n---\nWelcome. See [[Plan]] and [the docs](https://example.com).',
+  'projects/Plan.md': 'The plan. Back to [[index]], or [[Missing]]. ![A diagram](plan.png)',
+  'projects/deep/Topic.md': 'A topic.',
+}
+
+const files = (): Promise<HTMLElement> => screen.findByRole('navigation', { name: 'Wiki files' })
+const note = (): Promise<HTMLElement> => screen.findByTestId('markdown')
+
+describe(WikiPage, () => {
+  it("opens the vault's index first, without its frontmatter", async () => {
+    render(<WikiPage rest={fakeWiki(vault).rest} />)
+    expect(screen.getByRole('status')).toHaveProperty('textContent', 'Loading wiki…')
+    expect((await note()).textContent).toMatch(/^Welcome\./u)
+  })
+
+  it('opens a note from the file list, and the notes its wikilinks name', async () => {
+    const user = userEvent.setup()
+    render(<WikiPage rest={fakeWiki(vault).rest} />)
+    await user.click(await within(await files()).findByRole('button', { name: 'projects/' }))
+    await user.click(within(await files()).getByRole('button', { name: 'Plan.md' }))
+    expect((await note()).textContent).toMatch(/^The plan\./u)
+    await user.click(within(await note()).getByRole('button', { name: 'index' }))
+    expect((await note()).textContent).toMatch(/^Welcome\./u)
+    await user.click(within(await note()).getByRole('button', { name: 'Plan' }))
+    const plan = within(await files()).getByRole('button', { name: 'Plan.md' })
+    expect(plan.getAttribute('aria-current')).toBe('true')
+  })
+
+  it('leaves the folder for its parent', async () => {
+    const user = userEvent.setup()
+    render(<WikiPage rest={fakeWiki(vault).rest} />)
+    await user.click(await within(await files()).findByRole('button', { name: 'projects/' }))
+    await user.click(within(await files()).getByRole('button', { name: 'deep/' }))
+    await user.click(within(await files()).getByRole('button', { name: '↑ Parent folder' }))
+    expect(within(await files()).getByRole('button', { name: 'deep/' })).toBeInstanceOf(HTMLElement)
+  })
+
+  it('finds notes in every folder by search, and says when none match', async () => {
+    const user = userEvent.setup()
+    render(<WikiPage rest={fakeWiki(vault).rest} />)
+    const search = await within(await files()).findByRole('searchbox', { name: 'Find a wiki file' })
+    await user.type(search, 'topic')
+    expect(
+      within(await files()).getByRole('button', { name: 'projects/deep/Topic.md' }),
+    ).toBeInstanceOf(HTMLElement)
+    await user.type(search, 'zzz')
+    expect(within(await files()).getByText('No files found.')).toBeInstanceOf(HTMLElement)
+  })
+
+  it('opens web links in a new tab, and shows unresolved links and images as text', async () => {
+    const user = userEvent.setup()
+    render(<WikiPage rest={fakeWiki(vault).rest} />)
+    const link = within(await note()).getByRole('link', { name: 'the docs' })
+    expect(link).toHaveProperty('target', '_blank')
+    await user.click(within(await note()).getByRole('button', { name: 'Plan' }))
+    const plan = await screen.findByText(/^The plan\./u)
+    expect(within(plan).queryByRole('button', { name: 'Missing' })).toBeNull()
+    expect(within(plan).getByText('A diagram')).toBeInstanceOf(HTMLElement)
+    expect(within(plan).queryByRole('img')).toBeNull()
+  })
+
+  it('shows the latest notes on refresh, keeping the open note', async () => {
+    const user = userEvent.setup()
+    const wiki = fakeWiki(vault)
+    render(<WikiPage rest={wiki.rest} />)
+    await user.click(await within(await note()).findByRole('button', { name: 'Plan' }))
+    expect((await note()).textContent).toMatch(/^The plan\./u)
+    wiki.notes.set('projects/Plan.md', 'The new plan.')
+    wiki.notes.set('projects/Later.md', 'Later.')
+    await user.click(screen.getByRole('button', { name: 'Refresh' }))
+    expect(await within(await files()).findByRole('button', { name: 'Later.md' })).toBeInstanceOf(
+      HTMLElement,
+    )
+    expect((await note()).textContent).toBe('The new plan.')
+  })
+
+  it("says why the vault or a note can't be read", async () => {
+    const { unmount } = render(<WikiPage rest={fakeWiki({ 'index.md': 1 }).rest} />)
+    expect((await screen.findByRole('alert')).textContent).toBe('The wiki sent a malformed note.')
+    unmount()
+    render(<WikiPage rest={() => Promise.reject(new Error('Offline'))} />)
+    expect((await screen.findByRole('alert')).textContent).toBe('Offline')
+  })
+
+  it('falls back to a general message for an error with none', async () => {
+    // oxlint-disable-next-line typescript/prefer-promise-reject-errors -- a backend may reject with anything
+    render(<WikiPage rest={() => Promise.reject('down')} />)
+    expect((await screen.findByRole('alert')).textContent).toBe('The wiki could not be loaded.')
+  })
+
+  it('says when the vault has no notes', async () => {
+    render(<WikiPage rest={fakeWiki({}).rest} />)
+    expect(
+      await screen.findByText('There are no committed Markdown files in this vault yet.'),
+    ).toBeInstanceOf(HTMLElement)
+  })
+
+  it('shows the first note when the vault has no index', async () => {
+    render(<WikiPage rest={fakeWiki({ 'b.md': 'B', 'a.md': 'A' }).rest} />)
+    expect((await note()).textContent).toBe('A')
+  })
+
+  it('shows the note last opened when an earlier one answers late', async () => {
+    const user = userEvent.setup()
+    const wiki = fakeWiki(vault)
+    const { promise: slow, resolve: release } = Promise.withResolvers<undefined>()
+    wiki.delays.set('index.md', slow)
+    render(<WikiPage rest={wiki.rest} />)
+    expect(await screen.findByText('Loading note…')).toBeInstanceOf(HTMLElement)
+    await user.click(within(await files()).getByRole('button', { name: 'projects/' }))
+    await user.click(within(await files()).getByRole('button', { name: 'Plan.md' }))
+    expect((await note()).textContent).toMatch(/^The plan\./u)
+    release(undefined)
+    await slow
+    expect((await note()).textContent).toMatch(/^The plan\./u)
+  })
+
+  it('downloads the open note as Markdown, under its file name', async () => {
+    const saved: string[] = []
+    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:note')
+    const revoke = vi.spyOn(URL, 'revokeObjectURL').mockReturnValue(undefined)
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function save(
+      this: HTMLAnchorElement,
+    ) {
+      saved.push(this.download)
+    })
+    render(<WikiPage rest={fakeWiki(vault).rest} />)
+    const download = await screen.findByRole('button', { name: 'Download Markdown' })
+    vi.useFakeTimers()
+    fireEvent.click(download)
+    vi.runAllTimers()
+    vi.useRealTimers()
+    expect(saved).toStrictEqual(['index.md'])
+    expect(revoke).toHaveBeenCalledWith('blob:note')
+    vi.restoreAllMocks()
+  })
+})

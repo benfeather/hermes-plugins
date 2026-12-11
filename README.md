@@ -11,11 +11,19 @@ The plugin finds the wiki the way Hermes' `llm-wiki` skill does: at `$WIKI_PATH`
 The plugin has two halves:
 
 - `dashboard/`: the backend, which serves `/api/plugins/wiki-browser/files` and `/api/plugins/wiki-browser/file?path=<note>`.
-- `desktop/`: the Webapp page and its sidebar entry.
+- `desktop/`: the Webapp page and its sidebar entry, bundled from `src/` by `bun run build`. The bundle is committed, because Hermes runs no build when it installs a plugin.
+
+### Install with Hermes
+
+```sh
+hermes plugins install benfeather/hermes-plugins#wiki-browser
+```
+
+Then enable `wiki-browser` and restart Hermes, as below.
 
 ### Install by hand
 
-1. Copy `wiki-browser/` into `$HERMES_HOME/plugins/`. Leave out `wiki-browser/tests/`.
+1. Copy `wiki-browser/` into `$HERMES_HOME/plugins/`. Leave out `wiki-browser/src/` and `wiki-browser/tests/`.
 2. Add `wiki-browser` to `plugins.enabled` in `$HERMES_HOME/config.yaml`.
 3. Restart Hermes.
 
@@ -27,11 +35,20 @@ The Webapp copies a plugin's `desktop/` folder into `$HERMES_HOME/desktop-plugin
 
 ## Development
 
-Run the lint and the tests:
+Install the dependencies, which also installs the pre-commit hook:
 
 ```sh
-nix flake check
+nix develop
+bun install
 ```
+
+Run the gate (format, lint, typecheck, tests with coverage, the fallow audit and the Python checks) in the dev shell:
+
+```sh
+bun run check
+```
+
+`nix flake check` runs the Nix lint and the Python checks without the dev shell.
 
 ## License
 

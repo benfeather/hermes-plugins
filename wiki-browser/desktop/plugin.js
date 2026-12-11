@@ -1,13 +1,8 @@
-import { useEffect, useState } from 'react'
-import { jsx, jsxs } from 'react/jsx-runtime'
-import { Input, ROUTES_AREA, SIDEBAR_NAV_AREA, Streamdown } from '@hermes/plugin-sdk'
+// wiki-browser/src/plugin.tsx
+import { ROUTES_AREA, SIDEBAR_NAV_AREA } from "@hermes/plugin-sdk";
 
-const wikiPrefix = '#wiki:'
-const wikilink = /\[\[([^[\]|]+)(?:\|([^[\]]+))?\]\]/g
-const noRehypePlugins = []
-
-/** The page's own stylesheet: the Webapp's compiled CSS holds only the utility classes its own source uses. Rows and links follow the Webapp's list rows and chat links, preferring the redesigned shell's tokens. */
-export const wikiStyles = `
+// wiki-browser/src/styles.ts
+var wikiStyles = `
 .wiki-browser{container-type:inline-size;display:flex;flex-direction:column;height:100%;min-height:0;font-size:.875rem;line-height:1.25rem}
 .wiki-browser-header{display:flex;align-items:center;justify-content:space-between;gap:.5rem;padding:.5rem 1rem;border-bottom:1px solid var(--ui-stroke-secondary)}
 .wiki-browser-title{margin:0;font-size:1rem;line-height:1.5rem;font-weight:600}
@@ -32,283 +27,490 @@ export const wikiStyles = `
 .wiki-browser-files{max-height:none;border-bottom:0;border-right:1px solid var(--ui-stroke-secondary)}
 .wiki-browser-note{padding-inline:2rem}
 }
-`
+`;
 
-function linkify(text) {
-  return text.replace(wikilink, (_, target, alias) => (
-    `[${alias ?? target}](${wikiPrefix}${encodeURIComponent(target.trim())})`
-  ))
-}
+// wiki-browser/src/wiki-page.tsx
+import { useState as useState3 } from "react";
 
-function linkifyParagraph(text) {
-  const opener = /`+/g
-  let output = ''
-  let start = 0
-  for (let open = opener.exec(text); open; open = opener.exec(text)) {
-    const closer = new RegExp(`(?<!\`)\`{${open[0].length}}(?!\`)`, 'g')
-    closer.lastIndex = opener.lastIndex
-    if (!closer.exec(text)) continue
-    output += linkify(text.slice(start, open.index)) + text.slice(open.index, closer.lastIndex)
-    start = opener.lastIndex = closer.lastIndex
+// wiki-browser/src/api.ts
+function parseFiles(data) {
+  const files = typeof data === "object" && data !== null && "files" in data ? data.files : undefined;
+  if (!Array.isArray(files) || !files.every((file) => typeof file === "string")) {
+    throw new TypeError("The wiki sent a malformed file list.");
   }
-  return output + linkify(text.slice(start))
+  return files;
+}
+function parseNote(data) {
+  const markdown = typeof data === "object" && data !== null && "markdown" in data ? data.markdown : undefined;
+  if (typeof markdown !== "string")
+    throw new TypeError("The wiki sent a malformed note.");
+  return markdown;
 }
 
-/** Rewrite `[[wikilinks]]` to Markdown links, leaving fenced code and code spans as written. */
-export function rewriteWikilinks(markdown) {
-  const output = []
-  let prose = []
-  let fence = null
-  const flush = () => {
-    output.push(prose.join('\n').split(/(\n[ \t]*\n)/).map(linkifyParagraph).join(''))
-    prose = []
-  }
-  for (const line of markdown.split('\n')) {
-    const marker = line.match(/^ {0,3}(`{3,}|~{3,})/)?.[1]
-    if (fence) {
-      output.push(line)
-      if (marker?.[0] === fence[0] && marker.length >= fence.length && line.trim() === marker) fence = null
-    } else if (marker) {
-      if (prose.length) flush()
-      output.push(line)
-      fence = marker
-    } else {
-      prose.push(line)
-    }
-  }
-  if (prose.length) flush()
-  return output.join('\n')
+// wiki-browser/src/file-browser.tsx
+import { Input } from "@hermes/plugin-sdk";
+import { useState } from "react";
+
+// wiki-browser/src/file-rows.ts
+function byFolderThenPath(a, b) {
+  return Number(b.folder) - Number(a.folder) || a.path.localeCompare(b.path);
 }
-
-function normalizePath(path) {
-  const parts = []
-  for (const part of path.split('/')) {
-    if (part === '..') {
-      if (parts.length === 0) return null
-      parts.pop()
-    } else if (part && part !== '.') {
-      parts.push(part)
-    }
-  }
-  return parts.join('/')
-}
-
-/** Resolve a wiki or Markdown link to an existing vault file. */
-export function resolveNote(href, current, files) {
-  const wikiLink = href.startsWith(wikiPrefix)
-  const source = wikiLink ? href.slice(wikiPrefix.length) : href.split(/[?#]/, 1)[0]
-  let target
-  try {
-    target = decodeURIComponent(source)
-  } catch {
-    return null
-  }
-  if (wikiLink) target = target.split('#', 1)[0]
-  if (!target) return null
-
-  const name = target + (/\.md$/i.test(target) ? '' : '.md')
-  const directory = current.slice(0, current.lastIndexOf('/') + 1)
-  const candidates = target.startsWith('/') ? [normalizePath(name)] : [normalizePath(directory + name), normalizePath(name)]
-  const found = candidates.find(candidate => files.includes(candidate))
-  if (found) return found
-  if (!wikiLink || target.includes('/')) return null
-  const matches = files.filter(file => file.split('/').at(-1).toLowerCase() === name.toLowerCase())
-  return matches.length === 1 ? matches[0] : null
-}
-
-export function stripFrontmatter(markdown) {
-  return markdown.replace(/^\uFEFF?---\r?\n[\s\S]*?\r?\n---(?:\r?\n|$)/, '')
-}
-
-function WikiMarkdown({ markdown, current, files, openNote }) {
-  return jsx(Streamdown, {
-    mode: 'static',
-    controls: false,
-    parseIncompleteMarkdown: false,
-    skipHtml: true,
-    rehypePlugins: noRehypePlugins,
-    components: {
-      a: ({ href = '', children }) => {
-        if (/^(https?:\/\/|mailto:)/i.test(href)) {
-          return jsx('a', { href, target: '_blank', rel: 'noopener noreferrer', className: 'wiki-browser-link', children })
-        }
-        const note = resolveNote(href, current, files)
-        if (!note) return jsx('span', { children })
-        return jsx('button', {
-          type: 'button',
-          className: 'wiki-browser-link',
-          onClick: () => openNote(note),
-          children,
-        })
-      },
-      img: ({ alt }) => jsx('span', { children: alt }),
-    },
-    children: rewriteWikilinks(stripFrontmatter(markdown)),
-  })
-}
-
-function useWikiRequest(rest, path, refresh) {
-  const [state, setState] = useState(null)
-  useEffect(() => {
-    if (!path) return
-    let current = true
-    rest(path).then(
-      data => current && setState({ path, refresh, data }),
-      error => current && setState({ path, refresh, error: error.message || 'The wiki could not be loaded.' }),
-    )
-    return () => {
-      current = false
-    }
-  }, [rest, path, refresh])
-  return state?.path === path && state.refresh === refresh ? state : null
-}
-
-function downloadMarkdown(path, markdown) {
-  const url = URL.createObjectURL(new Blob([markdown], { type: 'text/markdown;charset=utf-8' }))
-  const link = document.createElement('a')
-  link.href = url
-  link.download = path.split('/').at(-1)
-  link.click()
-  setTimeout(() => URL.revokeObjectURL(url), 1000)
-}
-
-function FileBrowser({ files, selected, select, folder, setFolder }) {
-  const [query, setQuery] = useState('')
-  const search = query.trim().toLowerCase()
-  const entries = new Map()
+function fileRows(files, folder, search) {
+  const query = search.trim().toLowerCase();
+  const rows = new Map;
   for (const path of files) {
-    if (search) {
-      if (path.toLowerCase().includes(search)) entries.set(path, false)
+    if (query) {
+      if (path.toLowerCase().includes(query))
+        rows.set(path, false);
     } else if (path.startsWith(folder)) {
-      const child = path.slice(folder.length).split('/', 1)[0]
-      const directory = path !== folder + child
-      entries.set(folder + child + (directory ? '/' : ''), directory)
+      const inside = path.slice(folder.length);
+      const slash = inside.indexOf("/");
+      rows.set(folder + (slash === -1 ? inside : inside.slice(0, slash + 1)), slash !== -1);
     }
   }
-  const rows = [...entries].sort(([a, aFolder], [b, bFolder]) => (
-    Number(bFolder) - Number(aFolder) || a.localeCompare(b)
-  ))
-  const parent = folder.slice(0, -1).split('/').slice(0, -1).join('/')
-  return jsxs('nav', {
-    'aria-label': 'Wiki files',
-    className: 'wiki-browser-files',
+  return [...rows].map(([path, isFolder]) => ({ path, folder: isFolder })).toSorted(byFolderThenPath);
+}
+function parentFolder(folder) {
+  const parent = folder.slice(0, -1).split("/").slice(0, -1).join("/");
+  return parent ? `${parent}/` : "";
+}
+
+// wiki-browser/src/file-browser.tsx
+import { jsx, jsxs } from "react/jsx-runtime";
+function FileBrowser({
+  files,
+  selected,
+  select,
+  folder,
+  setFolder
+}) {
+  const [query, setQuery] = useState("");
+  const searching = query.trim() !== "";
+  const rows = fileRows(files, folder, query);
+  return /* @__PURE__ */ jsxs("nav", {
+    "aria-label": "Wiki files",
+    className: "wiki-browser-files",
     children: [
-      jsx(Input, {
-        type: 'search',
-        'aria-label': 'Find a wiki file',
-        placeholder: 'Find a file…',
+      /* @__PURE__ */ jsx(Input, {
+        type: "search",
+        "aria-label": "Find a wiki file",
+        placeholder: "Find a file…",
         value: query,
-        onChange: event => setQuery(event.target.value),
+        onChange: (event) => {
+          setQuery(event.target.value);
+        }
       }),
-      !search && folder && jsx('button', {
-        type: 'button',
-        className: 'wiki-browser-row',
-        onClick: () => setFolder(parent ? parent + '/' : ''),
-        children: '↑ Parent folder',
+      !searching && folder && /* @__PURE__ */ jsx("button", {
+        type: "button",
+        className: "wiki-browser-row",
+        onClick: () => {
+          setFolder(parentFolder(folder));
+        },
+        children: "↑ Parent folder"
       }),
-      rows.length === 0 && jsx('p', { className: 'wiki-browser-muted', children: 'No files found.' }),
-      jsx('ul', {
-        className: 'wiki-browser-list',
-        children: rows.map(([path, directory]) => jsx('li', {
-          children: jsx('button', {
-            type: 'button',
-            'aria-current': path === selected ? 'true' : undefined,
-            className: 'wiki-browser-row',
-            onClick: () => directory ? setFolder(path) : select(path),
-            children: search ? path : path.slice(folder.length),
-          }),
-        }, path)),
+      rows.length === 0 && /* @__PURE__ */ jsx("p", {
+        className: "wiki-browser-muted",
+        children: "No files found."
       }),
-    ],
-  })
+      /* @__PURE__ */ jsx("ul", {
+        className: "wiki-browser-list",
+        children: rows.map((row) => /* @__PURE__ */ jsx("li", {
+          children: /* @__PURE__ */ jsx("button", {
+            type: "button",
+            "aria-current": row.path === selected ? "true" : undefined,
+            className: "wiki-browser-row",
+            onClick: () => {
+              if (row.folder)
+                setFolder(row.path);
+              else
+                select(row.path);
+            },
+            children: searching ? row.path : row.path.slice(folder.length)
+          })
+        }, row.path))
+      })
+    ]
+  });
 }
 
-function NoteView({ note, selected, files, openNote }) {
-  return jsxs('article', {
-    'aria-label': 'Wiki note',
-    className: 'wiki-browser-note',
-    children: [
-      selected && !note?.data && jsx('p', { role: note?.error ? 'alert' : 'status', children: note?.error ?? 'Loading note…' }),
-      !selected && jsx('p', { children: 'There are no committed Markdown files in this vault yet.' }),
-      note?.data && jsxs('div', {
-        className: 'wiki-browser-note-body',
-        children: [
-          jsxs('div', {
-            className: 'wiki-browser-note-bar',
-            children: [
-              jsx('span', { className: 'wiki-browser-path', children: selected }),
-              jsx('button', {
-                type: 'button',
-                className: 'wiki-browser-control',
-                onClick: () => downloadMarkdown(selected, note.data.markdown),
-                children: 'Download Markdown',
-              }),
-            ],
-          }),
-          jsx(WikiMarkdown, { markdown: note.data.markdown, current: selected, files, openNote }),
-        ],
-      }),
-    ],
-  })
-}
+// wiki-browser/src/wiki-markdown.tsx
+import { Streamdown } from "@hermes/plugin-sdk";
+import { createContext, useContext } from "react";
 
-function WikiPage({ rest }) {
-  const [selection, setSelection] = useState(null)
-  const [folder, setFolder] = useState('')
-  const [refresh, setRefresh] = useState(0)
-  const listing = useWikiRequest(rest, '/files', refresh)
-  const files = listing?.data?.files ?? []
-  const selected = files.includes(selection) ? selection : files.find(path => path === 'index.md') ?? files[0]
-  const note = useWikiRequest(rest, selected ? '/file?' + new URLSearchParams({ path: selected }) : '', refresh)
-  function openNote(path) {
-    setSelection(path)
-    setFolder(path.slice(0, path.lastIndexOf('/') + 1))
+// wiki-browser/src/wikilinks.ts
+var wikiPrefix = "#wiki:";
+var wikilink = /\[\[([^[\]|]+)(?:\|([^[\]]+))?\]\]/gu;
+function linkify(text) {
+  return text.replaceAll(wikilink, (_, target, alias) => `[${alias ?? target}](${wikiPrefix}${encodeURIComponent(target.trim())})`);
+}
+function linkifyParagraph(text) {
+  const opener = /`+/gu;
+  let output = "";
+  let start = 0;
+  for (let open = opener.exec(text);open; open = opener.exec(text)) {
+    const closer = new RegExp(`(?<!\`)\`{${open[0].length}}(?!\`)`, "gu");
+    closer.lastIndex = opener.lastIndex;
+    if (!closer.test(text))
+      continue;
+    output += linkify(text.slice(start, open.index)) + text.slice(open.index, closer.lastIndex);
+    start = closer.lastIndex;
+    opener.lastIndex = closer.lastIndex;
   }
-  return jsxs('section', {
-    className: 'wiki-browser',
-    children: [
-      jsxs('header', {
-        className: 'wiki-browser-header',
-        children: [
-          jsx('h1', { className: 'wiki-browser-title', children: 'Wiki' }),
-          jsx('button', {
-            type: 'button',
-            className: 'wiki-browser-control',
-            onClick: () => setRefresh(value => value + 1),
-            children: 'Refresh',
-          }),
-        ],
-      }),
-      !listing?.data && jsx('p', {
-        role: listing?.error ? 'alert' : 'status',
-        className: 'wiki-browser-status',
-        children: listing?.error ?? 'Loading wiki…',
-      }),
-      listing?.data && jsxs('div', {
-        className: 'wiki-browser-body',
-        children: [
-          jsx(FileBrowser, { files, selected, select: openNote, folder, setFolder }),
-          jsx(NoteView, { note, selected, files, openNote }, selected),
-        ],
-      }),
-    ],
-  })
+  return output + linkify(text.slice(start));
+}
+function closesFence(line, marker, fence) {
+  return marker !== undefined && marker[0] === fence[0] && marker.length >= fence.length && line.trim() === marker;
+}
+function rewriteWikilinks(markdown) {
+  const output = [];
+  let prose = [];
+  let fence;
+  const flush = () => {
+    if (prose.length === 0)
+      return;
+    output.push(prose.join(`
+`).split(/(\n[ \t]*\n)/u).map((paragraph) => linkifyParagraph(paragraph)).join(""));
+    prose = [];
+  };
+  for (const line of markdown.split(`
+`)) {
+    const marker = /^ {0,3}(`{3,}|~{3,})/u.exec(line)?.[1];
+    if (fence !== undefined) {
+      output.push(line);
+      if (closesFence(line, marker, fence))
+        fence = undefined;
+    } else if (marker === undefined) {
+      prose.push(line);
+    } else {
+      flush();
+      output.push(line);
+      fence = marker;
+    }
+  }
+  flush();
+  return output.join(`
+`);
+}
+function stripFrontmatter(markdown) {
+  return markdown.replace(/^﻿?---\r?\n[\s\S]*?\r?\n---(?:\r?\n|$)/u, "");
 }
 
-/** The read-only wiki page and its sidebar entry, reading the package's backend through `ctx.rest`. */
-export default {
-  id: 'wiki-browser',
-  name: 'Wiki',
+// wiki-browser/src/resolve-note.ts
+function normalizePath(path) {
+  const parts = [];
+  for (const part of path.split("/")) {
+    if (part === "..") {
+      if (parts.length === 0)
+        return;
+      parts.pop();
+    } else if (part && part !== ".") {
+      parts.push(part);
+    }
+  }
+  return parts.join("/");
+}
+function decodeTarget(href) {
+  const wikiLink = href.startsWith(wikiPrefix);
+  const source = wikiLink ? href.slice(wikiPrefix.length) : href.replace(/[?#].*$/su, "");
+  try {
+    const decoded = decodeURIComponent(source);
+    const target = wikiLink ? decoded.replace(/#.*$/su, "") : decoded;
+    return target === "" ? undefined : target;
+  } catch {
+    return;
+  }
+}
+function findByName(name, files) {
+  const lowerName = name.toLowerCase();
+  const matches = files.filter((file) => file.split("/").at(-1)?.toLowerCase() === lowerName);
+  return matches.length === 1 ? matches[0] : undefined;
+}
+function resolveNote(href, current, files) {
+  const target = decodeTarget(href);
+  if (target === undefined)
+    return;
+  const name = /\.md$/iu.test(target) ? target : `${target}.md`;
+  const directory = current.slice(0, current.lastIndexOf("/") + 1);
+  const candidates = target.startsWith("/") ? [normalizePath(name)] : [normalizePath(directory + name), normalizePath(name)];
+  const found = candidates.find((candidate) => candidate !== undefined && files.includes(candidate));
+  if (found !== undefined)
+    return found;
+  const bareWikilink = href.startsWith(wikiPrefix) && !target.includes("/");
+  return bareWikilink ? findByName(name, files) : undefined;
+}
+
+// wiki-browser/src/wiki-markdown.tsx
+import { jsx as jsx2 } from "react/jsx-runtime";
+var noRehypePlugins = [];
+var externalLink = /^(?:https?:\/\/|mailto:)/iu;
+var NoteLinksContext = createContext({
+  current: "",
+  files: [],
+  openNote: () => {}
+});
+function NoteLink({ href = "", children }) {
+  const { current, files, openNote } = useContext(NoteLinksContext);
+  if (externalLink.test(href)) {
+    return /* @__PURE__ */ jsx2("a", {
+      href,
+      target: "_blank",
+      rel: "noopener noreferrer",
+      className: "wiki-browser-link",
+      children
+    });
+  }
+  const note = resolveNote(href, current, files);
+  if (note === undefined)
+    return /* @__PURE__ */ jsx2("span", {
+      children
+    });
+  return /* @__PURE__ */ jsx2("button", {
+    type: "button",
+    className: "wiki-browser-link",
+    onClick: () => {
+      openNote(note);
+    },
+    children
+  });
+}
+function ImageAlt({ alt }) {
+  return /* @__PURE__ */ jsx2("span", {
+    children: alt
+  });
+}
+var components = { a: NoteLink, img: ImageAlt };
+function WikiMarkdown({ markdown, ...links }) {
+  return /* @__PURE__ */ jsx2(NoteLinksContext.Provider, {
+    value: links,
+    children: /* @__PURE__ */ jsx2(Streamdown, {
+      mode: "static",
+      controls: false,
+      parseIncompleteMarkdown: false,
+      skipHtml: true,
+      rehypePlugins: noRehypePlugins,
+      components,
+      children: rewriteWikilinks(stripFrontmatter(markdown))
+    })
+  });
+}
+
+// wiki-browser/src/note-view.tsx
+import { jsx as jsx3, jsxs as jsxs2 } from "react/jsx-runtime";
+var revokeDelayMs = 1000;
+function downloadMarkdown(path, markdown) {
+  const url = URL.createObjectURL(new Blob([markdown], { type: "text/markdown;charset=utf-8" }));
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = path.slice(path.lastIndexOf("/") + 1);
+  link.click();
+  setTimeout(() => {
+    URL.revokeObjectURL(url);
+  }, revokeDelayMs);
+}
+function NoteStatus({ note }) {
+  if (note !== undefined && "error" in note)
+    return /* @__PURE__ */ jsx3("p", {
+      role: "alert",
+      children: note.error
+    });
+  return /* @__PURE__ */ jsx3("p", {
+    role: "status",
+    children: "Loading note…"
+  });
+}
+function NoteView({ note, selected, files, openNote }) {
+  if (selected === undefined) {
+    return /* @__PURE__ */ jsx3("article", {
+      "aria-label": "Wiki note",
+      className: "wiki-browser-note",
+      children: /* @__PURE__ */ jsx3("p", {
+        children: "There are no committed Markdown files in this vault yet."
+      })
+    });
+  }
+  return /* @__PURE__ */ jsx3("article", {
+    "aria-label": "Wiki note",
+    className: "wiki-browser-note",
+    children: note !== undefined && "data" in note ? /* @__PURE__ */ jsxs2("div", {
+      className: "wiki-browser-note-body",
+      children: [
+        /* @__PURE__ */ jsxs2("div", {
+          className: "wiki-browser-note-bar",
+          children: [
+            /* @__PURE__ */ jsx3("span", {
+              className: "wiki-browser-path",
+              children: selected
+            }),
+            /* @__PURE__ */ jsx3("button", {
+              type: "button",
+              className: "wiki-browser-control",
+              onClick: () => {
+                downloadMarkdown(selected, note.data);
+              },
+              children: "Download Markdown"
+            })
+          ]
+        }),
+        /* @__PURE__ */ jsx3(WikiMarkdown, {
+          markdown: note.data,
+          current: selected,
+          files,
+          openNote
+        })
+      ]
+    }) : /* @__PURE__ */ jsx3(NoteStatus, {
+      note
+    })
+  });
+}
+
+// wiki-browser/src/wiki-request.ts
+import { useEffect, useState as useState2 } from "react";
+function errorMessage(error) {
+  return error instanceof Error && error.message ? error.message : "The wiki could not be loaded.";
+}
+function useWikiRequest(rest, path, refresh, parse) {
+  const [settled, setSettled] = useState2();
+  useEffect(() => {
+    if (!path)
+      return;
+    let current = true;
+    const settle = (response) => {
+      if (current)
+        setSettled({ path, refresh, response });
+    };
+    (async () => {
+      try {
+        settle({ data: parse(await rest(path)) });
+      } catch (error) {
+        settle({ error: errorMessage(error) });
+      }
+    })();
+    return () => {
+      current = false;
+    };
+  }, [rest, path, refresh, parse]);
+  return settled?.path === path && settled.refresh === refresh ? settled.response : undefined;
+}
+
+// wiki-browser/src/wiki-page.tsx
+import { jsx as jsx4, jsxs as jsxs3 } from "react/jsx-runtime";
+function folderOf(path) {
+  return path.slice(0, path.lastIndexOf("/") + 1);
+}
+function chooseNote(selection, files) {
+  if (selection !== undefined && files.includes(selection))
+    return selection;
+  return files.includes("index.md") ? "index.md" : files[0];
+}
+function notePath(selected) {
+  return selected === undefined ? "" : `/file?${new URLSearchParams({ path: selected })}`;
+}
+function ListingStatus({ listing }) {
+  if (listing !== undefined && "error" in listing) {
+    return /* @__PURE__ */ jsx4("p", {
+      role: "alert",
+      className: "wiki-browser-status",
+      children: listing.error
+    });
+  }
+  return /* @__PURE__ */ jsx4("p", {
+    role: "status",
+    className: "wiki-browser-status",
+    children: "Loading wiki…"
+  });
+}
+function useNavigation() {
+  const [selection, setSelection] = useState3();
+  const [folder, setFolder] = useState3("");
+  const openNote = (path) => {
+    setSelection(path);
+    setFolder(folderOf(path));
+  };
+  return { selection, folder, setFolder, openNote };
+}
+function Vault({ rest, files, refresh, navigation }) {
+  const { selection, folder, setFolder, openNote } = navigation;
+  const selected = chooseNote(selection, files);
+  const note = useWikiRequest(rest, notePath(selected), refresh, parseNote);
+  return /* @__PURE__ */ jsxs3("div", {
+    className: "wiki-browser-body",
+    children: [
+      /* @__PURE__ */ jsx4(FileBrowser, {
+        files,
+        selected,
+        select: openNote,
+        folder,
+        setFolder
+      }),
+      /* @__PURE__ */ jsx4(NoteView, {
+        note,
+        selected,
+        files,
+        openNote
+      }, selected)
+    ]
+  });
+}
+function WikiPage({ rest }) {
+  const [refresh, setRefresh] = useState3(0);
+  const listing = useWikiRequest(rest, "/files", refresh, parseFiles);
+  const navigation = useNavigation();
+  return /* @__PURE__ */ jsxs3("section", {
+    className: "wiki-browser",
+    children: [
+      /* @__PURE__ */ jsxs3("header", {
+        className: "wiki-browser-header",
+        children: [
+          /* @__PURE__ */ jsx4("h1", {
+            className: "wiki-browser-title",
+            children: "Wiki"
+          }),
+          /* @__PURE__ */ jsx4("button", {
+            type: "button",
+            className: "wiki-browser-control",
+            onClick: () => {
+              setRefresh((value) => value + 1);
+            },
+            children: "Refresh"
+          })
+        ]
+      }),
+      listing !== undefined && "data" in listing ? /* @__PURE__ */ jsx4(Vault, {
+        rest,
+        files: listing.data,
+        refresh,
+        navigation
+      }) : /* @__PURE__ */ jsx4(ListingStatus, {
+        listing
+      })
+    ]
+  });
+}
+
+// wiki-browser/src/plugin.tsx
+import { jsx as jsx5 } from "react/jsx-runtime";
+var path = "/wiki";
+var plugin = {
+  id: "wiki-browser",
+  name: "Wiki",
   defaultEnabled: true,
   register(ctx) {
-    const style = document.createElement('style')
-    style.textContent = wikiStyles
-    document.head.append(style)
-    ctx.onDispose(() => style.remove())
-    const path = '/wiki'
+    const style = document.createElement("style");
+    style.textContent = wikiStyles;
+    document.head.append(style);
+    ctx.onDispose(() => {
+      style.remove();
+    });
     ctx.registerMany([
-      { id: 'page', area: ROUTES_AREA, data: { path }, render: () => jsx(WikiPage, { rest: ctx.rest }) },
-      { id: 'nav', area: SIDEBAR_NAV_AREA, data: { path, label: 'Wiki', codicon: 'book' } },
-    ])
-  },
-}
+      { id: "page", area: ROUTES_AREA, data: { path }, render: () => /* @__PURE__ */ jsx5(WikiPage, {
+        rest: ctx.rest
+      }) },
+      { id: "nav", area: SIDEBAR_NAV_AREA, data: { path, label: "Wiki", codicon: "book" } }
+    ]);
+  }
+};
+var plugin_default = plugin;
+export {
+  plugin_default as default
+};

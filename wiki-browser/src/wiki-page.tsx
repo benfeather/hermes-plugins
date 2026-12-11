@@ -1,0 +1,115 @@
+import { useState } from 'react'
+import type { ReactNode } from 'react'
+
+import { parseFiles, parseNote } from './api.ts'
+import { FileBrowser } from './file-browser.tsx'
+import { NoteView } from './note-view.tsx'
+import { useWikiRequest } from './wiki-request.ts'
+import type { WikiResponse } from './wiki-request.ts'
+
+/** The page's one dependency: the Webapp's fetch for the plugin's backend. */
+export interface WikiPageProps {
+  readonly rest: (path: string) => Promise<unknown>
+}
+
+function folderOf(path: string): string {
+  return path.slice(0, path.lastIndexOf('/') + 1)
+}
+
+function chooseNote(selection: string | undefined, files: readonly string[]): string | undefined {
+  if (selection !== undefined && files.includes(selection)) return selection
+  return files.includes('index.md') ? 'index.md' : files[0]
+}
+
+function notePath(selected: string | undefined): string {
+  return selected === undefined ? '' : `/file?${new URLSearchParams({ path: selected })}`
+}
+
+function ListingStatus({ listing }: { listing: WikiResponse<unknown> | undefined }): ReactNode {
+  if (listing !== undefined && 'error' in listing) {
+    return (
+      <p role="alert" className="wiki-browser-status">
+        {listing.error}
+      </p>
+    )
+  }
+  return (
+    <p role="status" className="wiki-browser-status">
+      Loading wiki…
+    </p>
+  )
+}
+
+// Held by the page rather than the vault, so the open note and folder outlast a refresh
+interface Navigation {
+  readonly selection: string | undefined
+  readonly folder: string
+  readonly setFolder: (folder: string) => void
+  readonly openNote: (path: string) => void
+}
+
+function useNavigation(): Navigation {
+  const [selection, setSelection] = useState<string>()
+  const [folder, setFolder] = useState('')
+  const openNote = (path: string): void => {
+    setSelection(path)
+    setFolder(folderOf(path))
+  }
+  return { selection, folder, setFolder, openNote }
+}
+
+interface VaultProps extends WikiPageProps {
+  readonly files: readonly string[]
+  readonly refresh: number
+  readonly navigation: Navigation
+}
+
+function Vault({ rest, files, refresh, navigation }: VaultProps): ReactNode {
+  const { selection, folder, setFolder, openNote } = navigation
+  const selected = chooseNote(selection, files)
+  const note = useWikiRequest(rest, notePath(selected), refresh, parseNote)
+  return (
+    <div className="wiki-browser-body">
+      <FileBrowser
+        files={files}
+        selected={selected}
+        select={openNote}
+        folder={folder}
+        setFolder={setFolder}
+      />
+      <NoteView key={selected} note={note} selected={selected} files={files} openNote={openNote} />
+    </div>
+  )
+}
+
+/**
+ * The wiki page: the vault's file list beside the selected note.
+ * @param props - The Webapp's fetch for the plugin's backend.
+ * @returns The page.
+ */
+export function WikiPage({ rest }: WikiPageProps): ReactNode {
+  const [refresh, setRefresh] = useState(0)
+  const listing = useWikiRequest(rest, '/files', refresh, parseFiles)
+  const navigation = useNavigation()
+  return (
+    <section className="wiki-browser">
+      <header className="wiki-browser-header">
+        <h1 className="wiki-browser-title">Wiki</h1>
+        <button
+          type="button"
+          className="wiki-browser-control"
+          onClick={() => {
+            setRefresh((value) => value + 1)
+          }}
+        >
+          Refresh
+        </button>
+      </header>
+      {listing !== undefined && 'data' in listing ? (
+        <Vault rest={rest} files={listing.data} refresh={refresh} navigation={navigation} />
+      ) : (
+        <ListingStatus listing={listing} />
+      )}
+    </section>
+  )
+}
