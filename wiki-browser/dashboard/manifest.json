@@ -1,0 +1,6 @@
+{
+  "name": "wiki-browser",
+  "label": "Wiki",
+  "description": "Read-only access to the wiki's committed Markdown.",
+  "api": "plugin_api.py"
+}
