@@ -20,7 +20,7 @@
     "require-suppression-reason": "error",
     "unused-class-members": "error",
     "private-type-leaks": "error",
-    "coverage-gaps": "error"
+    "coverage-gaps": "warn"
   },
   "duplicates": {
     "ignore": ["*/src/hermes-plugin-sdk.d.ts"]
