@@ -174,14 +174,14 @@ def list_sessions(query: Annotated[SessionsQuery, Query()]) -> JSONResponse:
 def list_summaries(
     workspace: str, id: Annotated[list[str], Query(max_length=PAGE_SIZE)]
 ) -> JSONResponse:
-    """The short and long summaries of a page of sessions, read concurrently."""
+    """The short summaries of a page of sessions, as their rows show them, read concurrently."""
     scope = _workspace(workspace)
     with ThreadPoolExecutor(max(len(id), 1)) as pool:
         found = list(pool.map(partial(summaries, scope), id))
     return _json(
         {
             "summaries": [
-                {"id": session, **written}
+                {"id": session, "short": written["short"]}
                 for session, written in zip(id, found, strict=True)
             ]
         }

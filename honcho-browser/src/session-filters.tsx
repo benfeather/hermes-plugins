@@ -15,7 +15,8 @@ export interface SessionFiltersProps {
 }
 
 /**
- * The filters above the Sessions sidebar: scope, a date range, and text the session ID contains.
+ * The filters above the Sessions sidebar: scope, a date range, and text a session's Hermes title or
+ * its summaries contain.
  * @param props - The view, the scopes to offer, and what changing a filter does.
  * @returns The filters.
  */
@@ -58,8 +59,8 @@ export function SessionFilters({ view, scopes, change }: SessionFiltersProps): R
       </div>
       <Input
         type="search"
-        aria-label="Session ID"
-        placeholder="Session ID contains…"
+        aria-label="Search sessions"
+        placeholder="Title or summary contains…"
         value={view.q ?? ''}
         onChange={(event) => {
           set('q', event.currentTarget.value)

@@ -1,6 +1,13 @@
 // The page's cache of backend responses: each path is fetched once, kept until refresh, and shown
 // stale while a refresh refetches it, so nothing flashes blank.
-import { parsePeers, parseScopes, parseSessionPage, parseSessions, parseWorkspaces } from './api.ts'
+import {
+  parsePeers,
+  parseScopes,
+  parseSessionPage,
+  parseSessions,
+  parseSummaries,
+  parseWorkspaces,
+} from './api.ts'
 import type { Page, SessionPage, SessionRow, Workspace } from './api.ts'
 
 /** A finished request: its parsed data, or the message of the error that stopped it. */
@@ -33,6 +40,11 @@ export interface Store {
   readonly version: () => number
   /** Counts the refreshes: a response from an earlier generation is stale. */
   readonly generation: () => number
+  /**
+   * Names this store's current generation for the backend, which keeps what it gathered for a
+   * search until the epoch changes. Unique to the store, so another page load starts afresh.
+   */
+  readonly epoch: () => string
   /** Marks every cached response stale, so each view refetches as it is next shown. */
   readonly refresh: () => void
 }
@@ -44,6 +56,8 @@ export interface Backend {
   readonly peers: Resource<Page<string>>
   readonly scopes: Resource<readonly string[]>
   readonly sessions: Resource<Page<SessionRow>>
+  /** A batch of sessions' short summaries, by session ID. */
+  readonly summaries: Resource<ReadonlyMap<string, string | undefined>>
   /** A session's messages, page by page, with its detail on the first. */
   readonly session: Resource<SessionPage>
 }
@@ -79,6 +93,7 @@ function createStore(): MutableStore {
   const listeners = new Set<() => void>()
   let version = 0
   let generation = 0
+  const id = crypto.randomUUID()
   const changed = (): void => {
     version += 1
     for (const listener of listeners) listener()
@@ -92,6 +107,7 @@ function createStore(): MutableStore {
     },
     version: () => version,
     generation: () => generation,
+    epoch: () => `${id}.${String(generation)}`,
     changed,
     refresh: () => {
       generation += 1
@@ -153,6 +169,7 @@ function createBackend(rest: Rest): Backend {
     peers: resource(store, rest, parsePeers),
     scopes: resource(store, rest, parseScopes),
     sessions: resource(store, rest, parseSessions),
+    summaries: resource(store, rest, parseSummaries),
     session: resource(store, rest, parseSessionPage),
   }
 }

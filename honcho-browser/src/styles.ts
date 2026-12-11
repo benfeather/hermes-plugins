@@ -21,8 +21,11 @@ export const memoryStyles = `
 button.honcho-browser-row{cursor:pointer}
 button.honcho-browser-row:hover{background:var(--portal-surface-row-hover,var(--ui-row-hover-background))}
 .honcho-browser-row[aria-current=true]{background:var(--portal-surface-selected,var(--ui-row-active-background))}
-.honcho-browser-row-title{font-weight:var(--portal-weight-medium,500)}
+.honcho-browser-row-head{display:flex;align-items:baseline;gap:.5rem;min-width:0}
+.honcho-browser-row-title{min-width:0;overflow:hidden;font-weight:var(--portal-weight-semibold,600);text-overflow:ellipsis;white-space:nowrap}
 .honcho-browser-row-meta{overflow-wrap:anywhere;color:var(--portal-text-tertiary,var(--ui-text-tertiary));font-size:var(--portal-type-meta-size,.75rem)}
+.honcho-browser-row-date{flex:none;margin-left:auto;color:var(--portal-text-tertiary,var(--ui-text-tertiary));font-size:var(--portal-type-meta-size,.75rem);white-space:nowrap}
+.honcho-browser-row-summary{display:-webkit-box;overflow:hidden;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;color:var(--portal-text-secondary,var(--ui-text-secondary));font-size:var(--portal-type-meta-size,.75rem)}
 .honcho-browser-skeleton-title{height:.875rem;width:70%;margin-block:.0625rem}
 .honcho-browser-skeleton-meta{height:.625rem;width:55%;margin-block:.0625rem}
 .honcho-browser-more{align-self:center;margin:.25rem 0}

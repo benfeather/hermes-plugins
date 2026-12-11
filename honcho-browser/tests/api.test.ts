@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { parsePeers, parseScopes, parseWorkspaces } from '../src/api.ts'
+import { parsePeers, parseScopes, parseSummaries, parseWorkspaces } from '../src/api.ts'
 
 describe(parseWorkspaces, () => {
   it('reads each workspace, with or without a default peer, and rejects a malformed one', () => {
@@ -39,5 +39,21 @@ describe(parseScopes, () => {
   it("reads the scopes' names, and rejects a malformed one", () => {
     expect(parseScopes({ scopes: ['sam-laptop'] })).toStrictEqual(['sam-laptop'])
     expect(() => parseScopes({ scopes: [{ name: 'sam-laptop' }] })).toThrow(TypeError)
+  })
+})
+
+describe(parseSummaries, () => {
+  it("reads each session's short summary, none while Honcho has written none", () => {
+    const summaries = parseSummaries({
+      summaries: [
+        { id: 'a', short: 'Planned a trip.' },
+        { id: 'b', short: null },
+      ],
+    })
+    expect([...summaries]).toStrictEqual([
+      ['a', 'Planned a trip.'],
+      ['b', undefined],
+    ])
+    expect(() => parseSummaries({ summaries: [{ short: 'x' }] })).toThrow(TypeError)
   })
 })

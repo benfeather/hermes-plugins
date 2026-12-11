@@ -74,9 +74,14 @@ function open(hash: string, sessions: readonly FakeSession[] = [lisbon, garden])
 const pick = async (session: FakeSession): Promise<void> => {
   const user = userEvent.setup()
   const list = screen.getByRole('list', { name: 'Sessions' })
-  await user.click(
-    await within(list).findByRole('button', { name: new RegExp(session.id.slice(-6), 'u') }),
-  )
+  const row = await waitFor(() => {
+    const found = within(list)
+      .getAllByRole('button')
+      .find((button) => button.dataset['session'] === session.id)
+    if (found === undefined) throw new Error(`No row for ${session.id}`)
+    return found
+  })
+  await user.click(row)
 }
 
 beforeEach(() => {

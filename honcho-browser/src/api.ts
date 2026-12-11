@@ -21,6 +21,8 @@ export interface SessionRow {
   readonly id: string
   /** When it started, as an ISO 8601 time. */
   readonly createdAt: string
+  /** The title of its Hermes chat, or undefined when no profile has the chat. */
+  readonly title: string | undefined
 }
 
 function field(data: unknown, name: string): unknown {
@@ -102,7 +104,23 @@ export function parseSessions(data: unknown): Page<SessionRow> {
   return page(data, 'sessions', (session) => ({
     id: text(session, 'id', 'session'),
     createdAt: text(session, 'createdAt', 'session'),
+    title: optionalText(field(session, 'title')),
   }))
+}
+
+/**
+ * Reads `/summaries`'s response.
+ * @param data - The response's parsed JSON.
+ * @returns Each session's short summary by its ID, undefined while Honcho has written none.
+ * @throws {TypeError} When a summary has no session ID.
+ */
+export function parseSummaries(data: unknown): ReadonlyMap<string, string | undefined> {
+  return new Map(
+    list(data, 'summaries').map((entry) => [
+      text(entry, 'id', 'summary'),
+      optionalText(field(entry, 'short')),
+    ]),
+  )
 }
 
 /** A message of a session, as the session's detail shows it. */

@@ -79,20 +79,16 @@ class SessionSearchTest(RoutesCase):
 
             self.honcho.answers[key] = together
 
-    def test_lists_a_pages_summaries_by_session(self) -> None:
+    def test_lists_the_short_summaries_of_a_page_of_sessions(self) -> None:
         key = self.workspace_key()
         with self.environment():
-            found = body(routes.list_summaries(key, ["bread", "lisbon"]))
+            found = body(routes.list_summaries(key, ["ci", "lisbon"]))
         self.assertEqual(
             found,
             {
                 "summaries": [
-                    {"id": "bread", "short": "Sam's sourdough is flat.", "long": None},
-                    {
-                        "id": "lisbon",
-                        "short": "Planned days in Portugal.",
-                        "long": "Tram 28 up hills.",
-                    },
+                    {"id": "ci", "short": None},
+                    {"id": "lisbon", "short": "Planned days in Portugal."},
                 ]
             },
         )

@@ -6,11 +6,12 @@ export interface FakeMessage {
   readonly createdAt: string
 }
 
-/** One session of the fake backend: its ID, its start, the scope it was joined to, and its
- * detail. */
+/** One session of the fake backend: its ID, its start, its Hermes title, the scope it was joined
+ * to, and its detail. */
 export interface FakeSession {
   readonly id: string
   readonly createdAt: string
+  readonly title?: string
   readonly scope?: string
   readonly summaries?: { readonly short?: string; readonly long?: string }
   readonly members?: readonly string[]
@@ -53,6 +54,14 @@ function page<T>(items: readonly T[], cursor: string | null): [T[], string | nul
 const unset = (value: string | undefined): boolean => value === undefined || value === ''
 const time = (instant: string | undefined): number => Date.parse(instant ?? '')
 
+// Whether a session's title or either summary holds `text`, ignoring case, as the backend searches
+function holds(session: FakeSession, text: string): boolean {
+  const { title, summaries } = session
+  return [title, summaries?.short, summaries?.long].some((field) =>
+    (field ?? '').toLowerCase().includes(text.toLowerCase()),
+  )
+}
+
 function sessionsOf(workspace: FakeWorkspace, query: URLSearchParams): unknown {
   const { scope, from, before, q } = Object.fromEntries(query)
   const found = (workspace.sessions?.[query.get('peer') ?? ''] ?? []).filter(
@@ -60,16 +69,31 @@ function sessionsOf(workspace: FakeWorkspace, query: URLSearchParams): unknown {
       (unset(scope) || session.scope === scope) &&
       (unset(from) || time(session.createdAt) >= time(from)) &&
       (unset(before) || time(session.createdAt) < time(before)) &&
-      (unset(q) || session.id.toLowerCase().includes((q ?? '').toLowerCase())),
+      (unset(q) || holds(session, q ?? '')),
   )
   const [shown, nextCursor] = page(found, query.get('cursor'))
-  return { sessions: shown.map(({ id, createdAt }) => ({ id, createdAt })), nextCursor }
+  return {
+    sessions: shown.map(({ id, createdAt, title }) => ({ id, createdAt, title: title ?? null })),
+    nextCursor,
+  }
+}
+
+function allSessions(workspace: FakeWorkspace): FakeSession[] {
+  return Object.values(workspace.sessions ?? {}).flat()
+}
+
+function summariesOf(workspace: FakeWorkspace, query: URLSearchParams): unknown {
+  const sessions = allSessions(workspace)
+  return {
+    summaries: query.getAll('id').map((id) => ({
+      id,
+      short: sessions.find((session) => session.id === id)?.summaries?.short ?? null,
+    })),
+  }
 }
 
 function sessionOf(workspace: FakeWorkspace, query: URLSearchParams): unknown {
-  const session = Object.values(workspace.sessions ?? {})
-    .flat()
-    .find(({ id }) => id === query.get('id'))
+  const session = allSessions(workspace).find(({ id }) => id === query.get('id'))
   if (session === undefined) throw new Error('404: {"detail": "Honcho has no such session."}')
   const cursor = query.get('cursor')
   const [messages, nextCursor] = page(session.messages ?? [], cursor)
@@ -97,6 +121,7 @@ function answer(workspace: FakeWorkspace, url: URL): unknown {
   }
   if (url.pathname === '/sessions') return sessionsOf(workspace, query)
   if (url.pathname === '/session') return sessionOf(workspace, query)
+  if (url.pathname === '/summaries') return summariesOf(workspace, query)
   throw new Error(`No route for ${url.pathname}`)
 }
 

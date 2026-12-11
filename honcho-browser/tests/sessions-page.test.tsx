@@ -10,14 +10,22 @@ import type { FakeBackend, FakeSession, FakeWorkspace } from './support/fake-bac
 const lisbon: FakeSession = {
   id: '20261003_191204_8c2f1a',
   createdAt: '2026-10-03T19:12:00Z',
+  title: 'Lisbon trip',
   scope: 'sam-laptop',
+  summaries: { short: 'Planned five days in Portugal.' },
 }
 const plugins: FakeSession = {
   id: '20260921_090000_b71e04',
   createdAt: '2026-09-21T09:00:00Z',
+  title: 'Plugin review',
   scope: 'hermes-plugins',
 }
-const garden: FakeSession = { id: '20260815_174500_44d9c0', createdAt: '2026-08-15T17:45:00Z' }
+// A session Hermes has no chat for
+const garden: FakeSession = {
+  id: '20260815_174500_44d9c0',
+  createdAt: '2026-08-15T17:45:00Z',
+  summaries: { short: "Sam's tomatoes split.", long: 'Water deeply twice a week.' },
+}
 
 const shared: FakeWorkspace = {
   key: 'w1',
@@ -92,7 +100,7 @@ describe('the Sessions sidebar', () => {
     expect(sessionRequests(backend)).toHaveLength(asked)
   })
 
-  it('narrows by date range and by text in the session ID', async () => {
+  it('narrows by date range and by text in a title or summary', async () => {
     const user = userEvent.setup()
     open()
     await listed(sessionIds([lisbon, plugins, garden]))
@@ -102,9 +110,9 @@ describe('the Sessions sidebar', () => {
     await listed([plugins.id])
     await user.clear(screen.getByLabelText('From'))
     await user.clear(screen.getByLabelText('To'))
-    await user.type(screen.getByLabelText('Session ID'), '44D9')
+    await user.type(screen.getByLabelText('Search sessions'), 'TOMATOES')
     await listed([garden.id])
-    expect(window.location.hash).toContain('q=44D9')
+    expect(window.location.hash).toContain('q=TOMATOES')
   })
 
   it("narrows the date range by the user's own days, not UTC's", async () => {
@@ -131,24 +139,24 @@ describe('the Sessions sidebar', () => {
     open()
     await listed(sessionIds([lisbon, plugins, garden]))
     const entries = window.history.length
-    await user.type(screen.getByLabelText('Session ID'), '8c2f')
+    await user.type(screen.getByLabelText('Search sessions'), 'trip')
     await user.type(screen.getByLabelText('From'), '2026-10-01')
     await listed([lisbon.id])
-    expect(window.location.hash).toContain('q=8c2f')
+    expect(window.location.hash).toContain('q=trip')
     expect(window.history.length).toBe(entries)
-    await user.click(within(list()).getByRole('button', { name: /8c2f1a/u }))
+    await user.click(within(list()).getByRole('button', { name: /Lisbon trip/u }))
     expect(window.history.length).toBe(entries + 1)
   })
 
   it('says when no session matches, and when the peer has none', async () => {
     const user = userEvent.setup()
     open()
-    await user.type(screen.getByLabelText('Session ID'), 'nothing')
+    await user.type(screen.getByLabelText('Search sessions'), 'nothing')
     expect(await screen.findByText('No sessions match these filters')).toBeInstanceOf(HTMLElement)
     await user.click(
       within(screen.getByRole('group', { name: 'Peer' })).getByRole('option', { name: 'hermes' }),
     )
-    await user.clear(screen.getByLabelText('Session ID'))
+    await user.clear(screen.getByLabelText('Search sessions'))
     await listed([plugins.id])
     cleanup()
     open('#/memory?peer=nobody')
@@ -159,7 +167,7 @@ describe('the Sessions sidebar', () => {
     const user = userEvent.setup()
     const backend = open('#/memory?scope=hermes-plugins&from=2026-09-01')
     await listed([plugins.id])
-    await user.click(within(list()).getByRole('button', { name: /b71e04/u }))
+    await user.click(within(list()).getByRole('button', { name: /Plugin review/u }))
     expect(window.location.hash).toContain(`session=${plugins.id}`)
     cleanup()
     render(<MemoryPage rest={backend.rest} />)
@@ -251,6 +259,72 @@ describe('the Sessions sidebar', () => {
     backend.failures.set('/sessions', 'Honcho answered 500.')
     render(<MemoryPage rest={backend.rest} />)
     expect((await screen.findByRole('alert')).textContent).toBe('Honcho answered 500.')
+  })
+})
+
+describe('a session row', () => {
+  const row = (session: FakeSession): HTMLElement =>
+    within(list())
+      .getAllByRole('button')
+      .find((button) => button.dataset['session'] === session.id) ?? list()
+  const summariesAsked = (backend: FakeBackend): string[] =>
+    backend.requests.filter((path) => path.startsWith('/summaries'))
+
+  it('shows its Hermes title and start at once, and its summary once it arrives', async () => {
+    const backend = fakeBackend([shared])
+    const { promise: held, resolve } = Promise.withResolvers<void>()
+    const ids = sessionIds([lisbon, plugins, garden]).map((id) => `id=${id}`)
+    backend.delays.set(`/summaries?workspace=w1&${ids.join('&')}`, held)
+    render(<MemoryPage rest={backend.rest} />)
+    await listed(sessionIds([lisbon, plugins, garden]))
+    const title = within(row(lisbon)).getByText('Lisbon trip')
+    expect(row(lisbon).textContent).toContain('2026')
+    expect(row(lisbon).textContent).not.toContain('Portugal')
+    resolve()
+    expect(await within(row(lisbon)).findByText(/Portugal/u)).not.toBe(title)
+  })
+
+  it('takes its start as its title when Hermes has no chat for it', async () => {
+    open()
+    await listed(sessionIds([lisbon, plugins, garden]))
+    const start = within(row(garden)).getByText(/2026/u)
+    expect(start.className).toContain('title')
+    expect(await within(row(garden)).findByText("Sam's tomatoes split.")).toBeInstanceOf(
+      HTMLElement,
+    )
+  })
+
+  it("reads each page's summaries in one request", async () => {
+    const user = userEvent.setup()
+    const many = Array.from({ length: PAGE_SIZE + 3 }, (_, index) => ({
+      id: `session-${String(1000 - index)}`,
+      createdAt: '2026-10-01T00:00:00Z',
+      summaries: { short: `Summary ${String(index)}` },
+    }))
+    const backend = open('', [{ ...shared, sessions: { sam: many } }])
+    await listed(sessionIds(many.slice(0, PAGE_SIZE)))
+    await user.click(screen.getByRole('button', { name: 'Load more' }))
+    expect(await within(list()).findByText(`Summary ${String(PAGE_SIZE + 2)}`)).toBeInstanceOf(
+      HTMLElement,
+    )
+    expect(summariesAsked(backend).map((path) => path.split('&id=').length - 1)).toStrictEqual([
+      PAGE_SIZE,
+      3,
+    ])
+  })
+
+  it('searches the summaries afresh after Refresh', async () => {
+    const user = userEvent.setup()
+    const backend = open()
+    await listed(sessionIds([lisbon, plugins, garden]))
+    await user.type(screen.getByLabelText('Search sessions'), 'water')
+    await listed([garden.id])
+    await user.click(screen.getByRole('button', { name: 'Refresh' }))
+    await waitFor(() => {
+      const searches = sessionRequests(backend).filter((path) => path.includes('q=water'))
+      const epochs = searches.map((path) => new URLSearchParams(path.split('?')[1]).get('epoch'))
+      expect(new Set(epochs).size).toBe(2)
+    })
   })
 })
 
