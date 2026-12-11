@@ -3,3 +3,4 @@ result-*
 __pycache__/
 node_modules/
 .tmp/
+.agents/worktrees/
