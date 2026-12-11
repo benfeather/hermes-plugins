@@ -11,7 +11,7 @@ import urllib.request
 from collections.abc import Mapping
 from dataclasses import dataclass
 from http.client import HTTPResponse
-from typing import cast
+from typing import Literal, cast
 
 from fastapi import HTTPException
 
@@ -42,16 +42,22 @@ def _failure(error: OSError) -> HTTPException:
     return HTTPException(502, UNREACHABLE)
 
 
-def _post(
-    workspace: Workspace, path: str, query: Mapping[str, str], body: object
+def _send(
+    workspace: Workspace,
+    method: Literal["GET", "POST"],
+    path: str,
+    query: Mapping[str, str],
+    body: object = None,
 ) -> object:
     url = f"{workspace.base_url}/v3/workspaces/{segment(workspace.name)}{path}?{urllib.parse.urlencode(query)}"
-    headers = {"Content-Type": "application/json", "Accept": "application/json"}
+    headers = {"Accept": "application/json"}
+    data = None
+    if method == "POST":
+        headers["Content-Type"] = "application/json"
+        data = json.dumps(body).encode()
     if workspace.api_key:
         headers["Authorization"] = f"Bearer {workspace.api_key}"
-    request = urllib.request.Request(
-        url, json.dumps(body).encode(), headers, method="POST"
-    )
+    request = urllib.request.Request(url, data, headers, method=method)
     try:
         with cast(
             "HTTPResponse", urllib.request.urlopen(request, timeout=TIMEOUT_SECONDS)
@@ -63,21 +69,40 @@ def _post(
         raise HTTPException(502, MALFORMED) from None
 
 
-def list_page(
-    workspace: Workspace,
-    path: str,
-    cursor: str | None,
-    body: Mapping[str, object] | None = None,
-) -> Page:
-    """Read one page, newest first, of the list Honcho's `POST <path>` returns (as `/peers/list`).
-
-    Uses cursor mode: `cursor` None reads the first page.
-    """
-    query = {"size": str(PAGE_SIZE), "cursor": cursor or "", "reverse": "true"}
-    data = _post(workspace, path, query, body or {})
+def _record(data: object) -> dict[str, object]:
     if not isinstance(data, dict):
         raise HTTPException(502, MALFORMED)
-    page = cast("dict[str, object]", data)
+    return cast("dict[str, object]", data)
+
+
+def get(workspace: Workspace, path: str) -> Mapping[str, object]:
+    """Read the record Honcho's `GET <path>` returns (as a session's `/summaries`)."""
+    return _record(_send(workspace, "GET", path, {}))
+
+
+@dataclass(frozen=True)
+class Listing:
+    """A Honcho list: the path that pages it, its body (a `POST` list's filters), and its order.
+
+    `method` is `GET` for the few lists Honcho reads that way, as a session's `/peers`.
+    """
+
+    path: str
+    body: Mapping[str, object] | None = None
+    method: Literal["GET", "POST"] = "POST"
+    newest_first: bool = True
+
+
+def list_page(workspace: Workspace, listing: Listing, cursor: str | None) -> Page:
+    """Read one page of `listing`, in cursor mode: `cursor` None reads the first page."""
+    query = {
+        "size": str(PAGE_SIZE),
+        "cursor": cursor or "",
+        "reverse": "true" if listing.newest_first else "false",
+    }
+    page = _record(
+        _send(workspace, listing.method, listing.path, query, listing.body or {})
+    )
     items, next_page = page.get("items"), page.get("next_page")
     if not isinstance(items, list):
         raise HTTPException(502, MALFORMED)
@@ -94,14 +119,12 @@ def list_page(
     )
 
 
-def list_all(
-    workspace: Workspace, path: str, body: Mapping[str, object] | None = None
-) -> list[Mapping[str, object]]:
-    """Read every page of the list Honcho's `POST <path>` returns, for lists the page needs whole."""
+def list_all(workspace: Workspace, listing: Listing) -> list[Mapping[str, object]]:
+    """Read every page of `listing`, for lists the page needs whole."""
     items: list[Mapping[str, object]] = []
     cursor: str | None = None
     while True:
-        page = list_page(workspace, path, cursor, body)
+        page = list_page(workspace, listing, cursor)
         items.extend(page.items)
         if page.next_cursor is None:
             return items

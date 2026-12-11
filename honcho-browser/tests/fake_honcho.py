@@ -18,8 +18,10 @@ class Request:
     authorization: str | None
 
 
-# A canned answer: a status and JSON body, or a function of the request that gives one
-Answer = tuple[int, object] | Callable[[Request], tuple[int, object]]
+# A status and JSON body
+Reply = tuple[int, object]
+# A canned answer: a reply, or a function of the request that gives one
+Answer = Reply | Callable[[Request], Reply]
 
 
 @final

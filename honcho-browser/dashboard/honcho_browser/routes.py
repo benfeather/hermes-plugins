@@ -2,7 +2,7 @@
 and returns only the fields the page shows."""
 
 import os
-from datetime import date, timedelta
+from datetime import datetime
 from typing import Annotated, ClassVar
 
 from fastapi import APIRouter, HTTPException, Query
@@ -10,7 +10,8 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field
 
 from .config import Workspace, workspaces
-from .honcho import list_all, list_page, segment
+from .honcho import Listing, list_all, list_page, segment
+from .session import detail, messages_page
 
 # Honcho names the peer behind each scope with this prefix
 SCOPE_PEER_PREFIX = "scope."
@@ -54,7 +55,7 @@ def list_workspaces() -> JSONResponse:
 @router.get("/peers")
 def list_peers(workspace: str, cursor: str | None = None) -> JSONResponse:
     scope = _workspace(workspace)
-    page = list_page(scope, "/peers/list", cursor)
+    page = list_page(scope, Listing("/peers/list"), cursor)
     ids = [item.get("id") for item in page.items]
     return _json(
         {
@@ -71,7 +72,7 @@ def list_peers(workspace: str, cursor: str | None = None) -> JSONResponse:
 @router.get("/scopes")
 def list_scopes(workspace: str) -> JSONResponse:
     """The scopes (the repositories and machines Hermes joins sessions to) the workspace has."""
-    peers = list_all(_workspace(workspace), "/peers/list", {"kind": "scope"})
+    peers = list_all(_workspace(workspace), Listing("/peers/list", {"kind": "scope"}))
     ids = [peer.get("id") for peer in peers]
     return _json(
         {
@@ -95,23 +96,26 @@ class SessionsQuery(BaseModel):
     workspace: str
     peer: str
     scope: str | None = None
-    start: date | None = Field(default=None, validation_alias="from")
-    end: date | None = Field(default=None, validation_alias="to")
+    # The first instant of the sessions' starts and the instant after their last, so the page
+    # decides which days its dates name
+    start: datetime | None = Field(default=None, validation_alias="from")
+    before: datetime | None = None
     q: str | None = None
     cursor: str | None = None
 
 
 def _session_filters(scope: Workspace, filters: SessionsQuery) -> dict[str, object]:
-    """Honcho's list filters for `filters`: a scope as the IDs of its member sessions, and the end
-    date as the whole of that day."""
+    """Honcho's list filters for `filters`: a scope as the IDs of its member sessions."""
     created: dict[str, str] = {}
     if filters.start is not None:
         created["gte"] = filters.start.isoformat()
-    if filters.end is not None:
-        created["lt"] = (filters.end + timedelta(days=1)).isoformat()
+    if filters.before is not None:
+        created["lt"] = filters.before.isoformat()
     session_id: dict[str, object] = {}
     if filters.scope:
-        members = list_all(scope, f"/scopes/{segment(filters.scope)}/sessions/list")
+        members = list_all(
+            scope, Listing(f"/scopes/{segment(filters.scope)}/sessions/list")
+        )
         session_id["in"] = [m.get("id") for m in members]
     if filters.q:
         session_id["icontains"] = filters.q
@@ -124,12 +128,11 @@ def list_sessions(query: Annotated[SessionsQuery, Query()]) -> JSONResponse:
     """One page of the peer's sessions, newest first, narrowed by the sidebar's filters."""
     scope = _workspace(query.workspace)
     honcho_filters = _session_filters(scope, query)
-    page = list_page(
-        scope,
+    listing = Listing(
         f"/peers/{segment(query.peer)}/sessions",
-        query.cursor,
         {"filters": honcho_filters} if honcho_filters else None,
     )
+    page = list_page(scope, listing, query.cursor)
     return _json(
         {
             "sessions": [
@@ -139,3 +142,12 @@ def list_sessions(query: Annotated[SessionsQuery, Query()]) -> JSONResponse:
             "nextCursor": page.next_cursor,
         }
     )
+
+
+@router.get("/session")
+def show_session(workspace: str, id: str, cursor: str | None = None) -> JSONResponse:
+    """A session's detail with its first page of messages, or with `cursor`, that page alone."""
+    scope = _workspace(workspace)
+    if cursor:
+        return _json(messages_page(scope, id, cursor))
+    return _json(detail(scope, id))
