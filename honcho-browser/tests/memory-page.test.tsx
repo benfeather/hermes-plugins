@@ -138,6 +138,22 @@ describe(MemoryPage, () => {
     expect((await screen.findByRole('alert')).textContent).toBe('Honcho is not configured.')
   })
 
+  it.each([
+    ['502: {"detail":"Honcho is unreachable."}', 'Honcho is unreachable.'],
+    ['404: {"detail":["no message"]}', '{"detail":["no message"]}'],
+    ['500: Internal Server Error', 'Internal Server Error'],
+    ['500: null', 'null'],
+    ['500: 42', '42'],
+  ])(
+    "reports the backend's detail from the Webapp's failed response %s",
+    async (failure, shown) => {
+      const backend = fakeBackend([shared])
+      backend.failures.set('/workspaces', failure)
+      render(<MemoryPage rest={backend.rest} />)
+      expect((await screen.findByRole('alert')).textContent).toBe(shown)
+    },
+  )
+
   it.each<[string, unknown]>([
     ['an empty error', new Error('')],
     ['a value that is no error', 'offline'],

@@ -4,13 +4,14 @@
  * `--ui-*` variables. */
 export const memoryStyles = `
 .honcho-browser{display:flex;flex-direction:column;height:100%;min-height:0;color:var(--portal-text-primary,var(--ui-text-primary));font-size:var(--portal-type-body-size,.875rem)}
+.honcho-browser-stage{display:flex;flex:1;flex-direction:column;min-height:0;padding-block:var(--portal-page-top,1.5rem) 0}
 .honcho-browser-scope{display:flex;flex-wrap:wrap;align-items:center;gap:.75rem}
 .honcho-browser-picker{display:flex;align-items:center;gap:.5rem}
 .honcho-browser-picker-label{color:var(--portal-text-tertiary,var(--ui-text-tertiary));font-size:var(--portal-type-meta-size,.75rem)}
 .honcho-browser-picker-trigger{min-width:9rem;max-width:16rem}
 .honcho-browser-body{flex:1;min-height:0;overflow:auto}
 .honcho-browser-status{margin:0;padding:1rem 0;color:var(--portal-text-danger,var(--ui-red))}
-:where(.honcho-browser) :where(.page-stage){padding:1.5rem 2rem}
+:where(.honcho-browser) :where(.page-stage){padding-inline:2rem}
 :where(.honcho-browser) :where(.portal-page-header){display:grid;gap:1rem;margin-bottom:1rem}
 :where(.honcho-browser) :where(.portal-page-header-block){display:grid}
 :where(.honcho-browser) :where(.portal-page-header-title){display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:'title actions' 'description description';align-items:center;column-gap:1rem}

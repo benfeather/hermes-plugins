@@ -11,6 +11,29 @@ interface Settled<T> {
 /** The Webapp's fetch for the plugin's backend. */
 export type Rest = (path: string) => Promise<unknown>
 
+// The Webapp's transport fails a request with `<status>: <body>`, and the backend's body is
+// FastAPI's `{"detail": "<message>"}`
+const FAILED_RESPONSE = /^\d{3}: (?<body>[\s\S]*)$/u
+
+function detailOf(body: string): string {
+  try {
+    const parsed: unknown = JSON.parse(body)
+    const detail =
+      typeof parsed === 'object' && parsed !== null && 'detail' in parsed
+        ? parsed.detail
+        : undefined
+    return typeof detail === 'string' ? detail : body
+  } catch {
+    return body
+  }
+}
+
+function errorMessage(error: unknown): string {
+  const message = error instanceof Error ? error.message : ''
+  const body = FAILED_RESPONSE.exec(message)?.groups?.['body']
+  return (body === undefined ? message : detailOf(body)) || 'Honcho could not be read.'
+}
+
 async function load<T>(
   rest: Rest,
   path: string,
@@ -19,8 +42,7 @@ async function load<T>(
   try {
     return { data: parse(await rest(path)) }
   } catch (error) {
-    const message = error instanceof Error ? error.message : ''
-    return { error: message || 'Honcho could not be read.' }
+    return { error: errorMessage(error) }
   }
 }
 

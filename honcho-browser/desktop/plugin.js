@@ -195,12 +195,26 @@ function parsePeers(data) {
 
 // honcho-browser/src/request.ts
 import { useEffect as useEffect2, useState as useState2 } from "react";
+var FAILED_RESPONSE = /^\d{3}: (?<body>[\s\S]*)$/u;
+function detailOf(body) {
+  try {
+    const parsed = JSON.parse(body);
+    const detail = typeof parsed === "object" && parsed !== null && "detail" in parsed ? parsed.detail : undefined;
+    return typeof detail === "string" ? detail : body;
+  } catch {
+    return body;
+  }
+}
+function errorMessage(error) {
+  const message = error instanceof Error ? error.message : "";
+  const body = FAILED_RESPONSE.exec(message)?.groups?.["body"];
+  return (body === undefined ? message : detailOf(body)) || "Honcho could not be read.";
+}
 async function load(rest, path, parse) {
   try {
     return { data: parse(await rest(path)) };
   } catch (error) {
-    const message = error instanceof Error ? error.message : "";
-    return { error: message || "Honcho could not be read." };
+    return { error: errorMessage(error) };
   }
 }
 function dataOf(response) {
@@ -286,66 +300,71 @@ function TabBody({
 function MemoryPage({ rest }) {
   const [location, go] = useMemoryLocation();
   const scope = useScope(rest, location, go);
-  return /* @__PURE__ */ jsxs2("div", {
-    className: "page-stage honcho-browser",
+  return /* @__PURE__ */ jsx3("section", {
+    "aria-label": "Memory",
+    className: "honcho-browser",
     "data-page-surface": "",
-    children: [
-      /* @__PURE__ */ jsxs2("header", {
-        className: "portal-page-header",
-        "data-tabs": "",
-        children: [
-          /* @__PURE__ */ jsx3("div", {
-            className: "portal-page-header-block",
-            children: /* @__PURE__ */ jsxs2("div", {
-              className: "portal-page-header-title",
-              children: [
-                /* @__PURE__ */ jsx3("h1", {
-                  children: "Memory"
-                }),
-                /* @__PURE__ */ jsx3("div", {
-                  className: "portal-page-header-description",
-                  children: "What Honcho remembers for your Hermes profiles, read-only."
-                }),
-                /* @__PURE__ */ jsx3("div", {
-                  className: "portal-page-header-actions",
-                  children: /* @__PURE__ */ jsx3(ScopeBar, {
-                    ...scope.bar
+    children: /* @__PURE__ */ jsxs2("div", {
+      className: "honcho-browser-stage page-stage",
+      children: [
+        /* @__PURE__ */ jsxs2("header", {
+          className: "portal-page-header",
+          "data-tabs": "",
+          children: [
+            /* @__PURE__ */ jsx3("div", {
+              className: "portal-page-header-block",
+              children: /* @__PURE__ */ jsxs2("div", {
+                className: "portal-page-header-title",
+                children: [
+                  /* @__PURE__ */ jsx3("h1", {
+                    children: "Memory"
+                  }),
+                  /* @__PURE__ */ jsx3("div", {
+                    className: "portal-page-header-description",
+                    children: "What Honcho remembers for your Hermes profiles, read-only."
+                  }),
+                  /* @__PURE__ */ jsx3("div", {
+                    className: "portal-page-header-actions",
+                    children: /* @__PURE__ */ jsx3(ScopeBar, {
+                      ...scope.bar
+                    })
                   })
-                })
-              ]
+                ]
+              })
+            }),
+            /* @__PURE__ */ jsx3(PageTabs, {
+              value: location.tab,
+              onChange: (tab) => {
+                go({ ...location, tab });
+              }
             })
-          }),
-          /* @__PURE__ */ jsx3(PageTabs, {
-            value: location.tab,
-            onChange: (tab) => {
-              go({ ...location, tab });
-            }
+          ]
+        }),
+        /* @__PURE__ */ jsx3("section", {
+          role: "tabpanel",
+          "aria-label": TAB_LABELS[location.tab],
+          className: "honcho-browser-body",
+          children: /* @__PURE__ */ jsx3(TabBody, {
+            tab: location.tab,
+            error: scope.error
           })
-        ]
-      }),
-      /* @__PURE__ */ jsx3("section", {
-        role: "tabpanel",
-        "aria-label": TAB_LABELS[location.tab],
-        className: "honcho-browser-body",
-        children: /* @__PURE__ */ jsx3(TabBody, {
-          tab: location.tab,
-          error: scope.error
         })
-      })
-    ]
+      ]
+    })
   });
 }
 
 // honcho-browser/src/styles.ts
 var memoryStyles = `
 .honcho-browser{display:flex;flex-direction:column;height:100%;min-height:0;color:var(--portal-text-primary,var(--ui-text-primary));font-size:var(--portal-type-body-size,.875rem)}
+.honcho-browser-stage{display:flex;flex:1;flex-direction:column;min-height:0;padding-block:var(--portal-page-top,1.5rem) 0}
 .honcho-browser-scope{display:flex;flex-wrap:wrap;align-items:center;gap:.75rem}
 .honcho-browser-picker{display:flex;align-items:center;gap:.5rem}
 .honcho-browser-picker-label{color:var(--portal-text-tertiary,var(--ui-text-tertiary));font-size:var(--portal-type-meta-size,.75rem)}
 .honcho-browser-picker-trigger{min-width:9rem;max-width:16rem}
 .honcho-browser-body{flex:1;min-height:0;overflow:auto}
 .honcho-browser-status{margin:0;padding:1rem 0;color:var(--portal-text-danger,var(--ui-red))}
-:where(.honcho-browser) :where(.page-stage){padding:1.5rem 2rem}
+:where(.honcho-browser) :where(.page-stage){padding-inline:2rem}
 :where(.honcho-browser) :where(.portal-page-header){display:grid;gap:1rem;margin-bottom:1rem}
 :where(.honcho-browser) :where(.portal-page-header-block){display:grid}
 :where(.honcho-browser) :where(.portal-page-header-title){display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:'title actions' 'description description';align-items:center;column-gap:1rem}
