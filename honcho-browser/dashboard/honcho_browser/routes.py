@@ -12,6 +12,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from .config import Workspace, workspaces
 from .honcho import Listing, list_all, list_page, segment
 from .session import detail, messages_page
+from .titles import session_titles
 
 # Honcho names the peer behind each scope with this prefix
 SCOPE_PEER_PREFIX = "scope."
@@ -133,10 +134,15 @@ def list_sessions(query: Annotated[SessionsQuery, Query()]) -> JSONResponse:
         {"filters": honcho_filters} if honcho_filters else None,
     )
     page = list_page(scope, listing, query.cursor)
+    titles = session_titles(scope)
     return _json(
         {
             "sessions": [
-                {"id": item.get("id"), "createdAt": item.get("created_at")}
+                {
+                    "id": item.get("id"),
+                    "createdAt": item.get("created_at"),
+                    "title": titles.get(str(item.get("id"))),
+                }
                 for item in page.items
             ],
             "nextCursor": page.next_cursor,

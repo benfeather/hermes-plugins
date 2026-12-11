@@ -16,8 +16,8 @@ DEFAULT_PROFILE = "default"
 class Workspace:
     """One Honcho server and workspace, and the Hermes profiles that point at it.
 
-    `key` is the only part the page sees besides `label` and `default_peer`: the server and its
-    credentials stay here.
+    `key` is the only part the page sees besides `label` and `default_peer`: the server, its
+    credentials and the profiles' homes stay here.
     """
 
     key: str
@@ -26,11 +26,13 @@ class Workspace:
     base_url: str
     api_key: str | None
     default_peer: str | None
+    homes: tuple[Path, ...]
 
 
 @dataclass(frozen=True)
 class _Profile:
     name: str
+    home: Path
     base_url: str
     workspace: str
     api_key: str | None
@@ -88,6 +90,7 @@ def _profile(name: str, home: Path, env: Mapping[str, str]) -> _Profile | None:
         return None
     return _Profile(
         name=name,
+        home=home,
         base_url=_server(block, env),
         workspace=_text(block, "workspace") or host,
         api_key=_text(block, "apiKey") or env.get("HONCHO_API_KEY", "").strip() or None,
@@ -116,6 +119,7 @@ def _merge(profiles: list[_Profile]) -> Workspace:
         base_url=first.base_url,
         api_key=next((p.api_key for p in profiles if p.api_key), None),
         default_peer=next((p.peer for p in profiles if p.peer), None),
+        homes=tuple(p.home for p in profiles),
     )
 
 

@@ -127,6 +127,7 @@ class RoutesTest(RoutesCase):
                     {
                         "id": "20261003_191204_8c2f1a",
                         "createdAt": "2026-10-03T19:12:00Z",
+                        "title": None,
                     }
                 ],
                 "nextCursor": "sessions-2",

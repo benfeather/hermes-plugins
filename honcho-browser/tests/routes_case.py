@@ -16,7 +16,7 @@ from unittest import mock
 from fake_honcho import FakeHoncho, Request
 from fastapi import HTTPException
 from fastapi.responses import JSONResponse
-from honcho_browser import routes
+from honcho_browser import routes, titles
 from honcho_browser.routes import SessionsQuery
 
 # Every Honcho call the backend may make (the spec's allowlist, as far as the routes so far need it)
@@ -65,6 +65,8 @@ class RoutesCase(unittest.TestCase):
 
     honcho: ClassVar[FakeHoncho]
     home: Path = Path()
+    # Each profile home's Hermes chats, by Hermes session ID: the titles Hermes' state reader gives
+    chats: dict[Path, dict[str, str]] = {}  # setUp gives each test its own
 
     @override
     @classmethod
@@ -82,6 +84,10 @@ class RoutesCase(unittest.TestCase):
         directory = tempfile.TemporaryDirectory()
         self.addCleanup(directory.cleanup)
         self.home = Path(directory.name)
+        self.chats = {}
+        reader = mock.patch.object(titles, "profile_titles", self.profile_chats)
+        _ = reader.start()
+        self.addCleanup(reader.stop)
         self.profile(None, "hermes", {"peerName": "sam"})
         self.profile("coder", "hermes_coder", {"apiKey": "secret-key"})
         self.honcho.answers[("POST", PEERS)] = paged(
@@ -170,6 +176,10 @@ class RoutesCase(unittest.TestCase):
                 "next_page": "messages-2",
             },
         )
+
+    def profile_chats(self, home: Path) -> dict[str, str]:
+        """Hermes' state reader, faked: the titled chats of the profile at `home`."""
+        return self.chats.get(home, {})
 
     def profile(self, name: str | None, host: str, block: dict[str, str]) -> None:
         home = self.home if name is None else self.home / "profiles" / name
