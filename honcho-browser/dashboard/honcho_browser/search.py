@@ -5,9 +5,7 @@ summaries, concurrently, into an index the backend keeps until the page's next r
 matched in Hermes' own database, read afresh each time.
 """
 
-import threading
-from collections.abc import Callable, Mapping
-from concurrent.futures import ThreadPoolExecutor
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from datetime import datetime
 from functools import partial
@@ -17,7 +15,7 @@ from .day_range import DayRange
 from .honcho import segment
 from .indexes import EpochIndexes, instant, page_of
 from .listing import Listing, list_all
-from .session import summaries
+from .session import summaries_of
 
 SUMMARY_CALLS = 8
 
@@ -58,25 +56,11 @@ class _Entry:
     folded_summaries: str
 
 
-@dataclass
-class _Index:
-    entries: list[_Entry]
-    members: dict[str, frozenset[str]] = field(default_factory=dict)
-    lock: threading.Lock = field(default_factory=threading.Lock)
-
-    def cached_members(
-        self, scope: str, read: Callable[[], frozenset[str]]
-    ) -> frozenset[str]:
-        with self.lock:
-            if scope not in self.members:
-                self.members[scope] = read()
-            return self.members[scope]
+_indexes = EpochIndexes[tuple[Workspace, str], list[_Entry]]()
+_members = EpochIndexes[tuple[Workspace, str], frozenset[str]]()
 
 
-_indexes = EpochIndexes[tuple[Workspace, str], _Index]()
-
-
-def _build(workspace: Workspace, peer: str) -> _Index:
+def _build(workspace: Workspace, peer: str) -> list[_Entry]:
     rows = list_all(workspace, Listing(f"/peers/{segment(peer)}/sessions"))
     found = [
         Found(id=session, created_at=start)
@@ -84,18 +68,14 @@ def _build(workspace: Workspace, peer: str) -> _Index:
         if isinstance(session := row.get("id"), str)
         and isinstance(start := row.get("created_at"), str)
     ]
-    with ThreadPoolExecutor(SUMMARY_CALLS) as pool:
-        written = pool.map(partial(summaries, workspace), [f.id for f in found])
-        texts = [
-            "\n".join(text for text in both.values() if text).casefold()
-            for both in written
-        ]
-    return _Index(
-        [
-            _Entry(f, instant(f.created_at), text)
-            for f, text in zip(found, texts, strict=True)
-        ]
-    )
+    written = summaries_of(workspace, [f.id for f in found], SUMMARY_CALLS)
+    texts = [
+        "\n".join(text for text in both.values() if text).casefold() for both in written
+    ]
+    return [
+        _Entry(f, instant(f.created_at), text)
+        for f, text in zip(found, texts, strict=True)
+    ]
 
 
 def scope_members(workspace: Workspace, scope: str) -> frozenset[str]:
@@ -118,13 +98,15 @@ def find(
     text = search.text.casefold()
     scope = search.scope
     members = (
-        index.cached_members(scope, lambda: scope_members(workspace, scope))
+        _members.get(
+            (workspace, scope), search.epoch, partial(scope_members, workspace, scope)
+        )
         if scope
         else None
     )
     matched = [
         entry.found
-        for entry in index.entries
+        for entry in index
         if (
             text in entry.folded_summaries
             or text in titles.get(entry.found.id, "").casefold()

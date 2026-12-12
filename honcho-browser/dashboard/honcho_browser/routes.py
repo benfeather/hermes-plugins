@@ -2,8 +2,6 @@
 and returns only the fields the page shows."""
 
 import os
-from concurrent.futures import ThreadPoolExecutor
-from functools import partial
 from typing import Annotated
 
 from fastapi import APIRouter, HTTPException, Query
@@ -20,7 +18,7 @@ from .listing import PAGE_SIZE, Listing, list_all, list_page
 from .message_search import MessageSearchQuery, search_messages
 from .profile import profile
 from .search import Search, find, scope_members
-from .session import detail, messages_page, summaries
+from .session import detail, messages_page, summaries_of
 from .titles import session_titles
 
 # Honcho names the peer behind each scope with this prefix
@@ -168,8 +166,7 @@ def list_summaries(
 ) -> JSONResponse:
     """The short summaries of a page of sessions, as their rows show them, read concurrently."""
     scope = _workspace(workspace)
-    with ThreadPoolExecutor(max(len(id), 1)) as pool:
-        found = list(pool.map(partial(summaries, scope), id))
+    found = summaries_of(scope, id, len(id))
     return _json(
         {
             "summaries": [

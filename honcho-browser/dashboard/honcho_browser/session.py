@@ -3,6 +3,7 @@ Honcho's calls for it sent concurrently."""
 
 from collections.abc import Mapping
 from concurrent.futures import ThreadPoolExecutor
+from functools import partial
 
 from fastapi import HTTPException
 
@@ -49,6 +50,14 @@ def summaries(workspace: Workspace, session: str) -> dict[str, str | None]:
         "short": _summary(found, "short_summary"),
         "long": _summary(found, "long_summary"),
     }
+
+
+def summaries_of(
+    workspace: Workspace, sessions: list[str], calls: int
+) -> list[dict[str, str | None]]:
+    """Each session's `summaries`, in order, read at most `calls` at a time."""
+    with ThreadPoolExecutor(max(calls, 1)) as pool:
+        return list(pool.map(partial(summaries, workspace), sessions))
 
 
 def _row(workspace: Workspace, session: str) -> Mapping[str, object]:
