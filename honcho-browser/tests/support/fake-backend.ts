@@ -19,6 +19,17 @@ export interface FakeSession {
   readonly messages?: readonly FakeMessage[]
 }
 
+/** One conclusion of the fake backend, as `/conclusions` lists it. */
+export interface FakeConclusion {
+  readonly id: string
+  readonly content: string
+  readonly level: string
+  readonly observer: string
+  readonly observed: string
+  readonly sessionId?: string
+  readonly createdAt: string
+}
+
 /** One workspace of the fake backend: its entry, its peers' IDs and each peer's sessions. */
 export interface FakeWorkspace {
   readonly key: string
@@ -27,6 +38,8 @@ export interface FakeWorkspace {
   readonly peers: readonly string[]
   /** Each peer's sessions, newest first. */
   readonly sessions?: Readonly<Record<string, readonly FakeSession[]>>
+  /** Its conclusions, newest first. */
+  readonly conclusions?: readonly FakeConclusion[]
 }
 
 /** The plugin's backend in memory, answering `rest` the way its dashboard API does. */
@@ -78,6 +91,32 @@ function sessionsOf(workspace: FakeWorkspace, query: URLSearchParams): unknown {
   }
 }
 
+function conclusionsOf(workspace: FakeWorkspace, query: URLSearchParams): unknown {
+  const { peer, direction, level, session, from, before, q } = Object.fromEntries(query)
+  const found = (workspace.conclusions ?? []).filter(
+    (conclusion) =>
+      (direction === 'made' ? conclusion.observer : conclusion.observed) === peer &&
+      (unset(level) || conclusion.level === level) &&
+      (unset(session) || conclusion.sessionId === session) &&
+      (unset(from) || time(conclusion.createdAt) >= time(from)) &&
+      (unset(before) || time(conclusion.createdAt) < time(before)) &&
+      (unset(q) || conclusion.content.toLowerCase().includes((q ?? '').toLowerCase())),
+  )
+  const [shown, nextCursor] = page(found, query.get('cursor'))
+  return {
+    conclusions: shown.map((conclusion) => ({
+      id: conclusion.id,
+      content: conclusion.content,
+      level: conclusion.level,
+      observer: conclusion.observer,
+      observed: conclusion.observed,
+      sessionId: conclusion.sessionId ?? null,
+      createdAt: conclusion.createdAt,
+    })),
+    nextCursor,
+  }
+}
+
 function allSessions(workspace: FakeWorkspace): FakeSession[] {
   return Object.values(workspace.sessions ?? {}).flat()
 }
@@ -122,6 +161,7 @@ function answer(workspace: FakeWorkspace, url: URL): unknown {
   if (url.pathname === '/sessions') return sessionsOf(workspace, query)
   if (url.pathname === '/session') return sessionOf(workspace, query)
   if (url.pathname === '/summaries') return summariesOf(workspace, query)
+  if (url.pathname === '/conclusions') return conclusionsOf(workspace, query)
   throw new Error(`No route for ${url.pathname}`)
 }
 

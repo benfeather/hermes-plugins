@@ -5,6 +5,7 @@ import { backendFor } from './backend.ts'
 import type { Backend, Rest } from './backend.ts'
 import { useMemoryLocation } from './location.ts'
 import type { Go, MemoryLocation } from './location.ts'
+import { ConclusionsPage } from './conclusions-page.tsx'
 import { PageTabs, TAB_LABELS } from './page-tabs.tsx'
 import { ScopeBar } from './scope-bar.tsx'
 import { useScope } from './scope.ts'
@@ -40,6 +41,19 @@ function TabBody({ backend, scope, location, go }: TabBodyProps): ReactNode {
         view={location.sessions}
         change={(sessions, mode) => {
           go({ ...location, workspace: scope.workspace, peer: scope.peer, sessions }, mode)
+        }}
+      />
+    )
+  }
+  if (location.tab === 'conclusions') {
+    return (
+      <ConclusionsPage
+        backend={backend}
+        workspace={scope.workspace}
+        peer={scope.peer}
+        view={location.conclusions}
+        change={(conclusions, mode) => {
+          go({ ...location, workspace: scope.workspace, peer: scope.peer, conclusions }, mode)
         }}
       />
     )

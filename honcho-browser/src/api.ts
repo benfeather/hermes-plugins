@@ -123,6 +123,39 @@ export function parseSummaries(data: unknown): ReadonlyMap<string, string | unde
   )
 }
 
+/** A conclusion, as the Conclusions sidebar lists it. */
+export interface ConclusionRow {
+  readonly id: string
+  readonly content: string
+  /** Its reasoning level, as Honcho names it: explicit, deductive, inductive or contradiction. */
+  readonly level: string
+  /** The peer who made it, and the peer it is about. */
+  readonly observer: string
+  readonly observed: string
+  /** The session it was drawn in, if it names one. */
+  readonly sessionId: string | undefined
+  /** When it was made, as an ISO 8601 time. */
+  readonly createdAt: string
+}
+
+/**
+ * Reads `/conclusions`'s response.
+ * @param data - The response's parsed JSON.
+ * @returns The conclusions and the next page's cursor.
+ * @throws {TypeError} When a conclusion lacks a field its row shows.
+ */
+export function parseConclusions(data: unknown): Page<ConclusionRow> {
+  return page(data, 'conclusions', (entry) => ({
+    id: text(entry, 'id', 'conclusion'),
+    content: text(entry, 'content', 'conclusion'),
+    level: text(entry, 'level', 'conclusion'),
+    observer: text(entry, 'observer', 'conclusion'),
+    observed: text(entry, 'observed', 'conclusion'),
+    sessionId: optionalText(field(entry, 'sessionId')),
+    createdAt: text(entry, 'createdAt', 'conclusion'),
+  }))
+}
+
 /** A message of a session, as the session's detail shows it. */
 export interface MessageRow {
   readonly id: string

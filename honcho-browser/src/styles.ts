@@ -34,6 +34,8 @@ button.honcho-browser-row:hover{background:var(--portal-surface-row-hover,var(--
 .honcho-browser-row-meta{overflow-wrap:anywhere;color:var(--portal-text-tertiary,var(--ui-text-tertiary));font-size:var(--portal-type-meta-size,.75rem)}
 .honcho-browser-row-date{flex:none;margin-left:auto;color:var(--portal-text-tertiary,var(--ui-text-tertiary));font-size:var(--portal-type-meta-size,.75rem);white-space:nowrap}
 .honcho-browser-row-summary{display:-webkit-box;overflow:hidden;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;color:var(--portal-text-secondary,var(--ui-text-secondary));font-size:var(--portal-type-meta-size,.75rem)}
+.honcho-browser-row-content{display:-webkit-box;overflow:hidden;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow-wrap:anywhere}
+.honcho-browser-badge{flex:none;padding:0 .375rem;border-radius:var(--portal-radius-control,.375rem);background:var(--portal-surface-selected,var(--ui-row-active-background));color:var(--portal-text-secondary,var(--ui-text-secondary));font-size:var(--portal-type-meta-size,.75rem)}
 .honcho-browser-skeleton-title{height:.875rem;width:70%;margin-block:.0625rem}
 .honcho-browser-skeleton-meta{height:.625rem;width:55%;margin-block:.0625rem}
 .honcho-browser-more{align-self:center;margin:.25rem 0}

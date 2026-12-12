@@ -24,12 +24,33 @@ export interface SessionsView {
 
 const SESSIONS_VIEW = ['scope', 'from', 'to', 'q', 'session', 'message'] as const
 
+/** The Conclusions page's filters and selected conclusion, each undefined when unset. */
+export interface ConclusionsView {
+  /** `made` for the conclusions the peer made; otherwise those about the peer. */
+  readonly direction?: string | undefined
+  /** The reasoning level: explicit, deductive, inductive or contradiction. */
+  readonly level?: string | undefined
+  /** The session the conclusions were drawn in. */
+  readonly session?: string | undefined
+  /** The first and last days the conclusions were made, as `YYYY-MM-DD`. */
+  readonly from?: string | undefined
+  readonly to?: string | undefined
+  /** Text the conclusion holds. */
+  readonly q?: string | undefined
+  readonly conclusion?: string | undefined
+}
+
+const CONCLUSIONS_VIEW = ['direction', 'level', 'session', 'from', 'to', 'q', 'conclusion'] as const
+// The Conclusions view's parameters carry this prefix, so they never take the Sessions view's
+const CONCLUSIONS_PREFIX = 'conclusions.'
+
 /** What the page shows, as its URL holds it. A pick left out falls back to its default. */
 export interface MemoryLocation {
   readonly workspace: string | undefined
   readonly peer: string | undefined
   readonly tab: Tab
   readonly sessions: SessionsView
+  readonly conclusions: ConclusionsView
 }
 
 // Where the last view is kept, for a load whose URL holds none: the Webapp sends a reload of a
@@ -42,18 +63,40 @@ export type HistoryMode = 'push' | 'replace'
 /** Opens another view of the page. */
 export type Go = (next: MemoryLocation, mode?: HistoryMode) => void
 
+// A view's set fields, read from the URL's parameters of the same names after `prefix`
+function viewOf<N extends string>(
+  params: URLSearchParams,
+  names: readonly N[],
+  prefix: string,
+): Partial<Record<N, string>> {
+  const view: Partial<Record<N, string>> = {}
+  for (const name of names) {
+    const value = params.get(`${prefix}${name}`)
+    if (value !== null && value !== '') view[name] = value
+  }
+  return view
+}
+
+function setView<N extends string>(
+  params: URLSearchParams,
+  view: Readonly<Partial<Record<N, string | undefined>>>,
+  names: readonly N[],
+  prefix: string,
+): void {
+  for (const name of names) {
+    const value = view[name]
+    if (value !== undefined && value !== '') params.set(`${prefix}${name}`, value)
+  }
+}
+
 function parse(query: string): MemoryLocation {
   const params = new URLSearchParams(query)
   return {
     workspace: params.get('workspace') ?? undefined,
     peer: params.get('peer') ?? undefined,
     tab: TABS.find((tab) => tab === params.get('tab')) ?? 'sessions',
-    sessions: Object.fromEntries(
-      SESSIONS_VIEW.flatMap((name) => {
-        const value = params.get(name)
-        return value === null || value === '' ? [] : [[name, value]]
-      }),
-    ),
+    sessions: viewOf(params, SESSIONS_VIEW, ''),
+    conclusions: viewOf(params, CONCLUSIONS_VIEW, CONCLUSIONS_PREFIX),
   }
 }
 
@@ -62,10 +105,8 @@ function viewQuery(location: MemoryLocation): string {
   if (location.workspace !== undefined) params.set('workspace', location.workspace)
   if (location.peer !== undefined) params.set('peer', location.peer)
   params.set('tab', location.tab)
-  for (const name of SESSIONS_VIEW) {
-    const value = location.sessions[name]
-    if (value !== undefined && value !== '') params.set(name, value)
-  }
+  setView(params, location.sessions, SESSIONS_VIEW, '')
+  setView(params, location.conclusions, CONCLUSIONS_VIEW, CONCLUSIONS_PREFIX)
   return params.toString()
 }
 
