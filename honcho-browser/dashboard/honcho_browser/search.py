@@ -53,7 +53,8 @@ class FoundPage:
 class _Entry:
     found: Found
     start: datetime
-    summaries: str
+    # Both summaries, joined and case-folded for matching
+    folded_summaries: str
 
 
 @dataclass
@@ -126,7 +127,8 @@ def find(
         entry.found
         for entry in index.entries
         if (
-            text in entry.summaries or text in titles.get(entry.found.id, "").casefold()
+            text in entry.folded_summaries
+            or text in titles.get(entry.found.id, "").casefold()
         )
         and (members is None or entry.found.id in members)
         and (start is None or entry.start >= start)
