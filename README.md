@@ -119,7 +119,7 @@ nix develop
 bun install
 ```
 
-Run the gate (format, lint, typecheck, tests with coverage, the bundles' freshness, honcho-browser's bundle size, the fallow audit and the Python checks) in the dev shell:
+Run the gate (format, lint, typecheck, tests with coverage, the bundles' freshness, the fallow audit and the Python checks) in the dev shell:
 
 ```sh
 bun run check
