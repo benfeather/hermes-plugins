@@ -200,9 +200,10 @@ function submission<T>(
   parse: (data: unknown) => T,
 ): Submission<T> {
   let last: Submitted<T> | undefined
+  const superseded = (sent: Submitted<T>): boolean => last !== sent
   const load = async (sent: Submitted<T>): Promise<void> => {
     const response = await fetched(rest, sent.path, parse)
-    if (last !== sent) return
+    if (superseded(sent)) return
     last = { path: sent.path, response, loading: false }
     store.changed()
   }
