@@ -783,8 +783,12 @@ var topBarRules = [
     ".ui-top-bar",
     `display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:0 1rem;min-height:calc(${controlHeight} + 2 * ${controlsPadding} + ${theme.dividerWidth});padding:0 1rem;border-bottom:${theme.divider}`
   ],
-  [".ui-top-bar-start", "display:flex;align-items:center;gap:1.5rem"],
-  [".ui-top-bar-title", "margin:0;white-space:nowrap"],
+  [".ui-top-bar-start", "display:flex;align-items:center;gap:1rem"],
+  [
+    ".ui-top-bar .ui-top-bar-start h1.ui-top-bar-title",
+    `margin:0;white-space:nowrap;font-family:var(--portal-font-body,inherit);font-size:${theme.bodySize};line-height:1.25rem;letter-spacing:0;font-weight:${theme.semiboldWeight};color:${theme.primaryText}`
+  ],
+  [".ui-top-bar-divider", `align-self:center;height:1.25rem;border-left:${theme.divider}`],
   [".ui-top-bar .portal-page-tabs", "border-bottom:0"],
   [
     ".ui-top-bar-controls",
@@ -818,7 +822,7 @@ function uiStyles(rootClass) {
   return scopeRules(rootClass, ruleGroups.flat());
 }
 // packages/ui/src/top-bar.tsx
-import { jsx as jsx12, jsxs as jsxs9 } from "react/jsx-runtime";
+import { jsx as jsx12, jsxs as jsxs9, Fragment as Fragment4 } from "react/jsx-runtime";
 function TopBar({ title, tabs, children }) {
   return /* @__PURE__ */ jsxs9("header", {
     className: "ui-top-bar",
@@ -830,7 +834,15 @@ function TopBar({ title, tabs, children }) {
             className: "ui-top-bar-title",
             children: title
           }),
-          tabs
+          tabs === undefined ? undefined : /* @__PURE__ */ jsxs9(Fragment4, {
+            children: [
+              /* @__PURE__ */ jsx12("span", {
+                "aria-hidden": "true",
+                className: "ui-top-bar-divider"
+              }),
+              tabs
+            ]
+          })
         ]
       }),
       /* @__PURE__ */ jsx12("div", {
@@ -2561,7 +2573,7 @@ import { EmptyState as EmptyState7 } from "@hermes/plugin-sdk";
 // plugins/honcho-browser/src/session-detail.tsx
 import { Button as Button6, EmptyState as EmptyState6, Skeleton as Skeleton2 } from "@hermes/plugin-sdk";
 import { useEffect as useEffect3, useRef } from "react";
-import { jsx as jsx28, jsxs as jsxs23, Fragment as Fragment4 } from "react/jsx-runtime";
+import { jsx as jsx28, jsxs as jsxs23, Fragment as Fragment5 } from "react/jsx-runtime";
 var PLACEHOLDER_MESSAGES = 4;
 function Placeholders2() {
   return Array.from({ length: PLACEHOLDER_MESSAGES }, (_, index) => /* @__PURE__ */ jsxs23("div", {
@@ -2739,7 +2751,7 @@ function SessionDetailView({
     className: "honcho-browser-session",
     "aria-busy": !list.current,
     children: [
-      detail === undefined ? undefined : /* @__PURE__ */ jsxs23(Fragment4, {
+      detail === undefined ? undefined : /* @__PURE__ */ jsxs23(Fragment5, {
         children: [
           /* @__PURE__ */ jsx28(Heading, {
             detail,
