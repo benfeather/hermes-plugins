@@ -3,6 +3,8 @@
 import { createContext, use, useMemo } from 'react'
 import type { ButtonHTMLAttributes, HTMLAttributes, InputHTMLAttributes, ReactNode } from 'react'
 
+export { Markdown as Streamdown } from './markdown.tsx'
+
 export const ROUTES_AREA = 'routes'
 export const SIDEBAR_NAV_AREA = 'sidebar-nav'
 

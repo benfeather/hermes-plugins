@@ -7,7 +7,14 @@ import { MemoryPage } from '../src/memory-page.tsx'
 import { fakeBackend } from './support/fake-backend.ts'
 import type { FakeBackend, FakeWorkspace } from './support/fake-backend.ts'
 
-const representation = '## Explicit Observations\n\nSam runs early.'
+const representation = [
+  '## Explicit Observations',
+  '',
+  '- Sam runs early.',
+  '- Sam reads [the docs](https://example.com/docs) and [this](javascript:alert(1)).',
+  '',
+  '<b>Raw</b>',
+].join('\n')
 const shared: FakeWorkspace = {
   key: 'w1',
   label: 'default',
@@ -50,14 +57,31 @@ beforeEach(() => {
 })
 
 describe('the Profile page', () => {
-  it("shows the peer's card as facts and its representation as text", async () => {
+  it("shows the peer's card as facts and its representation as Markdown", async () => {
     open()
     await waitFor(() => {
       expect(facts()).toStrictEqual(['Name: Sam', 'Vegetarian'])
     })
-    expect(within(section('Representation')).getByText(/Sam runs/u).textContent).toBe(
-      representation,
+    const shown = within(section('Representation'))
+    expect(shown.getByRole('heading', { name: 'Explicit Observations' })).toBeDefined()
+    expect(shown.getAllByRole('listitem').map((item) => item.textContent)).toContain(
+      'Sam runs early.',
     )
+    expect(section('Representation').textContent).not.toContain('##')
+  })
+
+  it("renders neither the representation's raw HTML nor its unsafe links", async () => {
+    open()
+    await shows('Sam runs early.')
+    const shown = section('Representation')
+    expect(shown.querySelector('b')).toBeNull()
+    expect(shown.textContent).not.toContain('Raw')
+    const links = within(shown).getAllByRole('link')
+    expect(links.map((link) => link.getAttribute('href'))).toStrictEqual([
+      'https://example.com/docs',
+    ])
+    expect(links[0]?.getAttribute('rel')).toContain('noopener')
+    expect(shown.textContent).toContain('this')
   })
 
   it('shows a peer with no card or representation yet as empty', async () => {

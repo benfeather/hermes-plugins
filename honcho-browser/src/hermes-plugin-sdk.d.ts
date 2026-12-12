@@ -40,6 +40,23 @@ declare module '@hermes/plugin-sdk' {
   /** The Webapp's icon glyph, by codicon name. */
   export const Codicon: ComponentType<HTMLAttributes<HTMLElement> & { readonly name: string }>
 
+  /** The props of the Webapp's Markdown renderer. */
+  export interface StreamdownProps {
+    readonly mode: 'static' | 'streaming'
+    readonly controls: boolean
+    readonly parseIncompleteMarkdown: boolean
+    readonly skipHtml: boolean
+    readonly rehypePlugins: readonly unknown[]
+    readonly components: {
+      readonly a?: ComponentType<{ readonly href?: string; readonly children?: ReactNode }>
+      readonly img?: ComponentType<{ readonly alt?: string }>
+    }
+    readonly children: string
+  }
+
+  /** The Webapp's Markdown renderer. */
+  export const Streamdown: ComponentType<StreamdownProps>
+
   /** The Webapp's empty placeholder. */
   export const EmptyState: ComponentType<{
     readonly title?: ReactNode

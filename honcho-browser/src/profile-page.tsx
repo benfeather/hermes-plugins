@@ -1,4 +1,4 @@
-import { EmptyState, Skeleton } from '@hermes/plugin-sdk'
+import { EmptyState, Skeleton, Streamdown } from '@hermes/plugin-sdk'
 import { useState } from 'react'
 import type { ReactNode } from 'react'
 
@@ -29,6 +29,25 @@ function useShown(path: string, wanted: BackendResponse<Profile> | undefined): S
   return wanted === undefined ? shown : { path, response: wanted }
 }
 
+const noRehypePlugins: readonly unknown[] = []
+const safeLink = /^(?:https?:\/\/|mailto:)/iu
+
+// Only web and mail links open; any other scheme, `javascript:` among them, stays text
+function Link({ href = '', children }: { href?: string; children?: ReactNode }): ReactNode {
+  if (!safeLink.test(href)) return <span>{children}</span>
+  return (
+    <a href={href} target="_blank" rel="noopener noreferrer">
+      {children}
+    </a>
+  )
+}
+
+function ImageAlt({ alt }: { alt?: string }): ReactNode {
+  return <span>{alt}</span>
+}
+
+const components = { a: Link, img: ImageAlt }
+
 function Card({ facts }: { readonly facts: readonly string[] }): ReactNode {
   return (
     <section aria-label="Peer card" className="honcho-browser-block">
@@ -58,7 +77,18 @@ function Representation({ text }: { readonly text: string }): ReactNode {
           description="Honcho has drawn no conclusions about this peer."
         />
       ) : (
-        <p className="honcho-browser-text">{text}</p>
+        <div className="honcho-browser-markdown">
+          <Streamdown
+            mode="static"
+            controls={false}
+            parseIncompleteMarkdown={false}
+            skipHtml
+            rehypePlugins={noRehypePlugins}
+            components={components}
+          >
+            {text}
+          </Streamdown>
+        </div>
       )}
     </section>
   )
