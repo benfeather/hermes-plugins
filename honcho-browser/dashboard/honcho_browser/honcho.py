@@ -16,6 +16,7 @@ from typing import Literal, cast
 from fastapi import HTTPException
 
 from .config import Workspace
+from .json_shapes import as_list, as_object
 
 PAGE_SIZE = 50
 TIMEOUT_SECONDS = 10
@@ -77,10 +78,18 @@ def _send(
         raise HTTPException(502, MALFORMED) from None
 
 
-def _record(data: object) -> dict[str, object]:
-    if not isinstance(data, dict):
+def _record(data: object) -> Mapping[str, object]:
+    found = as_object(data)
+    if found is None:
         raise HTTPException(502, MALFORMED)
-    return cast("dict[str, object]", data)
+    return found
+
+
+def _records(data: object) -> list[Mapping[str, object]]:
+    items = as_list(data)
+    if items is None:
+        raise HTTPException(502, MALFORMED)
+    return [_record(item) for item in items]
 
 
 def get(workspace: Workspace, path: str) -> Mapping[str, object]:
@@ -107,10 +116,7 @@ def post_records(
     workspace: Workspace, path: str, body: Mapping[str, object]
 ) -> list[Mapping[str, object]]:
     """Read the records Honcho's `POST <path>` answers as a bare list (as a peer's `/search`)."""
-    data = _send(workspace, "POST", path, {}, body)
-    if not isinstance(data, list):
-        raise HTTPException(502, MALFORMED)
-    return [_record(item) for item in cast("list[object]", data)]
+    return _records(_send(workspace, "POST", path, {}, body))
 
 
 @dataclass(frozen=True)
@@ -137,18 +143,9 @@ def list_page(workspace: Workspace, listing: Listing, cursor: str | None) -> Pag
     page = _record(
         _send(workspace, listing.method, listing.path, query, listing.body or {})
     )
-    items, next_page = page.get("items"), page.get("next_page")
-    if not isinstance(items, list):
-        raise HTTPException(502, MALFORMED)
-    rows = [
-        cast("dict[str, object]", item)
-        for item in cast("list[object]", items)
-        if isinstance(item, dict)
-    ]
-    if len(rows) != len(cast("list[object]", items)):
-        raise HTTPException(502, MALFORMED)
+    next_page = page.get("next_page")
     return Page(
-        items=list(rows),
+        items=_records(page.get("items")),
         next_cursor=next_page if isinstance(next_page, str) and next_page else None,
     )
 

@@ -3,12 +3,12 @@ Honcho's calls for it sent concurrently."""
 
 from collections.abc import Mapping
 from concurrent.futures import ThreadPoolExecutor
-from typing import cast
 
 from fastapi import HTTPException
 
 from .config import Workspace
 from .honcho import Listing, get, list_all, list_page, segment
+from .json_shapes import as_object
 
 DETAIL_CALLS = 4
 
@@ -34,10 +34,10 @@ def messages_page(
 
 
 def _summary(summaries: Mapping[str, object], name: str) -> str | None:
-    summary = summaries.get(name)
-    if not isinstance(summary, dict):
+    summary = as_object(summaries.get(name))
+    if summary is None:
         return None
-    content = cast("dict[str, object]", summary).get("content")
+    content = summary.get("content")
     return content if isinstance(content, str) else None
 
 

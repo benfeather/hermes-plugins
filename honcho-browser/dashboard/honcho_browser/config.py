@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import cast
 
 from .env_file import read_env_file
+from .json_shapes import as_object
 
 HOST = "hermes"
 CLOUD_URL = "https://api.honcho.dev"
@@ -59,10 +60,6 @@ def _text(block: Mapping[str, object], key: str) -> str | None:
     return value.strip() or None if isinstance(value, str) else None
 
 
-def _object(value: object) -> Mapping[str, object]:
-    return cast("Mapping[str, object]", value) if isinstance(value, dict) else {}
-
-
 def _config_file(home: Path) -> Mapping[str, object]:
     try:
         file = cast(
@@ -70,18 +67,18 @@ def _config_file(home: Path) -> Mapping[str, object]:
         )
     except (OSError, ValueError):
         return {}
-    return _object(file)
+    return as_object(file) or {}
 
 
 def _host_block(file: Mapping[str, object], host: str) -> Mapping[str, object] | None:
     """The host's block, or for a profile's empty or missing one, its legacy `hermes.<name>` block."""
-    hosts = _object(file.get("hosts"))
+    hosts = as_object(file.get("hosts")) or {}
     block = hosts.get(host)
     if not block and host.startswith(f"{HOST}_"):
-        legacy = hosts.get(f"{HOST}.{host.removeprefix(f'{HOST}_')}")
-        if isinstance(legacy, dict):
-            return cast("Mapping[str, object]", legacy)
-    return cast("Mapping[str, object]", block) if isinstance(block, dict) else None
+        legacy = as_object(hosts.get(f"{HOST}.{host.removeprefix(f'{HOST}_')}"))
+        if legacy is not None:
+            return legacy
+    return as_object(block)
 
 
 def _env_server(env: Mapping[str, str]) -> str | None:

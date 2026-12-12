@@ -10,7 +10,6 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from datetime import datetime
 from functools import partial
-from typing import cast
 
 from fastapi import HTTPException
 
@@ -20,6 +19,7 @@ from .config import Workspace
 from .day_range import DayRangeQuery
 from .honcho import Listing, find, list_all, list_page, segment
 from .indexes import EpochIndexes, instant, page_of
+from .json_shapes import as_object, as_records
 
 LIST_PATH = "/dreams/list"
 _PEER_FIELD: dict[Direction, str] = {"about": "observed_id", "made": "observer_id"}
@@ -93,24 +93,14 @@ def _run(workspace: Workspace, id: str) -> Mapping[str, object]:
     return found
 
 
-def _records(value: object) -> list[Mapping[str, object]]:
-    if not isinstance(value, list):
-        return []
-    items = cast("list[object]", value)
-    return [
-        cast("Mapping[str, object]", item) for item in items if isinstance(item, dict)
-    ]
-
-
 def _created_conclusion(change: Mapping[str, object]) -> Mapping[str, object]:
-    found = change.get("conclusion")
-    return cast("Mapping[str, object]", found) if isinstance(found, dict) else {}
+    return as_object(change.get("conclusion")) or {}
 
 
 def _text(workspace: Workspace, id: str) -> str:
     run = _run(workspace, id)
-    conclusions = [_created_conclusion(c) for c in _records(run.get("created"))]
-    conclusions += _records(run.get("removed"))
+    conclusions = [_created_conclusion(c) for c in as_records(run.get("created"))]
+    conclusions += as_records(run.get("removed"))
     contents = (c.get("content") for c in conclusions)
     return "\n".join(c for c in contents if isinstance(c, str)).casefold()
 
@@ -178,9 +168,9 @@ def detail(workspace: Workspace, id: str) -> dict[str, object]:
         "created": [
             {
                 "conclusion": _ref(_created_conclusion(change)),
-                "premises": [_ref(p) for p in _records(change.get("sources"))],
+                "premises": [_ref(p) for p in as_records(change.get("sources"))],
             }
-            for change in _records(run.get("created"))
+            for change in as_records(run.get("created"))
         ],
         "removed": [
             {
@@ -189,6 +179,6 @@ def detail(workspace: Workspace, id: str) -> dict[str, object]:
                 "level": removed.get("level"),
                 "replacedBy": removed.get("replaced_by"),
             }
-            for removed in _records(run.get("removed"))
+            for removed in as_records(run.get("removed"))
         ],
     }

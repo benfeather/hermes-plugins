@@ -6,12 +6,12 @@ without a `search_query`, which would cost Honcho an embedding call.
 """
 
 from concurrent.futures import ThreadPoolExecutor
-from typing import cast
 
 from fastapi import HTTPException
 
 from .config import Workspace
 from .honcho import MALFORMED, find, post, segment
+from .json_shapes import as_list
 
 
 def _card(workspace: Workspace, peer: str) -> list[str]:
@@ -19,12 +19,10 @@ def _card(workspace: Workspace, peer: str) -> list[str]:
     facts = found.get("peer_card")
     if facts is None:
         return []
-    if not isinstance(facts, list):
+    items = as_list(facts)
+    if items is None:
         raise HTTPException(502, MALFORMED)
-    found_facts = (
-        fact for fact in cast("list[object]", facts) if isinstance(fact, str)
-    )
-    return list(dict.fromkeys(found_facts))
+    return list(dict.fromkeys(fact for fact in items if isinstance(fact, str)))
 
 
 def _representation(workspace: Workspace, peer: str) -> str:

@@ -8,21 +8,19 @@ derived conclusion's messages are those its premises cite, which is what traces 
 from collections.abc import Iterable, Mapping
 from concurrent.futures import ThreadPoolExecutor
 from functools import partial
-from typing import cast
 
 from fastapi import HTTPException
 
 from .config import Workspace
 from .honcho import find, segment
+from .json_shapes import as_list
 
 MAX_CALLS = 16
 Cited = tuple[str, str]
 
 
 def _ids(value: object) -> list[str]:
-    if not isinstance(value, list):
-        return []
-    return [item for item in cast("list[object]", value) if isinstance(item, str)]
+    return [item for item in as_list(value) or [] if isinstance(item, str)]
 
 
 def _cited(found: Mapping[str, object]) -> list[Cited]:
