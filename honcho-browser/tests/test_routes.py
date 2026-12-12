@@ -337,6 +337,7 @@ class RoutesTest(RoutesCase):
                     before=datetime(2027, 1, 1, tzinfo=UTC),
                 )
             ),
+            "/profile": lambda: routes.show_profile(key, "sam"),
         }
         self.honcho.answers[("POST", "/v3/workspaces/shared/peers/sam/search")] = (
             200,
@@ -351,6 +352,12 @@ class RoutesTest(RoutesCase):
             200,
             made
             | {"id": "cited", "session_id": "lisbon", "source_message_ids": ["m1"]},
+        )
+        self.honcho.answers[
+            ("POST", "/v3/workspaces/shared/peers/sam/representation")
+        ] = (
+            200,
+            {"representation": ""},
         )
         paths = {r.path for r in routes.router.routes if isinstance(r, APIRoute)}
         self.assertEqual(paths, set(calls), "every route is called below")
@@ -371,6 +378,9 @@ class RoutesTest(RoutesCase):
             self.assertTrue(
                 allowed, f"{request.method} {request.path} is not allowlisted"
             )
+            # A representation's search query would cost Honcho an embedding call
+            if request.path.endswith("/representation"):
+                self.assertNotIn("search_query", f"{request.query}{request.body}")
 
 
 if __name__ == "__main__":

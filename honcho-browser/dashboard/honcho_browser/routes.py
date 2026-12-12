@@ -16,6 +16,7 @@ from .conclusions import ConclusionsQuery, conclusions
 from .config import Workspace, workspaces
 from .honcho import PAGE_SIZE, Listing, created_between, list_all, list_page, segment
 from .message_search import MessageSearchQuery, search_messages
+from .profile import profile
 from .search import Search, find, scope_members
 from .session import detail, messages_page, summaries
 from .titles import session_titles
@@ -212,3 +213,9 @@ def show_conclusion(workspace: str, id: str) -> JSONResponse:
 def find_messages(query: Annotated[MessageSearchQuery, Query()]) -> JSONResponse:
     """The peer's messages that best match a submitted query, within the Search page's filters."""
     return _json({"messages": search_messages(_workspace(query.workspace), query)})
+
+
+@router.get("/profile")
+def show_profile(workspace: str, peer: str) -> JSONResponse:
+    """The peer's own card and its representation."""
+    return _json(profile(_workspace(workspace), peer))

@@ -35,6 +35,12 @@ export interface FakeConclusion {
   readonly timesDerived?: number
 }
 
+/** A peer's profile in the fake backend: its card's facts and its representation. */
+export interface FakeProfile {
+  readonly card?: readonly string[]
+  readonly representation?: string
+}
+
 /** One workspace of the fake backend: its entry, its peers' IDs and each peer's sessions. */
 export interface FakeWorkspace {
   readonly key: string
@@ -45,6 +51,8 @@ export interface FakeWorkspace {
   readonly sessions?: Readonly<Record<string, readonly FakeSession[]>>
   /** Its conclusions, newest first. */
   readonly conclusions?: readonly FakeConclusion[]
+  /** Each peer's profile; a peer without one has an empty card and representation. */
+  readonly profiles?: Readonly<Record<string, FakeProfile>>
 }
 
 /** The plugin's backend in memory, answering `rest` the way its dashboard API does. */
@@ -241,6 +249,10 @@ function answer(workspace: FakeWorkspace, url: URL): unknown {
   if (url.pathname === '/conclusions') return conclusionsOf(workspace, query)
   if (url.pathname === '/conclusion') return conclusionOf(workspace, query)
   if (url.pathname === '/search') return searchOf(workspace, query)
+  if (url.pathname === '/profile') {
+    const profile = workspace.profiles?.[query.get('peer') ?? '']
+    return { card: profile?.card ?? [], representation: profile?.representation ?? '' }
+  }
   throw new Error(`No route for ${url.pathname}`)
 }
 

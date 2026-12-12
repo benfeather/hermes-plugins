@@ -103,7 +103,7 @@ function useMemoryLocation() {
 }
 
 // honcho-browser/src/memory-page.tsx
-import { Button as Button6, Codicon as Codicon3, EmptyState as EmptyState6 } from "@hermes/plugin-sdk";
+import { Button as Button6, Codicon as Codicon3 } from "@hermes/plugin-sdk";
 
 // honcho-browser/src/api.ts
 function field(data, name) {
@@ -239,6 +239,20 @@ function parseSearchResults(data) {
     return { id, peer, content, createdAt, sessionId, title: optionalText(field(entry, "title")) };
   });
 }
+function parseProfile(data) {
+  const representation = field(data, "representation");
+  if (typeof representation !== "string") {
+    throw new TypeError("The backend sent a malformed representation.");
+  }
+  return {
+    card: list(data, "card").map((fact) => {
+      if (typeof fact !== "string")
+        throw new TypeError("The backend sent a malformed card.");
+      return fact;
+    }),
+    representation
+  };
+}
 
 // honcho-browser/src/backend.ts
 var FAILED_RESPONSE = /^\d{3}: (?<body>[\s\S]*)$/u;
@@ -354,13 +368,123 @@ function createBackend(rest) {
     session: resource(store, rest, parseSessionPage),
     conclusions: resource(store, rest, parseConclusions),
     conclusion: resource(store, rest, parseConclusionDetail),
-    search: submission(store, rest, parseSearchResults)
+    search: submission(store, rest, parseSearchResults),
+    profile: resource(store, rest, parseProfile)
   };
 }
 
-// honcho-browser/src/conclusion-detail.tsx
-import { Button, EmptyState, Skeleton } from "@hermes/plugin-sdk";
-import { useState as useState3 } from "react";
+// honcho-browser/src/page-tabs.tsx
+import { jsx } from "react/jsx-runtime";
+var TAB_LABELS = {
+  profile: "Profile",
+  sessions: "Sessions",
+  conclusions: "Conclusions",
+  dreams: "Dreams",
+  search: "Search"
+};
+var STEPS = {
+  ArrowRight: (index) => (index + 1) % TABS.length,
+  ArrowLeft: (index) => (index - 1 + TABS.length) % TABS.length,
+  Home: () => 0,
+  End: () => TABS.length - 1
+};
+function PageTabs({ value, onChange }) {
+  const onKeyDown = (event) => {
+    const step = STEPS[event.key];
+    if (step === undefined)
+      return;
+    event.preventDefault();
+    const target = step(TABS.indexOf(value));
+    for (const next of TABS.slice(target, target + 1)) {
+      onChange(next);
+      event.currentTarget.querySelector(`[data-tab-id="${next}"]`)?.focus();
+    }
+  };
+  return /* @__PURE__ */ jsx("div", {
+    className: "portal-page-tabs",
+    "data-variant": "underline",
+    children: /* @__PURE__ */ jsx("div", {
+      role: "tablist",
+      "aria-label": "Memory pages",
+      className: "portal-page-tabs-list",
+      onKeyDown,
+      children: TABS.map((tab) => /* @__PURE__ */ jsx("button", {
+        type: "button",
+        role: "tab",
+        "aria-selected": tab === value,
+        tabIndex: tab === value ? 0 : -1,
+        "data-tab-id": tab,
+        onClick: () => {
+          onChange(tab);
+        },
+        children: /* @__PURE__ */ jsx("span", {
+          className: "portal-page-tab-content",
+          children: /* @__PURE__ */ jsx("span", {
+            className: "portal-page-tab-label",
+            children: TAB_LABELS[tab]
+          })
+        })
+      }, tab))
+    })
+  });
+}
+
+// honcho-browser/src/scope-bar.tsx
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@hermes/plugin-sdk";
+import { jsx as jsx2, jsxs } from "react/jsx-runtime";
+function Picker({ label, value, choices, pick }) {
+  return /* @__PURE__ */ jsxs("div", {
+    role: "group",
+    "aria-label": label,
+    className: "honcho-browser-picker",
+    children: [
+      /* @__PURE__ */ jsx2("span", {
+        "aria-hidden": "true",
+        className: "honcho-browser-picker-label",
+        children: label
+      }),
+      /* @__PURE__ */ jsxs(Select, {
+        value: value ?? "",
+        onValueChange: pick,
+        disabled: choices.length === 0,
+        children: [
+          /* @__PURE__ */ jsx2(SelectTrigger, {
+            "aria-label": label,
+            className: "honcho-browser-picker-trigger",
+            children: /* @__PURE__ */ jsx2(SelectValue, {
+              placeholder: "…"
+            })
+          }),
+          /* @__PURE__ */ jsx2(SelectContent, {
+            children: choices.map((choice) => /* @__PURE__ */ jsx2(SelectItem, {
+              value: choice.value,
+              children: choice.label
+            }, choice.value))
+          })
+        ]
+      })
+    ]
+  });
+}
+function ScopeBar(props) {
+  return /* @__PURE__ */ jsxs("div", {
+    className: "honcho-browser-scope",
+    children: [
+      /* @__PURE__ */ jsx2(Picker, {
+        label: "Workspace",
+        value: props.workspace,
+        choices: props.workspaces,
+        pick: props.pickWorkspace
+      }),
+      /* @__PURE__ */ jsx2(Picker, {
+        label: "Peer",
+        value: props.peer,
+        choices: props.peers,
+        pick: props.pickPeer
+      })
+    ]
+  });
+}
 
 // honcho-browser/src/request.ts
 import { useEffect as useEffect2, useState as useState2, useSyncExternalStore } from "react";
@@ -450,1054 +574,6 @@ function usePages(store, resource, base, all = false) {
   };
 }
 
-// honcho-browser/src/conclusion-detail.tsx
-import { jsx, jsxs } from "react/jsx-runtime";
-var MADE = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
-var UNAVAILABLE = "Unavailable: Honcho no longer has it.";
-function Premises({
-  premises,
-  pick
-}) {
-  if (premises.length === 0)
-    return;
-  return /* @__PURE__ */ jsxs("section", {
-    "aria-label": "Premises",
-    className: "honcho-browser-block",
-    children: [
-      /* @__PURE__ */ jsx("h3", {
-        className: "honcho-browser-heading",
-        children: "Premises"
-      }),
-      /* @__PURE__ */ jsx("ul", {
-        className: "honcho-browser-rows",
-        children: premises.map(({ id, found }) => /* @__PURE__ */ jsx("li", {
-          children: found === undefined ? /* @__PURE__ */ jsx("p", {
-            className: "honcho-browser-row honcho-browser-row-meta",
-            children: UNAVAILABLE
-          }) : /* @__PURE__ */ jsxs("button", {
-            type: "button",
-            className: "honcho-browser-row",
-            onClick: () => {
-              pick(id);
-            },
-            children: [
-              /* @__PURE__ */ jsx("span", {
-                className: "honcho-browser-row-head",
-                children: /* @__PURE__ */ jsx("span", {
-                  className: "honcho-browser-badge",
-                  "data-level": found.level,
-                  children: found.level
-                })
-              }),
-              /* @__PURE__ */ jsx("span", {
-                className: "honcho-browser-text",
-                children: found.content
-              })
-            ]
-          })
-        }, id))
-      })
-    ]
-  });
-}
-function Source({
-  message,
-  openSession
-}) {
-  const { found } = message;
-  if (found === undefined) {
-    return /* @__PURE__ */ jsxs("article", {
-      className: "honcho-browser-message",
-      children: [
-        /* @__PURE__ */ jsx("header", {
-          className: "honcho-browser-row-meta",
-          children: message.sessionId
-        }),
-        /* @__PURE__ */ jsx("p", {
-          className: "honcho-browser-row-meta",
-          children: UNAVAILABLE
-        })
-      ]
-    });
-  }
-  return /* @__PURE__ */ jsxs("article", {
-    className: "honcho-browser-message",
-    children: [
-      /* @__PURE__ */ jsxs("header", {
-        className: "honcho-browser-row-meta",
-        children: [
-          /* @__PURE__ */ jsx("span", {
-            className: "honcho-browser-row-title",
-            children: found.peer
-          }),
-          " ",
-          /* @__PURE__ */ jsx("time", {
-            dateTime: found.createdAt,
-            children: MADE.format(new Date(found.createdAt))
-          })
-        ]
-      }),
-      /* @__PURE__ */ jsx("p", {
-        className: "honcho-browser-text",
-        children: found.content
-      }),
-      /* @__PURE__ */ jsx(Button, {
-        variant: "link",
-        size: "sm",
-        className: "honcho-browser-open",
-        onClick: () => {
-          openSession(message.sessionId, message.id);
-        },
-        children: "Open in session"
-      })
-    ]
-  });
-}
-function Sources({
-  messages,
-  openSession
-}) {
-  return /* @__PURE__ */ jsxs("section", {
-    "aria-label": "Source messages",
-    className: "honcho-browser-messages",
-    children: [
-      /* @__PURE__ */ jsx("h3", {
-        className: "honcho-browser-heading",
-        children: "Source messages"
-      }),
-      messages.length === 0 ? /* @__PURE__ */ jsx(EmptyState, {
-        title: "No source messages",
-        description: "Honcho recorded none for it."
-      }) : messages.map((message) => /* @__PURE__ */ jsx(Source, {
-        message,
-        openSession
-      }, `${message.sessionId}/${message.id}`))
-    ]
-  });
-}
-function useShown(wanted) {
-  const [shown, setShown] = useState3(wanted);
-  if (wanted !== undefined && wanted !== shown)
-    setShown(wanted);
-  return wanted ?? shown;
-}
-function ConclusionDetailView({
-  backend,
-  workspace,
-  conclusion,
-  pick,
-  openSession
-}) {
-  const path = `/conclusion?${new URLSearchParams({ workspace, id: conclusion })}`;
-  const response = useResource(backend.store, backend.conclusion, path);
-  const detail = useShown(dataOf(response));
-  const error = errorOf(response);
-  if (error !== undefined) {
-    return /* @__PURE__ */ jsx("p", {
-      role: "alert",
-      className: "honcho-browser-status",
-      children: error
-    });
-  }
-  if (detail === undefined) {
-    return /* @__PURE__ */ jsxs("div", {
-      "aria-busy": "true",
-      className: "honcho-browser-session",
-      children: [
-        /* @__PURE__ */ jsx(Skeleton, {
-          className: "honcho-browser-skeleton-title"
-        }),
-        /* @__PURE__ */ jsx(Skeleton, {
-          className: "honcho-browser-skeleton-meta"
-        })
-      ]
-    });
-  }
-  const shown = detail.conclusion;
-  return /* @__PURE__ */ jsxs("div", {
-    className: "honcho-browser-session",
-    "aria-busy": shown.id !== conclusion,
-    children: [
-      /* @__PURE__ */ jsxs("header", {
-        className: "honcho-browser-block",
-        children: [
-          /* @__PURE__ */ jsxs("p", {
-            className: "honcho-browser-row-head",
-            children: [
-              /* @__PURE__ */ jsx("span", {
-                className: "honcho-browser-badge",
-                "data-level": shown.level,
-                children: shown.level
-              }),
-              /* @__PURE__ */ jsxs("span", {
-                className: "honcho-browser-row-meta",
-                children: [
-                  shown.observer,
-                  " → ",
-                  shown.observed
-                ]
-              }),
-              /* @__PURE__ */ jsx("time", {
-                className: "honcho-browser-row-date",
-                dateTime: shown.createdAt,
-                children: MADE.format(new Date(shown.createdAt))
-              })
-            ]
-          }),
-          /* @__PURE__ */ jsx("h2", {
-            className: "honcho-browser-title honcho-browser-text",
-            children: shown.content
-          }),
-          /* @__PURE__ */ jsxs("p", {
-            className: "honcho-browser-row-meta",
-            children: [
-              "Derived ",
-              shown.timesDerived,
-              " ",
-              shown.timesDerived === 1 ? "time" : "times"
-            ]
-          })
-        ]
-      }),
-      /* @__PURE__ */ jsx(Premises, {
-        premises: detail.premises,
-        pick
-      }),
-      /* @__PURE__ */ jsx(Sources, {
-        messages: detail.messages,
-        openSession
-      })
-    ]
-  });
-}
-function ConclusionPane({
-  workspace,
-  conclusion,
-  ...links
-}) {
-  if (conclusion === undefined || workspace === undefined) {
-    return /* @__PURE__ */ jsx(EmptyState, {
-      title: "No conclusion selected",
-      description: "Pick a conclusion to read it."
-    });
-  }
-  return /* @__PURE__ */ jsx(ConclusionDetailView, {
-    workspace,
-    conclusion,
-    ...links
-  });
-}
-
-// honcho-browser/src/filter-bar.tsx
-import { Button as Button2, Codicon, Input } from "@hermes/plugin-sdk";
-import { useId } from "react";
-
-// honcho-browser/src/stored-flag.ts
-import { useState as useState4 } from "react";
-function stored(key) {
-  try {
-    return window.localStorage.getItem(key) === "true";
-  } catch {
-    return false;
-  }
-}
-function store(key, value) {
-  try {
-    window.localStorage.setItem(key, String(value));
-  } catch {}
-}
-function useStoredFlag(key) {
-  const [value, setValue] = useState4(() => stored(key));
-  const set = (next) => {
-    setValue(next);
-    store(key, next);
-  };
-  return [value, set];
-}
-
-// honcho-browser/src/filter-bar.tsx
-import { jsx as jsx2, jsxs as jsxs2 } from "react/jsx-runtime";
-var PANEL_OPEN = "honcho-browser:filters-open";
-function FilterBar({
-  label,
-  searchLabel,
-  placeholder,
-  q,
-  search,
-  submit,
-  active,
-  children
-}) {
-  const panelId = useId();
-  const [open, setOpen] = useStoredFlag(PANEL_OPEN);
-  const hiddenFilters = !open && active;
-  return /* @__PURE__ */ jsxs2("div", {
-    role: "search",
-    "aria-label": label,
-    className: "honcho-browser-filters",
-    children: [
-      /* @__PURE__ */ jsxs2("div", {
-        className: "honcho-browser-search",
-        children: [
-          /* @__PURE__ */ jsx2(Input, {
-            type: "search",
-            "aria-label": searchLabel,
-            placeholder,
-            value: q ?? "",
-            onChange: (event) => {
-              search(event.currentTarget.value);
-            },
-            onKeyDown: (event) => {
-              if (event.key === "Enter")
-                submit?.();
-            }
-          }),
-          /* @__PURE__ */ jsxs2(Button2, {
-            variant: "ghost",
-            size: "sm",
-            "aria-label": hiddenFilters ? "Filters (some set)" : "Filters",
-            title: "Filters",
-            "aria-expanded": open,
-            "aria-controls": panelId,
-            className: "honcho-browser-filter-toggle",
-            onClick: () => {
-              setOpen(!open);
-            },
-            children: [
-              /* @__PURE__ */ jsx2(Codicon, {
-                name: "filter",
-                "aria-hidden": "true"
-              }),
-              hiddenFilters ? /* @__PURE__ */ jsx2("span", {
-                "aria-hidden": "true",
-                className: "honcho-browser-filter-dot"
-              }) : undefined
-            ]
-          })
-        ]
-      }),
-      /* @__PURE__ */ jsx2("div", {
-        id: panelId,
-        hidden: !open,
-        className: "honcho-browser-filter-panel",
-        children
-      })
-    ]
-  });
-}
-function DateRange({ from, to, set }) {
-  return /* @__PURE__ */ jsxs2("div", {
-    className: "honcho-browser-dates",
-    children: [
-      /* @__PURE__ */ jsx2(Input, {
-        type: "date",
-        "aria-label": "From",
-        value: from ?? "",
-        max: to,
-        onChange: (event) => {
-          set("from", event.currentTarget.value);
-        }
-      }),
-      /* @__PURE__ */ jsx2(Input, {
-        type: "date",
-        "aria-label": "To",
-        value: to ?? "",
-        min: from,
-        onChange: (event) => {
-          set("to", event.currentTarget.value);
-        }
-      })
-    ]
-  });
-}
-
-// honcho-browser/src/scope-bar.tsx
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@hermes/plugin-sdk";
-import { jsx as jsx3, jsxs as jsxs3 } from "react/jsx-runtime";
-function Picker({ label, value, choices, pick }) {
-  return /* @__PURE__ */ jsxs3("div", {
-    role: "group",
-    "aria-label": label,
-    className: "honcho-browser-picker",
-    children: [
-      /* @__PURE__ */ jsx3("span", {
-        "aria-hidden": "true",
-        className: "honcho-browser-picker-label",
-        children: label
-      }),
-      /* @__PURE__ */ jsxs3(Select, {
-        value: value ?? "",
-        onValueChange: pick,
-        disabled: choices.length === 0,
-        children: [
-          /* @__PURE__ */ jsx3(SelectTrigger, {
-            "aria-label": label,
-            className: "honcho-browser-picker-trigger",
-            children: /* @__PURE__ */ jsx3(SelectValue, {
-              placeholder: "…"
-            })
-          }),
-          /* @__PURE__ */ jsx3(SelectContent, {
-            children: choices.map((choice) => /* @__PURE__ */ jsx3(SelectItem, {
-              value: choice.value,
-              children: choice.label
-            }, choice.value))
-          })
-        ]
-      })
-    ]
-  });
-}
-function ScopeBar(props) {
-  return /* @__PURE__ */ jsxs3("div", {
-    className: "honcho-browser-scope",
-    children: [
-      /* @__PURE__ */ jsx3(Picker, {
-        label: "Workspace",
-        value: props.workspace,
-        choices: props.workspaces,
-        pick: props.pickWorkspace
-      }),
-      /* @__PURE__ */ jsx3(Picker, {
-        label: "Peer",
-        value: props.peer,
-        choices: props.peers,
-        pick: props.pickPeer
-      })
-    ]
-  });
-}
-
-// honcho-browser/src/conclusion-filters.tsx
-import { jsx as jsx4, jsxs as jsxs4 } from "react/jsx-runtime";
-var ALL = "*";
-var LEVELS = ["explicit", "deductive", "inductive", "contradiction"];
-function panelFiltered(view) {
-  return Boolean(view.direction ?? view.level ?? view.session ?? view.from ?? view.to);
-}
-function ConclusionFilters({
-  view,
-  peer = "",
-  sessions,
-  change
-}) {
-  const set = (name, value) => {
-    change({ ...view, [name]: value === ALL ? undefined : value || undefined }, "replace");
-  };
-  return /* @__PURE__ */ jsxs4(FilterBar, {
-    label: "Conclusion filters",
-    searchLabel: "Search conclusions",
-    placeholder: "Conclusion contains…",
-    q: view.q,
-    search: (q) => {
-      set("q", q);
-    },
-    active: panelFiltered(view),
-    children: [
-      /* @__PURE__ */ jsx4(Picker, {
-        label: "Direction",
-        value: view.direction === "made" ? "made" : ALL,
-        choices: [
-          { value: ALL, label: `About ${peer}` },
-          { value: "made", label: `Made by ${peer}` }
-        ],
-        pick: (direction) => {
-          set("direction", direction);
-        }
-      }),
-      /* @__PURE__ */ jsx4(Picker, {
-        label: "Level",
-        value: view.level ?? ALL,
-        choices: [
-          { value: ALL, label: "All levels" },
-          ...LEVELS.map((level) => ({ value: level, label: level }))
-        ],
-        pick: (level) => {
-          set("level", level);
-        }
-      }),
-      /* @__PURE__ */ jsx4(Picker, {
-        label: "Session",
-        value: view.session ?? ALL,
-        choices: [{ value: ALL, label: "All sessions" }, ...sessions],
-        pick: (session) => {
-          set("session", session);
-        }
-      }),
-      /* @__PURE__ */ jsx4(DateRange, {
-        from: view.from,
-        to: view.to,
-        set
-      })
-    ]
-  });
-}
-
-// honcho-browser/src/row-list.tsx
-import { Button as Button3, EmptyState as EmptyState2, Skeleton as Skeleton2 } from "@hermes/plugin-sdk";
-import { jsx as jsx5, jsxs as jsxs5, Fragment } from "react/jsx-runtime";
-var PLACEHOLDER_ROWS = 8;
-function Placeholders() {
-  return Array.from({ length: PLACEHOLDER_ROWS }, (_, index) => /* @__PURE__ */ jsxs5("li", {
-    "aria-hidden": "true",
-    className: "honcho-browser-row",
-    children: [
-      /* @__PURE__ */ jsx5(Skeleton2, {
-        className: "honcho-browser-skeleton-title"
-      }),
-      /* @__PURE__ */ jsx5(Skeleton2, {
-        className: "honcho-browser-skeleton-meta"
-      })
-    ]
-  }, index));
-}
-function RowList({ label, list, filtered, empty, children }) {
-  return /* @__PURE__ */ jsxs5(Fragment, {
-    children: [
-      list.error === undefined ? undefined : /* @__PURE__ */ jsx5("p", {
-        role: "alert",
-        className: "honcho-browser-status",
-        children: list.error
-      }),
-      /* @__PURE__ */ jsx5("ul", {
-        "aria-label": label,
-        "aria-busy": list.loading || list.items === undefined,
-        className: "honcho-browser-rows",
-        children: list.items === undefined ? /* @__PURE__ */ jsx5(Placeholders, {}) : children
-      }),
-      list.items?.length === 0 ? /* @__PURE__ */ jsx5(EmptyState2, {
-        title: filtered ? empty.filtered : empty.unfiltered
-      }) : undefined,
-      list.loadMore === undefined ? undefined : /* @__PURE__ */ jsx5(Button3, {
-        variant: "ghost",
-        size: "sm",
-        className: "honcho-browser-more",
-        disabled: list.loading,
-        onClick: list.loadMore,
-        children: "Load more"
-      })
-    ]
-  });
-}
-
-// honcho-browser/src/conclusion-rows.tsx
-import { jsx as jsx6, jsxs as jsxs6 } from "react/jsx-runtime";
-var MADE2 = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" });
-function ConclusionRows({ conclusions, selected, pick }) {
-  return conclusions.map((conclusion) => /* @__PURE__ */ jsx6("li", {
-    children: /* @__PURE__ */ jsxs6("button", {
-      type: "button",
-      className: "honcho-browser-row",
-      "aria-current": conclusion.id === selected || undefined,
-      "data-conclusion": conclusion.id,
-      onClick: () => {
-        pick(conclusion.id);
-      },
-      children: [
-        /* @__PURE__ */ jsxs6("span", {
-          className: "honcho-browser-row-head",
-          children: [
-            /* @__PURE__ */ jsx6("span", {
-              className: "honcho-browser-badge",
-              "data-level": conclusion.level,
-              children: conclusion.level
-            }),
-            /* @__PURE__ */ jsxs6("span", {
-              className: "honcho-browser-row-meta",
-              children: [
-                conclusion.observer,
-                " → ",
-                conclusion.observed
-              ]
-            }),
-            /* @__PURE__ */ jsx6("span", {
-              className: "honcho-browser-row-date",
-              children: MADE2.format(new Date(conclusion.createdAt))
-            })
-          ]
-        }),
-        /* @__PURE__ */ jsx6("span", {
-          className: "honcho-browser-row-content",
-          children: conclusion.content
-        })
-      ]
-    })
-  }, conclusion.id));
-}
-function ConclusionList({ list, view, change }) {
-  return /* @__PURE__ */ jsx6(RowList, {
-    label: "Conclusions",
-    list,
-    filtered: panelFiltered(view) || Boolean(view.q),
-    empty: {
-      filtered: "No conclusions match these filters",
-      unfiltered: "No conclusions yet"
-    },
-    children: list.items === undefined ? undefined : /* @__PURE__ */ jsx6(ConclusionRows, {
-      conclusions: list.items,
-      selected: view.conclusion,
-      pick: (conclusion) => {
-        change({ ...view, conclusion });
-      }
-    })
-  });
-}
-
-// honcho-browser/src/paths.ts
-function query(params) {
-  const set = Object.entries(params).flatMap(([name, value]) => value === undefined || value === "" ? [] : [[name, value]]);
-  return new URLSearchParams(set).toString();
-}
-function dayStart(day, offset = 0) {
-  if (day === undefined)
-    return;
-  const [year = 0, month = 1, date = 1] = day.split("-").map(Number);
-  return new Date(year, month - 1, date + offset).toISOString();
-}
-function dayRange(from, to) {
-  return { from: dayStart(from), before: dayStart(to, 1) };
-}
-function searchParams(q, epoch) {
-  return q === undefined || q.trim() === "" ? {} : { q, epoch };
-}
-
-// honcho-browser/src/session-choice.ts
-var SESSION_START = new Intl.DateTimeFormat(undefined, {
-  dateStyle: "medium",
-  timeStyle: "short"
-});
-var sessionChoice = ({ id, title, createdAt }) => ({
-  value: id,
-  label: title ?? SESSION_START.format(new Date(createdAt))
-});
-
-// honcho-browser/src/split.tsx
-import { jsx as jsx7, jsxs as jsxs7 } from "react/jsx-runtime";
-function Split({ sidebar, detail, children }) {
-  return /* @__PURE__ */ jsxs7("div", {
-    className: "honcho-browser-split",
-    children: [
-      /* @__PURE__ */ jsx7("nav", {
-        "aria-label": sidebar,
-        className: "honcho-browser-sidebar",
-        children: children[0]
-      }),
-      /* @__PURE__ */ jsx7("section", {
-        "aria-label": detail,
-        className: "honcho-browser-detail",
-        children: children[1]
-      })
-    ]
-  });
-}
-
-// honcho-browser/src/conclusions-page.tsx
-import { jsx as jsx8, jsxs as jsxs8, Fragment as Fragment2 } from "react/jsx-runtime";
-function conclusionsPath(workspace, peer, view, epoch) {
-  if (workspace === undefined || peer === undefined)
-    return "";
-  const { direction, level, session, from, to, q } = view;
-  const params = {
-    workspace,
-    peer,
-    direction,
-    level,
-    session,
-    ...dayRange(from, to),
-    ...searchParams(q, epoch)
-  };
-  return `/conclusions?${query(params)}`;
-}
-function ConclusionsPage({
-  backend,
-  workspace,
-  peer,
-  view,
-  change,
-  openSession
-}) {
-  const { store } = backend;
-  const sessionsPath = workspace === undefined || peer === undefined ? "" : `/sessions?${query({ workspace, peer })}`;
-  const sessions = usePages(store, backend.sessions, sessionsPath, true);
-  const path = conclusionsPath(workspace, peer, view, store.epoch());
-  const list = usePages(store, backend.conclusions, path);
-  return /* @__PURE__ */ jsxs8(Split, {
-    sidebar: "Conclusions sidebar",
-    detail: "Conclusion",
-    children: [
-      /* @__PURE__ */ jsxs8(Fragment2, {
-        children: [
-          /* @__PURE__ */ jsx8(ConclusionFilters, {
-            view,
-            peer,
-            sessions: (sessions.items ?? []).map((session) => sessionChoice(session)),
-            change
-          }),
-          /* @__PURE__ */ jsx8(ConclusionList, {
-            list,
-            view,
-            change
-          })
-        ]
-      }),
-      /* @__PURE__ */ jsx8(ConclusionPane, {
-        backend,
-        workspace,
-        conclusion: view.conclusion,
-        pick: (conclusion) => {
-          change({ ...view, conclusion });
-        },
-        openSession
-      })
-    ]
-  });
-}
-
-// honcho-browser/src/page-tabs.tsx
-import { jsx as jsx9 } from "react/jsx-runtime";
-var TAB_LABELS = {
-  profile: "Profile",
-  sessions: "Sessions",
-  conclusions: "Conclusions",
-  dreams: "Dreams",
-  search: "Search"
-};
-var STEPS = {
-  ArrowRight: (index) => (index + 1) % TABS.length,
-  ArrowLeft: (index) => (index - 1 + TABS.length) % TABS.length,
-  Home: () => 0,
-  End: () => TABS.length - 1
-};
-function PageTabs({ value, onChange }) {
-  const onKeyDown = (event) => {
-    const step = STEPS[event.key];
-    if (step === undefined)
-      return;
-    event.preventDefault();
-    const target = step(TABS.indexOf(value));
-    for (const next of TABS.slice(target, target + 1)) {
-      onChange(next);
-      event.currentTarget.querySelector(`[data-tab-id="${next}"]`)?.focus();
-    }
-  };
-  return /* @__PURE__ */ jsx9("div", {
-    className: "portal-page-tabs",
-    "data-variant": "underline",
-    children: /* @__PURE__ */ jsx9("div", {
-      role: "tablist",
-      "aria-label": "Memory pages",
-      className: "portal-page-tabs-list",
-      onKeyDown,
-      children: TABS.map((tab) => /* @__PURE__ */ jsx9("button", {
-        type: "button",
-        role: "tab",
-        "aria-selected": tab === value,
-        tabIndex: tab === value ? 0 : -1,
-        "data-tab-id": tab,
-        onClick: () => {
-          onChange(tab);
-        },
-        children: /* @__PURE__ */ jsx9("span", {
-          className: "portal-page-tab-content",
-          children: /* @__PURE__ */ jsx9("span", {
-            className: "portal-page-tab-label",
-            children: TAB_LABELS[tab]
-          })
-        })
-      }, tab))
-    })
-  });
-}
-
-// honcho-browser/src/search-page.tsx
-import { useSyncExternalStore as useSyncExternalStore2 } from "react";
-
-// honcho-browser/src/search-filters.tsx
-import { jsx as jsx10, jsxs as jsxs9 } from "react/jsx-runtime";
-var ALL2 = "*";
-var LIMITS = ["10", "25", "50", "100"];
-var DEFAULT_LIMIT = "25";
-function SearchFilters({
-  view,
-  sessions,
-  scopes,
-  type,
-  filter,
-  submit
-}) {
-  const set = (name, value) => {
-    filter({ ...view, [name]: value === ALL2 ? undefined : value || undefined });
-  };
-  return /* @__PURE__ */ jsxs9(FilterBar, {
-    label: "Search filters",
-    searchLabel: "Search messages",
-    placeholder: "Search messages, then press Enter…",
-    q: view.q,
-    search: type,
-    submit,
-    active: Boolean(view.session ?? view.scope ?? view.from ?? view.to ?? view.limit),
-    children: [
-      /* @__PURE__ */ jsx10(Picker, {
-        label: "Session",
-        value: view.session ?? ALL2,
-        choices: [{ value: ALL2, label: "All sessions" }, ...sessions],
-        pick: (session) => {
-          set("session", session);
-        }
-      }),
-      /* @__PURE__ */ jsx10(Picker, {
-        label: "Scope",
-        value: view.scope ?? ALL2,
-        choices: [
-          { value: ALL2, label: "All scopes" },
-          ...scopes.map((scope) => ({ value: scope, label: scope }))
-        ],
-        pick: (scope) => {
-          set("scope", scope);
-        }
-      }),
-      /* @__PURE__ */ jsx10(DateRange, {
-        from: view.from,
-        to: view.to,
-        set
-      }),
-      /* @__PURE__ */ jsx10(Picker, {
-        label: "Results",
-        value: view.limit ?? DEFAULT_LIMIT,
-        choices: LIMITS.map((limit) => ({ value: limit, label: limit })),
-        pick: (limit) => {
-          set("limit", limit === DEFAULT_LIMIT ? "" : limit);
-        }
-      })
-    ]
-  });
-}
-
-// honcho-browser/src/search-results.tsx
-import { Button as Button4, Codicon as Codicon2, EmptyState as EmptyState3 } from "@hermes/plugin-sdk";
-import { jsx as jsx11, jsxs as jsxs10 } from "react/jsx-runtime";
-var SENT = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
-function escaped(word) {
-  return word.replaceAll(/[.*+?^${}()|[\]\\]/gu, String.raw`\$&`);
-}
-function Marked({
-  content,
-  words
-}) {
-  if (words.length === 0)
-    return content;
-  const pattern = new RegExp(words.map((word) => escaped(word)).join("|"), "giu");
-  const pieces = [];
-  let shown = 0;
-  for (const { 0: match, index } of content.matchAll(pattern)) {
-    pieces.push(content.slice(shown, index), /* @__PURE__ */ jsx11("mark", {
-      children: match
-    }, index));
-    shown = index + match.length;
-  }
-  pieces.push(content.slice(shown));
-  return pieces;
-}
-function SearchResults({ results, marked, loading, openSession }) {
-  return /* @__PURE__ */ jsxs10("table", {
-    "aria-label": "Search results",
-    "aria-busy": loading,
-    className: "honcho-browser-results",
-    children: [
-      /* @__PURE__ */ jsx11("thead", {
-        children: /* @__PURE__ */ jsxs10("tr", {
-          children: [
-            /* @__PURE__ */ jsx11("th", {
-              scope: "col",
-              children: "Sent"
-            }),
-            /* @__PURE__ */ jsx11("th", {
-              scope: "col",
-              children: "Peer"
-            }),
-            /* @__PURE__ */ jsx11("th", {
-              scope: "col",
-              children: "Session"
-            }),
-            /* @__PURE__ */ jsx11("th", {
-              scope: "col",
-              children: "Message"
-            })
-          ]
-        })
-      }),
-      /* @__PURE__ */ jsx11("tbody", {
-        children: results.map((result) => {
-          const open = () => {
-            openSession(result.sessionId, result.id);
-          };
-          return /* @__PURE__ */ jsxs10("tr", {
-            "data-message": result.id,
-            tabIndex: 0,
-            title: "Open in session",
-            onClick: open,
-            onKeyDown: (event) => {
-              if (event.key === "Enter")
-                open();
-            },
-            children: [
-              /* @__PURE__ */ jsx11("td", {
-                className: "honcho-browser-results-date",
-                children: SENT.format(new Date(result.createdAt))
-              }),
-              /* @__PURE__ */ jsx11("td", {
-                children: result.peer
-              }),
-              /* @__PURE__ */ jsx11("td", {
-                className: "honcho-browser-results-session",
-                children: result.title ?? result.sessionId
-              }),
-              /* @__PURE__ */ jsx11("td", {
-                className: "honcho-browser-text",
-                children: /* @__PURE__ */ jsx11(Marked, {
-                  content: result.content,
-                  words: marked
-                })
-              })
-            ]
-          }, `${result.sessionId}/${result.id}`);
-        })
-      })
-    ]
-  });
-}
-function SearchOutcome({ search, highlight, openSession }) {
-  if (search === undefined) {
-    return /* @__PURE__ */ jsx11(EmptyState3, {
-      title: "Type a query and press Enter",
-      description: "Each search asks Honcho once, so it runs only when you press Enter."
-    });
-  }
-  const { sent, q } = search;
-  if (sent.response === undefined)
-    return /* @__PURE__ */ jsx11("p", {
-      className: "honcho-browser-searching",
-      children: "Searching…"
-    });
-  if ("error" in sent.response) {
-    return /* @__PURE__ */ jsxs10("p", {
-      role: "alert",
-      className: "honcho-browser-status",
-      children: [
-        "The search failed: ",
-        sent.response.error
-      ]
-    });
-  }
-  if (sent.response.data.length === 0 && !sent.loading) {
-    return /* @__PURE__ */ jsx11(EmptyState3, {
-      title: `No results for “${q}”`,
-      description: "Try other words or filters."
-    });
-  }
-  return /* @__PURE__ */ jsx11(SearchResults, {
-    results: sent.response.data,
-    marked: highlight ? q.split(/\s+/u).filter(Boolean) : [],
-    loading: sent.loading,
-    openSession
-  });
-}
-function HighlightToggle({
-  on,
-  set
-}) {
-  return /* @__PURE__ */ jsxs10(Button4, {
-    variant: "ghost",
-    size: "sm",
-    "aria-pressed": on,
-    title: "Mark the query's words in the results",
-    onClick: () => {
-      set(!on);
-    },
-    children: [
-      /* @__PURE__ */ jsx11(Codicon2, {
-        name: "symbol-color",
-        "aria-hidden": "true"
-      }),
-      "Highlight"
-    ]
-  });
-}
-
-// honcho-browser/src/search-page.tsx
-import { jsx as jsx12, jsxs as jsxs11 } from "react/jsx-runtime";
-var HIGHLIGHT = "honcho-browser:search-highlight";
-function searchPath(workspace, peer, view, q) {
-  const { session, scope, from, to, limit = DEFAULT_LIMIT } = view;
-  const params = { workspace, peer, q, session, scope, ...dayRange(from, to), limit };
-  return `/search?${query(params)}`;
-}
-function lastSearch(backend, workspace, peer) {
-  const sent = backend.search.last();
-  if (sent === undefined)
-    return;
-  const params = new URLSearchParams(sent.path.slice(sent.path.indexOf("?") + 1));
-  if (params.get("workspace") !== workspace || params.get("peer") !== peer)
-    return;
-  return { sent, q: params.get("q") ?? "" };
-}
-function SearchPage({
-  backend,
-  workspace,
-  peer,
-  view,
-  change,
-  openSession
-}) {
-  const { store } = backend;
-  useSyncExternalStore2(store.subscribe, store.version);
-  const [highlight, setHighlight] = useStoredFlag(HIGHLIGHT);
-  const known = workspace !== undefined && peer !== undefined;
-  const sessions = usePages(store, backend.sessions, known ? `/sessions?${query({ workspace, peer })}` : "", true);
-  const scopes = useResource(store, backend.scopes, workspace === undefined ? "" : `/scopes?${query({ workspace })}`);
-  const search = lastSearch(backend, workspace, peer);
-  const submit = (next) => {
-    const q = next.q?.trim() ?? "";
-    if (known && q)
-      backend.search.submit(searchPath(workspace, peer, next, q));
-  };
-  return /* @__PURE__ */ jsxs11("div", {
-    className: "honcho-browser-search-page",
-    children: [
-      /* @__PURE__ */ jsxs11("div", {
-        className: "honcho-browser-search-bar",
-        children: [
-          /* @__PURE__ */ jsx12(SearchFilters, {
-            view,
-            sessions: (sessions.items ?? []).map((session) => sessionChoice(session)),
-            scopes: scopes !== undefined && "data" in scopes ? scopes.data : [],
-            type: (q) => {
-              change({ ...view, q: q || undefined }, "replace");
-            },
-            filter: (next) => {
-              change(next, "replace");
-              if (search !== undefined)
-                submit(next);
-            },
-            submit: () => {
-              submit(view);
-            }
-          }),
-          /* @__PURE__ */ jsx12(HighlightToggle, {
-            on: highlight,
-            set: setHighlight
-          })
-        ]
-      }),
-      /* @__PURE__ */ jsx12(SearchOutcome, {
-        search,
-        highlight,
-        openSession
-      })
-    ]
-  });
-}
-
 // honcho-browser/src/scope.ts
 function peersPath(workspace) {
   return workspace === undefined ? "" : `/peers?${new URLSearchParams({ workspace })}`;
@@ -1542,24 +618,1060 @@ function useScope(backend, location, go) {
   };
 }
 
+// honcho-browser/src/tab-body.tsx
+import { EmptyState as EmptyState7 } from "@hermes/plugin-sdk";
+
+// honcho-browser/src/conclusion-detail.tsx
+import { Button, EmptyState, Skeleton } from "@hermes/plugin-sdk";
+import { useState as useState3 } from "react";
+import { jsx as jsx3, jsxs as jsxs2 } from "react/jsx-runtime";
+var MADE = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
+var UNAVAILABLE = "Unavailable: Honcho no longer has it.";
+function Premises({
+  premises,
+  pick
+}) {
+  if (premises.length === 0)
+    return;
+  return /* @__PURE__ */ jsxs2("section", {
+    "aria-label": "Premises",
+    className: "honcho-browser-block",
+    children: [
+      /* @__PURE__ */ jsx3("h3", {
+        className: "honcho-browser-heading",
+        children: "Premises"
+      }),
+      /* @__PURE__ */ jsx3("ul", {
+        className: "honcho-browser-rows",
+        children: premises.map(({ id, found }) => /* @__PURE__ */ jsx3("li", {
+          children: found === undefined ? /* @__PURE__ */ jsx3("p", {
+            className: "honcho-browser-row honcho-browser-row-meta",
+            children: UNAVAILABLE
+          }) : /* @__PURE__ */ jsxs2("button", {
+            type: "button",
+            className: "honcho-browser-row",
+            onClick: () => {
+              pick(id);
+            },
+            children: [
+              /* @__PURE__ */ jsx3("span", {
+                className: "honcho-browser-row-head",
+                children: /* @__PURE__ */ jsx3("span", {
+                  className: "honcho-browser-badge",
+                  "data-level": found.level,
+                  children: found.level
+                })
+              }),
+              /* @__PURE__ */ jsx3("span", {
+                className: "honcho-browser-text",
+                children: found.content
+              })
+            ]
+          })
+        }, id))
+      })
+    ]
+  });
+}
+function Source({
+  message,
+  openSession
+}) {
+  const { found } = message;
+  if (found === undefined) {
+    return /* @__PURE__ */ jsxs2("article", {
+      className: "honcho-browser-message",
+      children: [
+        /* @__PURE__ */ jsx3("header", {
+          className: "honcho-browser-row-meta",
+          children: message.sessionId
+        }),
+        /* @__PURE__ */ jsx3("p", {
+          className: "honcho-browser-row-meta",
+          children: UNAVAILABLE
+        })
+      ]
+    });
+  }
+  return /* @__PURE__ */ jsxs2("article", {
+    className: "honcho-browser-message",
+    children: [
+      /* @__PURE__ */ jsxs2("header", {
+        className: "honcho-browser-row-meta",
+        children: [
+          /* @__PURE__ */ jsx3("span", {
+            className: "honcho-browser-row-title",
+            children: found.peer
+          }),
+          " ",
+          /* @__PURE__ */ jsx3("time", {
+            dateTime: found.createdAt,
+            children: MADE.format(new Date(found.createdAt))
+          })
+        ]
+      }),
+      /* @__PURE__ */ jsx3("p", {
+        className: "honcho-browser-text",
+        children: found.content
+      }),
+      /* @__PURE__ */ jsx3(Button, {
+        variant: "link",
+        size: "sm",
+        className: "honcho-browser-open",
+        onClick: () => {
+          openSession(message.sessionId, message.id);
+        },
+        children: "Open in session"
+      })
+    ]
+  });
+}
+function Sources({
+  messages,
+  openSession
+}) {
+  return /* @__PURE__ */ jsxs2("section", {
+    "aria-label": "Source messages",
+    className: "honcho-browser-messages",
+    children: [
+      /* @__PURE__ */ jsx3("h3", {
+        className: "honcho-browser-heading",
+        children: "Source messages"
+      }),
+      messages.length === 0 ? /* @__PURE__ */ jsx3(EmptyState, {
+        title: "No source messages",
+        description: "Honcho recorded none for it."
+      }) : messages.map((message) => /* @__PURE__ */ jsx3(Source, {
+        message,
+        openSession
+      }, `${message.sessionId}/${message.id}`))
+    ]
+  });
+}
+function useShown(wanted) {
+  const [shown, setShown] = useState3(wanted);
+  if (wanted !== undefined && wanted !== shown)
+    setShown(wanted);
+  return wanted ?? shown;
+}
+function ConclusionDetailView({
+  backend,
+  workspace,
+  conclusion,
+  pick,
+  openSession
+}) {
+  const path = `/conclusion?${new URLSearchParams({ workspace, id: conclusion })}`;
+  const response = useResource(backend.store, backend.conclusion, path);
+  const detail = useShown(dataOf(response));
+  const error = errorOf(response);
+  if (error !== undefined) {
+    return /* @__PURE__ */ jsx3("p", {
+      role: "alert",
+      className: "honcho-browser-status",
+      children: error
+    });
+  }
+  if (detail === undefined) {
+    return /* @__PURE__ */ jsxs2("div", {
+      "aria-busy": "true",
+      className: "honcho-browser-session",
+      children: [
+        /* @__PURE__ */ jsx3(Skeleton, {
+          className: "honcho-browser-skeleton-title"
+        }),
+        /* @__PURE__ */ jsx3(Skeleton, {
+          className: "honcho-browser-skeleton-meta"
+        })
+      ]
+    });
+  }
+  const shown = detail.conclusion;
+  return /* @__PURE__ */ jsxs2("div", {
+    className: "honcho-browser-session",
+    "aria-busy": shown.id !== conclusion,
+    children: [
+      /* @__PURE__ */ jsxs2("header", {
+        className: "honcho-browser-block",
+        children: [
+          /* @__PURE__ */ jsxs2("p", {
+            className: "honcho-browser-row-head",
+            children: [
+              /* @__PURE__ */ jsx3("span", {
+                className: "honcho-browser-badge",
+                "data-level": shown.level,
+                children: shown.level
+              }),
+              /* @__PURE__ */ jsxs2("span", {
+                className: "honcho-browser-row-meta",
+                children: [
+                  shown.observer,
+                  " → ",
+                  shown.observed
+                ]
+              }),
+              /* @__PURE__ */ jsx3("time", {
+                className: "honcho-browser-row-date",
+                dateTime: shown.createdAt,
+                children: MADE.format(new Date(shown.createdAt))
+              })
+            ]
+          }),
+          /* @__PURE__ */ jsx3("h2", {
+            className: "honcho-browser-title honcho-browser-text",
+            children: shown.content
+          }),
+          /* @__PURE__ */ jsxs2("p", {
+            className: "honcho-browser-row-meta",
+            children: [
+              "Derived ",
+              shown.timesDerived,
+              " ",
+              shown.timesDerived === 1 ? "time" : "times"
+            ]
+          })
+        ]
+      }),
+      /* @__PURE__ */ jsx3(Premises, {
+        premises: detail.premises,
+        pick
+      }),
+      /* @__PURE__ */ jsx3(Sources, {
+        messages: detail.messages,
+        openSession
+      })
+    ]
+  });
+}
+function ConclusionPane({
+  workspace,
+  conclusion,
+  ...links
+}) {
+  if (conclusion === undefined || workspace === undefined) {
+    return /* @__PURE__ */ jsx3(EmptyState, {
+      title: "No conclusion selected",
+      description: "Pick a conclusion to read it."
+    });
+  }
+  return /* @__PURE__ */ jsx3(ConclusionDetailView, {
+    workspace,
+    conclusion,
+    ...links
+  });
+}
+
+// honcho-browser/src/filter-bar.tsx
+import { Button as Button2, Codicon, Input } from "@hermes/plugin-sdk";
+import { useId } from "react";
+
+// honcho-browser/src/stored-flag.ts
+import { useState as useState4 } from "react";
+function stored(key) {
+  try {
+    return window.localStorage.getItem(key) === "true";
+  } catch {
+    return false;
+  }
+}
+function store(key, value) {
+  try {
+    window.localStorage.setItem(key, String(value));
+  } catch {}
+}
+function useStoredFlag(key) {
+  const [value, setValue] = useState4(() => stored(key));
+  const set = (next) => {
+    setValue(next);
+    store(key, next);
+  };
+  return [value, set];
+}
+
+// honcho-browser/src/filter-bar.tsx
+import { jsx as jsx4, jsxs as jsxs3 } from "react/jsx-runtime";
+var PANEL_OPEN = "honcho-browser:filters-open";
+function FilterBar({
+  label,
+  searchLabel,
+  placeholder,
+  q,
+  search,
+  submit,
+  active,
+  children
+}) {
+  const panelId = useId();
+  const [open, setOpen] = useStoredFlag(PANEL_OPEN);
+  const hiddenFilters = !open && active;
+  return /* @__PURE__ */ jsxs3("div", {
+    role: "search",
+    "aria-label": label,
+    className: "honcho-browser-filters",
+    children: [
+      /* @__PURE__ */ jsxs3("div", {
+        className: "honcho-browser-search",
+        children: [
+          /* @__PURE__ */ jsx4(Input, {
+            type: "search",
+            "aria-label": searchLabel,
+            placeholder,
+            value: q ?? "",
+            onChange: (event) => {
+              search(event.currentTarget.value);
+            },
+            onKeyDown: (event) => {
+              if (event.key === "Enter")
+                submit?.();
+            }
+          }),
+          /* @__PURE__ */ jsxs3(Button2, {
+            variant: "ghost",
+            size: "sm",
+            "aria-label": hiddenFilters ? "Filters (some set)" : "Filters",
+            title: "Filters",
+            "aria-expanded": open,
+            "aria-controls": panelId,
+            className: "honcho-browser-filter-toggle",
+            onClick: () => {
+              setOpen(!open);
+            },
+            children: [
+              /* @__PURE__ */ jsx4(Codicon, {
+                name: "filter",
+                "aria-hidden": "true"
+              }),
+              hiddenFilters ? /* @__PURE__ */ jsx4("span", {
+                "aria-hidden": "true",
+                className: "honcho-browser-filter-dot"
+              }) : undefined
+            ]
+          })
+        ]
+      }),
+      /* @__PURE__ */ jsx4("div", {
+        id: panelId,
+        hidden: !open,
+        className: "honcho-browser-filter-panel",
+        children
+      })
+    ]
+  });
+}
+function DateRange({ from, to, set }) {
+  return /* @__PURE__ */ jsxs3("div", {
+    className: "honcho-browser-dates",
+    children: [
+      /* @__PURE__ */ jsx4(Input, {
+        type: "date",
+        "aria-label": "From",
+        value: from ?? "",
+        max: to,
+        onChange: (event) => {
+          set("from", event.currentTarget.value);
+        }
+      }),
+      /* @__PURE__ */ jsx4(Input, {
+        type: "date",
+        "aria-label": "To",
+        value: to ?? "",
+        min: from,
+        onChange: (event) => {
+          set("to", event.currentTarget.value);
+        }
+      })
+    ]
+  });
+}
+
+// honcho-browser/src/conclusion-filters.tsx
+import { jsx as jsx5, jsxs as jsxs4 } from "react/jsx-runtime";
+var ALL = "*";
+var LEVELS = ["explicit", "deductive", "inductive", "contradiction"];
+function panelFiltered(view) {
+  return Boolean(view.direction ?? view.level ?? view.session ?? view.from ?? view.to);
+}
+function ConclusionFilters({
+  view,
+  peer = "",
+  sessions,
+  change
+}) {
+  const set = (name, value) => {
+    change({ ...view, [name]: value === ALL ? undefined : value || undefined }, "replace");
+  };
+  return /* @__PURE__ */ jsxs4(FilterBar, {
+    label: "Conclusion filters",
+    searchLabel: "Search conclusions",
+    placeholder: "Conclusion contains…",
+    q: view.q,
+    search: (q) => {
+      set("q", q);
+    },
+    active: panelFiltered(view),
+    children: [
+      /* @__PURE__ */ jsx5(Picker, {
+        label: "Direction",
+        value: view.direction === "made" ? "made" : ALL,
+        choices: [
+          { value: ALL, label: `About ${peer}` },
+          { value: "made", label: `Made by ${peer}` }
+        ],
+        pick: (direction) => {
+          set("direction", direction);
+        }
+      }),
+      /* @__PURE__ */ jsx5(Picker, {
+        label: "Level",
+        value: view.level ?? ALL,
+        choices: [
+          { value: ALL, label: "All levels" },
+          ...LEVELS.map((level) => ({ value: level, label: level }))
+        ],
+        pick: (level) => {
+          set("level", level);
+        }
+      }),
+      /* @__PURE__ */ jsx5(Picker, {
+        label: "Session",
+        value: view.session ?? ALL,
+        choices: [{ value: ALL, label: "All sessions" }, ...sessions],
+        pick: (session) => {
+          set("session", session);
+        }
+      }),
+      /* @__PURE__ */ jsx5(DateRange, {
+        from: view.from,
+        to: view.to,
+        set
+      })
+    ]
+  });
+}
+
+// honcho-browser/src/row-list.tsx
+import { Button as Button3, EmptyState as EmptyState2, Skeleton as Skeleton2 } from "@hermes/plugin-sdk";
+import { jsx as jsx6, jsxs as jsxs5, Fragment } from "react/jsx-runtime";
+var PLACEHOLDER_ROWS = 8;
+function Placeholders() {
+  return Array.from({ length: PLACEHOLDER_ROWS }, (_, index) => /* @__PURE__ */ jsxs5("li", {
+    "aria-hidden": "true",
+    className: "honcho-browser-row",
+    children: [
+      /* @__PURE__ */ jsx6(Skeleton2, {
+        className: "honcho-browser-skeleton-title"
+      }),
+      /* @__PURE__ */ jsx6(Skeleton2, {
+        className: "honcho-browser-skeleton-meta"
+      })
+    ]
+  }, index));
+}
+function RowList({ label, list, filtered, empty, children }) {
+  return /* @__PURE__ */ jsxs5(Fragment, {
+    children: [
+      list.error === undefined ? undefined : /* @__PURE__ */ jsx6("p", {
+        role: "alert",
+        className: "honcho-browser-status",
+        children: list.error
+      }),
+      /* @__PURE__ */ jsx6("ul", {
+        "aria-label": label,
+        "aria-busy": list.loading || list.items === undefined,
+        className: "honcho-browser-rows",
+        children: list.items === undefined ? /* @__PURE__ */ jsx6(Placeholders, {}) : children
+      }),
+      list.items?.length === 0 ? /* @__PURE__ */ jsx6(EmptyState2, {
+        title: filtered ? empty.filtered : empty.unfiltered
+      }) : undefined,
+      list.loadMore === undefined ? undefined : /* @__PURE__ */ jsx6(Button3, {
+        variant: "ghost",
+        size: "sm",
+        className: "honcho-browser-more",
+        disabled: list.loading,
+        onClick: list.loadMore,
+        children: "Load more"
+      })
+    ]
+  });
+}
+
+// honcho-browser/src/conclusion-rows.tsx
+import { jsx as jsx7, jsxs as jsxs6 } from "react/jsx-runtime";
+var MADE2 = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" });
+function ConclusionRows({ conclusions, selected, pick }) {
+  return conclusions.map((conclusion) => /* @__PURE__ */ jsx7("li", {
+    children: /* @__PURE__ */ jsxs6("button", {
+      type: "button",
+      className: "honcho-browser-row",
+      "aria-current": conclusion.id === selected || undefined,
+      "data-conclusion": conclusion.id,
+      onClick: () => {
+        pick(conclusion.id);
+      },
+      children: [
+        /* @__PURE__ */ jsxs6("span", {
+          className: "honcho-browser-row-head",
+          children: [
+            /* @__PURE__ */ jsx7("span", {
+              className: "honcho-browser-badge",
+              "data-level": conclusion.level,
+              children: conclusion.level
+            }),
+            /* @__PURE__ */ jsxs6("span", {
+              className: "honcho-browser-row-meta",
+              children: [
+                conclusion.observer,
+                " → ",
+                conclusion.observed
+              ]
+            }),
+            /* @__PURE__ */ jsx7("span", {
+              className: "honcho-browser-row-date",
+              children: MADE2.format(new Date(conclusion.createdAt))
+            })
+          ]
+        }),
+        /* @__PURE__ */ jsx7("span", {
+          className: "honcho-browser-row-content",
+          children: conclusion.content
+        })
+      ]
+    })
+  }, conclusion.id));
+}
+function ConclusionList({ list, view, change }) {
+  return /* @__PURE__ */ jsx7(RowList, {
+    label: "Conclusions",
+    list,
+    filtered: panelFiltered(view) || Boolean(view.q),
+    empty: {
+      filtered: "No conclusions match these filters",
+      unfiltered: "No conclusions yet"
+    },
+    children: list.items === undefined ? undefined : /* @__PURE__ */ jsx7(ConclusionRows, {
+      conclusions: list.items,
+      selected: view.conclusion,
+      pick: (conclusion) => {
+        change({ ...view, conclusion });
+      }
+    })
+  });
+}
+
+// honcho-browser/src/paths.ts
+function query(params) {
+  const set = Object.entries(params).flatMap(([name, value]) => value === undefined || value === "" ? [] : [[name, value]]);
+  return new URLSearchParams(set).toString();
+}
+function dayStart(day, offset = 0) {
+  if (day === undefined)
+    return;
+  const [year = 0, month = 1, date = 1] = day.split("-").map(Number);
+  return new Date(year, month - 1, date + offset).toISOString();
+}
+function dayRange(from, to) {
+  return { from: dayStart(from), before: dayStart(to, 1) };
+}
+function searchParams(q, epoch) {
+  return q === undefined || q.trim() === "" ? {} : { q, epoch };
+}
+
+// honcho-browser/src/session-choice.ts
+var SESSION_START = new Intl.DateTimeFormat(undefined, {
+  dateStyle: "medium",
+  timeStyle: "short"
+});
+var sessionChoice = ({ id, title, createdAt }) => ({
+  value: id,
+  label: title ?? SESSION_START.format(new Date(createdAt))
+});
+
+// honcho-browser/src/split.tsx
+import { jsx as jsx8, jsxs as jsxs7 } from "react/jsx-runtime";
+function Split({ sidebar, detail, children }) {
+  return /* @__PURE__ */ jsxs7("div", {
+    className: "honcho-browser-split",
+    children: [
+      /* @__PURE__ */ jsx8("nav", {
+        "aria-label": sidebar,
+        className: "honcho-browser-sidebar",
+        children: children[0]
+      }),
+      /* @__PURE__ */ jsx8("section", {
+        "aria-label": detail,
+        className: "honcho-browser-detail",
+        children: children[1]
+      })
+    ]
+  });
+}
+
+// honcho-browser/src/conclusions-page.tsx
+import { jsx as jsx9, jsxs as jsxs8, Fragment as Fragment2 } from "react/jsx-runtime";
+function conclusionsPath(workspace, peer, view, epoch) {
+  if (workspace === undefined || peer === undefined)
+    return "";
+  const { direction, level, session, from, to, q } = view;
+  const params = {
+    workspace,
+    peer,
+    direction,
+    level,
+    session,
+    ...dayRange(from, to),
+    ...searchParams(q, epoch)
+  };
+  return `/conclusions?${query(params)}`;
+}
+function ConclusionsPage({
+  backend,
+  workspace,
+  peer,
+  view,
+  change,
+  openSession
+}) {
+  const { store } = backend;
+  const sessionsPath = workspace === undefined || peer === undefined ? "" : `/sessions?${query({ workspace, peer })}`;
+  const sessions = usePages(store, backend.sessions, sessionsPath, true);
+  const path = conclusionsPath(workspace, peer, view, store.epoch());
+  const list = usePages(store, backend.conclusions, path);
+  return /* @__PURE__ */ jsxs8(Split, {
+    sidebar: "Conclusions sidebar",
+    detail: "Conclusion",
+    children: [
+      /* @__PURE__ */ jsxs8(Fragment2, {
+        children: [
+          /* @__PURE__ */ jsx9(ConclusionFilters, {
+            view,
+            peer,
+            sessions: (sessions.items ?? []).map((session) => sessionChoice(session)),
+            change
+          }),
+          /* @__PURE__ */ jsx9(ConclusionList, {
+            list,
+            view,
+            change
+          })
+        ]
+      }),
+      /* @__PURE__ */ jsx9(ConclusionPane, {
+        backend,
+        workspace,
+        conclusion: view.conclusion,
+        pick: (conclusion) => {
+          change({ ...view, conclusion });
+        },
+        openSession
+      })
+    ]
+  });
+}
+
+// honcho-browser/src/profile-page.tsx
+import { EmptyState as EmptyState3, Skeleton as Skeleton3 } from "@hermes/plugin-sdk";
+import { useState as useState5 } from "react";
+import { jsx as jsx10, jsxs as jsxs9 } from "react/jsx-runtime";
+function useShown2(path, wanted) {
+  const [shown, setShown] = useState5({ path, response: wanted });
+  if (wanted !== undefined && (shown.path !== path || shown.response !== wanted)) {
+    setShown({ path, response: wanted });
+  }
+  return wanted === undefined ? shown : { path, response: wanted };
+}
+function Card({ facts }) {
+  return /* @__PURE__ */ jsxs9("section", {
+    "aria-label": "Peer card",
+    className: "honcho-browser-block",
+    children: [
+      /* @__PURE__ */ jsx10("h2", {
+        className: "honcho-browser-heading",
+        children: "Peer card"
+      }),
+      facts.length === 0 ? /* @__PURE__ */ jsx10(EmptyState3, {
+        title: "No peer card yet",
+        description: "Honcho has kept no facts on this peer."
+      }) : /* @__PURE__ */ jsx10("ul", {
+        className: "honcho-browser-facts",
+        children: facts.map((fact) => /* @__PURE__ */ jsx10("li", {
+          className: "honcho-browser-text",
+          children: fact
+        }, fact))
+      })
+    ]
+  });
+}
+function Representation({ text }) {
+  return /* @__PURE__ */ jsxs9("section", {
+    "aria-label": "Representation",
+    className: "honcho-browser-block",
+    children: [
+      /* @__PURE__ */ jsx10("h2", {
+        className: "honcho-browser-heading",
+        children: "Representation"
+      }),
+      text.trim() === "" ? /* @__PURE__ */ jsx10(EmptyState3, {
+        title: "No representation yet",
+        description: "Honcho has drawn no conclusions about this peer."
+      }) : /* @__PURE__ */ jsx10("p", {
+        className: "honcho-browser-text",
+        children: text
+      })
+    ]
+  });
+}
+function ProfilePage({ backend, workspace, peer }) {
+  const path = workspace === undefined || peer === undefined ? "" : `/profile?${new URLSearchParams({ workspace, peer })}`;
+  const shown = useShown2(path, useResource(backend.store, backend.profile, path));
+  const { response } = shown;
+  let content;
+  if (response === undefined) {
+    content = /* @__PURE__ */ jsxs9("div", {
+      "aria-busy": "true",
+      className: "honcho-browser-session",
+      children: [
+        /* @__PURE__ */ jsx10(Skeleton3, {
+          className: "honcho-browser-skeleton-title"
+        }),
+        /* @__PURE__ */ jsx10(Skeleton3, {
+          className: "honcho-browser-skeleton-meta"
+        })
+      ]
+    });
+  } else if ("error" in response) {
+    content = /* @__PURE__ */ jsx10("p", {
+      role: "alert",
+      className: "honcho-browser-status",
+      children: response.error
+    });
+  } else {
+    content = /* @__PURE__ */ jsxs9("div", {
+      className: "honcho-browser-session",
+      "aria-busy": shown.path !== path,
+      children: [
+        /* @__PURE__ */ jsx10(Card, {
+          facts: response.data.card
+        }),
+        /* @__PURE__ */ jsx10(Representation, {
+          text: response.data.representation
+        })
+      ]
+    });
+  }
+  return /* @__PURE__ */ jsx10("div", {
+    className: "honcho-browser-detail",
+    children: content
+  });
+}
+
+// honcho-browser/src/search-page.tsx
+import { useSyncExternalStore as useSyncExternalStore2 } from "react";
+
+// honcho-browser/src/search-filters.tsx
+import { jsx as jsx11, jsxs as jsxs10 } from "react/jsx-runtime";
+var ALL2 = "*";
+var LIMITS = ["10", "25", "50", "100"];
+var DEFAULT_LIMIT = "25";
+function SearchFilters({
+  view,
+  sessions,
+  scopes,
+  type,
+  filter,
+  submit
+}) {
+  const set = (name, value) => {
+    filter({ ...view, [name]: value === ALL2 ? undefined : value || undefined });
+  };
+  return /* @__PURE__ */ jsxs10(FilterBar, {
+    label: "Search filters",
+    searchLabel: "Search messages",
+    placeholder: "Search messages, then press Enter…",
+    q: view.q,
+    search: type,
+    submit,
+    active: Boolean(view.session ?? view.scope ?? view.from ?? view.to ?? view.limit),
+    children: [
+      /* @__PURE__ */ jsx11(Picker, {
+        label: "Session",
+        value: view.session ?? ALL2,
+        choices: [{ value: ALL2, label: "All sessions" }, ...sessions],
+        pick: (session) => {
+          set("session", session);
+        }
+      }),
+      /* @__PURE__ */ jsx11(Picker, {
+        label: "Scope",
+        value: view.scope ?? ALL2,
+        choices: [
+          { value: ALL2, label: "All scopes" },
+          ...scopes.map((scope) => ({ value: scope, label: scope }))
+        ],
+        pick: (scope) => {
+          set("scope", scope);
+        }
+      }),
+      /* @__PURE__ */ jsx11(DateRange, {
+        from: view.from,
+        to: view.to,
+        set
+      }),
+      /* @__PURE__ */ jsx11(Picker, {
+        label: "Results",
+        value: view.limit ?? DEFAULT_LIMIT,
+        choices: LIMITS.map((limit) => ({ value: limit, label: limit })),
+        pick: (limit) => {
+          set("limit", limit === DEFAULT_LIMIT ? "" : limit);
+        }
+      })
+    ]
+  });
+}
+
+// honcho-browser/src/search-results.tsx
+import { Button as Button4, Codicon as Codicon2, EmptyState as EmptyState4 } from "@hermes/plugin-sdk";
+import { jsx as jsx12, jsxs as jsxs11 } from "react/jsx-runtime";
+var SENT = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
+function escaped(word) {
+  return word.replaceAll(/[.*+?^${}()|[\]\\]/gu, String.raw`\$&`);
+}
+function Marked({
+  content,
+  words
+}) {
+  if (words.length === 0)
+    return content;
+  const pattern = new RegExp(words.map((word) => escaped(word)).join("|"), "giu");
+  const pieces = [];
+  let shown = 0;
+  for (const { 0: match, index } of content.matchAll(pattern)) {
+    pieces.push(content.slice(shown, index), /* @__PURE__ */ jsx12("mark", {
+      children: match
+    }, index));
+    shown = index + match.length;
+  }
+  pieces.push(content.slice(shown));
+  return pieces;
+}
+function SearchResults({ results, marked, loading, openSession }) {
+  return /* @__PURE__ */ jsxs11("table", {
+    "aria-label": "Search results",
+    "aria-busy": loading,
+    className: "honcho-browser-results",
+    children: [
+      /* @__PURE__ */ jsx12("thead", {
+        children: /* @__PURE__ */ jsxs11("tr", {
+          children: [
+            /* @__PURE__ */ jsx12("th", {
+              scope: "col",
+              children: "Sent"
+            }),
+            /* @__PURE__ */ jsx12("th", {
+              scope: "col",
+              children: "Peer"
+            }),
+            /* @__PURE__ */ jsx12("th", {
+              scope: "col",
+              children: "Session"
+            }),
+            /* @__PURE__ */ jsx12("th", {
+              scope: "col",
+              children: "Message"
+            })
+          ]
+        })
+      }),
+      /* @__PURE__ */ jsx12("tbody", {
+        children: results.map((result) => {
+          const open = () => {
+            openSession(result.sessionId, result.id);
+          };
+          return /* @__PURE__ */ jsxs11("tr", {
+            "data-message": result.id,
+            tabIndex: 0,
+            title: "Open in session",
+            onClick: open,
+            onKeyDown: (event) => {
+              if (event.key === "Enter")
+                open();
+            },
+            children: [
+              /* @__PURE__ */ jsx12("td", {
+                className: "honcho-browser-results-date",
+                children: SENT.format(new Date(result.createdAt))
+              }),
+              /* @__PURE__ */ jsx12("td", {
+                children: result.peer
+              }),
+              /* @__PURE__ */ jsx12("td", {
+                className: "honcho-browser-results-session",
+                children: result.title ?? result.sessionId
+              }),
+              /* @__PURE__ */ jsx12("td", {
+                className: "honcho-browser-text",
+                children: /* @__PURE__ */ jsx12(Marked, {
+                  content: result.content,
+                  words: marked
+                })
+              })
+            ]
+          }, `${result.sessionId}/${result.id}`);
+        })
+      })
+    ]
+  });
+}
+function SearchOutcome({ search, highlight, openSession }) {
+  if (search === undefined) {
+    return /* @__PURE__ */ jsx12(EmptyState4, {
+      title: "Type a query and press Enter",
+      description: "Each search asks Honcho once, so it runs only when you press Enter."
+    });
+  }
+  const { sent, q } = search;
+  if (sent.response === undefined)
+    return /* @__PURE__ */ jsx12("p", {
+      className: "honcho-browser-searching",
+      children: "Searching…"
+    });
+  if ("error" in sent.response) {
+    return /* @__PURE__ */ jsxs11("p", {
+      role: "alert",
+      className: "honcho-browser-status",
+      children: [
+        "The search failed: ",
+        sent.response.error
+      ]
+    });
+  }
+  if (sent.response.data.length === 0 && !sent.loading) {
+    return /* @__PURE__ */ jsx12(EmptyState4, {
+      title: `No results for “${q}”`,
+      description: "Try other words or filters."
+    });
+  }
+  return /* @__PURE__ */ jsx12(SearchResults, {
+    results: sent.response.data,
+    marked: highlight ? q.split(/\s+/u).filter(Boolean) : [],
+    loading: sent.loading,
+    openSession
+  });
+}
+function HighlightToggle({
+  on,
+  set
+}) {
+  return /* @__PURE__ */ jsxs11(Button4, {
+    variant: "ghost",
+    size: "sm",
+    "aria-pressed": on,
+    title: "Mark the query's words in the results",
+    onClick: () => {
+      set(!on);
+    },
+    children: [
+      /* @__PURE__ */ jsx12(Codicon2, {
+        name: "symbol-color",
+        "aria-hidden": "true"
+      }),
+      "Highlight"
+    ]
+  });
+}
+
+// honcho-browser/src/search-page.tsx
+import { jsx as jsx13, jsxs as jsxs12 } from "react/jsx-runtime";
+var HIGHLIGHT = "honcho-browser:search-highlight";
+function searchPath(workspace, peer, view, q) {
+  const { session, scope, from, to, limit = DEFAULT_LIMIT } = view;
+  const params = { workspace, peer, q, session, scope, ...dayRange(from, to), limit };
+  return `/search?${query(params)}`;
+}
+function lastSearch(backend, workspace, peer) {
+  const sent = backend.search.last();
+  if (sent === undefined)
+    return;
+  const params = new URLSearchParams(sent.path.slice(sent.path.indexOf("?") + 1));
+  if (params.get("workspace") !== workspace || params.get("peer") !== peer)
+    return;
+  return { sent, q: params.get("q") ?? "" };
+}
+function SearchPage({
+  backend,
+  workspace,
+  peer,
+  view,
+  change,
+  openSession
+}) {
+  const { store } = backend;
+  useSyncExternalStore2(store.subscribe, store.version);
+  const [highlight, setHighlight] = useStoredFlag(HIGHLIGHT);
+  const known = workspace !== undefined && peer !== undefined;
+  const sessions = usePages(store, backend.sessions, known ? `/sessions?${query({ workspace, peer })}` : "", true);
+  const scopes = useResource(store, backend.scopes, workspace === undefined ? "" : `/scopes?${query({ workspace })}`);
+  const search = lastSearch(backend, workspace, peer);
+  const submit = (next) => {
+    const q = next.q?.trim() ?? "";
+    if (known && q)
+      backend.search.submit(searchPath(workspace, peer, next, q));
+  };
+  return /* @__PURE__ */ jsxs12("div", {
+    className: "honcho-browser-search-page",
+    children: [
+      /* @__PURE__ */ jsxs12("div", {
+        className: "honcho-browser-search-bar",
+        children: [
+          /* @__PURE__ */ jsx13(SearchFilters, {
+            view,
+            sessions: (sessions.items ?? []).map((session) => sessionChoice(session)),
+            scopes: scopes !== undefined && "data" in scopes ? scopes.data : [],
+            type: (q) => {
+              change({ ...view, q: q || undefined }, "replace");
+            },
+            filter: (next) => {
+              change(next, "replace");
+              if (search !== undefined)
+                submit(next);
+            },
+            submit: () => {
+              submit(view);
+            }
+          }),
+          /* @__PURE__ */ jsx13(HighlightToggle, {
+            on: highlight,
+            set: setHighlight
+          })
+        ]
+      }),
+      /* @__PURE__ */ jsx13(SearchOutcome, {
+        search,
+        highlight,
+        openSession
+      })
+    ]
+  });
+}
+
 // honcho-browser/src/sessions-page.tsx
-import { EmptyState as EmptyState5 } from "@hermes/plugin-sdk";
+import { EmptyState as EmptyState6 } from "@hermes/plugin-sdk";
 
 // honcho-browser/src/session-detail.tsx
-import { Button as Button5, EmptyState as EmptyState4, Skeleton as Skeleton3 } from "@hermes/plugin-sdk";
+import { Button as Button5, EmptyState as EmptyState5, Skeleton as Skeleton4 } from "@hermes/plugin-sdk";
 import { useEffect as useEffect3, useRef } from "react";
-import { jsx as jsx13, jsxs as jsxs12, Fragment as Fragment3 } from "react/jsx-runtime";
+import { jsx as jsx14, jsxs as jsxs13, Fragment as Fragment3 } from "react/jsx-runtime";
 var PLACEHOLDER_MESSAGES = 4;
 var SENT2 = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
 function Placeholders2() {
-  return Array.from({ length: PLACEHOLDER_MESSAGES }, (_, index) => /* @__PURE__ */ jsxs12("div", {
+  return Array.from({ length: PLACEHOLDER_MESSAGES }, (_, index) => /* @__PURE__ */ jsxs13("div", {
     "aria-hidden": "true",
     className: "honcho-browser-message",
     children: [
-      /* @__PURE__ */ jsx13(Skeleton3, {
+      /* @__PURE__ */ jsx14(Skeleton4, {
         className: "honcho-browser-skeleton-meta"
       }),
-      /* @__PURE__ */ jsx13(Skeleton3, {
+      /* @__PURE__ */ jsx14(Skeleton4, {
         className: "honcho-browser-skeleton-title"
       })
     ]
@@ -1571,20 +1683,20 @@ function Summaries({ detail }) {
     ["Long summary", detail.long]
   ].flatMap(([label, summary]) => summary === undefined ? [] : [{ label, summary }]);
   if (shown.length === 0) {
-    return /* @__PURE__ */ jsx13(EmptyState4, {
+    return /* @__PURE__ */ jsx14(EmptyState5, {
       title: "No summary yet",
       description: "Honcho has not summarised it."
     });
   }
-  return shown.map(({ label, summary }) => /* @__PURE__ */ jsxs12("section", {
+  return shown.map(({ label, summary }) => /* @__PURE__ */ jsxs13("section", {
     "aria-label": label,
     className: "honcho-browser-block",
     children: [
-      /* @__PURE__ */ jsx13("h3", {
+      /* @__PURE__ */ jsx14("h3", {
         className: "honcho-browser-heading",
         children: label
       }),
-      /* @__PURE__ */ jsx13("p", {
+      /* @__PURE__ */ jsx14("p", {
         className: "honcho-browser-text",
         children: summary
       })
@@ -1592,17 +1704,17 @@ function Summaries({ detail }) {
   }, label));
 }
 function Members({ members }) {
-  return /* @__PURE__ */ jsxs12("section", {
+  return /* @__PURE__ */ jsxs13("section", {
     className: "honcho-browser-block",
     children: [
-      /* @__PURE__ */ jsx13("h3", {
+      /* @__PURE__ */ jsx14("h3", {
         className: "honcho-browser-heading",
         children: "Members"
       }),
-      /* @__PURE__ */ jsx13("ul", {
+      /* @__PURE__ */ jsx14("ul", {
         "aria-label": "Members",
         className: "honcho-browser-members",
-        children: members.map((member) => /* @__PURE__ */ jsx13("li", {
+        children: members.map((member) => /* @__PURE__ */ jsx14("li", {
           children: member
         }, member))
       })
@@ -1615,27 +1727,27 @@ function Message({ message, highlighted }) {
     if (highlighted)
       shown.current?.scrollIntoView({ block: "center" });
   }, [highlighted]);
-  return /* @__PURE__ */ jsxs12("article", {
+  return /* @__PURE__ */ jsxs13("article", {
     ref: shown,
     "data-message": message.id,
     "aria-current": highlighted || undefined,
     className: "honcho-browser-message",
     children: [
-      /* @__PURE__ */ jsxs12("header", {
+      /* @__PURE__ */ jsxs13("header", {
         className: "honcho-browser-row-meta",
         children: [
-          /* @__PURE__ */ jsx13("span", {
+          /* @__PURE__ */ jsx14("span", {
             className: "honcho-browser-row-title",
             children: message.peer
           }),
           " ",
-          /* @__PURE__ */ jsx13("time", {
+          /* @__PURE__ */ jsx14("time", {
             dateTime: message.createdAt,
             children: SENT2.format(new Date(message.createdAt))
           })
         ]
       }),
-      /* @__PURE__ */ jsx13("p", {
+      /* @__PURE__ */ jsx14("p", {
         className: "honcho-browser-text",
         children: message.content
       })
@@ -1654,23 +1766,23 @@ function Messages({
   list,
   message
 }) {
-  return /* @__PURE__ */ jsxs12("section", {
+  return /* @__PURE__ */ jsxs13("section", {
     "aria-label": "Messages",
     "aria-busy": list.loading,
     className: "honcho-browser-messages",
     children: [
-      /* @__PURE__ */ jsx13("h3", {
+      /* @__PURE__ */ jsx14("h3", {
         className: "honcho-browser-heading",
         children: "Messages"
       }),
-      list.items?.length === 0 ? /* @__PURE__ */ jsx13(EmptyState4, {
+      list.items?.length === 0 ? /* @__PURE__ */ jsx14(EmptyState5, {
         title: "No messages"
       }) : undefined,
-      list.items === undefined ? /* @__PURE__ */ jsx13(Placeholders2, {}) : list.items.map((row) => /* @__PURE__ */ jsx13(Message, {
+      list.items === undefined ? /* @__PURE__ */ jsx14(Placeholders2, {}) : list.items.map((row) => /* @__PURE__ */ jsx14(Message, {
         message: row,
         highlighted: row.id === message
       }, row.id)),
-      list.loadMore === undefined ? undefined : /* @__PURE__ */ jsx13(Button5, {
+      list.loadMore === undefined ? undefined : /* @__PURE__ */ jsx14(Button5, {
         variant: "ghost",
         size: "sm",
         className: "honcho-browser-more",
@@ -1692,35 +1804,35 @@ function SessionDetailView({
   useSeek(list, message);
   const detail = list.first?.detail;
   if (list.error !== undefined) {
-    return /* @__PURE__ */ jsx13("p", {
+    return /* @__PURE__ */ jsx14("p", {
       role: "alert",
       className: "honcho-browser-status",
       children: list.error
     });
   }
-  return /* @__PURE__ */ jsxs12("div", {
+  return /* @__PURE__ */ jsxs13("div", {
     className: "honcho-browser-session",
     "aria-busy": !list.current,
     children: [
-      detail === undefined ? undefined : /* @__PURE__ */ jsxs12(Fragment3, {
+      detail === undefined ? undefined : /* @__PURE__ */ jsxs13(Fragment3, {
         children: [
-          /* @__PURE__ */ jsx13("h2", {
+          /* @__PURE__ */ jsx14("h2", {
             className: "honcho-browser-title",
             children: SENT2.format(new Date(detail.createdAt))
           }),
-          /* @__PURE__ */ jsx13("p", {
+          /* @__PURE__ */ jsx14("p", {
             className: "honcho-browser-row-meta",
             children: detail.id
           }),
-          /* @__PURE__ */ jsx13(Summaries, {
+          /* @__PURE__ */ jsx14(Summaries, {
             detail
           }),
-          /* @__PURE__ */ jsx13(Members, {
+          /* @__PURE__ */ jsx14(Members, {
             members: detail.members
           })
         ]
       }),
-      /* @__PURE__ */ jsx13(Messages, {
+      /* @__PURE__ */ jsx14(Messages, {
         list,
         message
       })
@@ -1729,13 +1841,13 @@ function SessionDetailView({
 }
 
 // honcho-browser/src/session-filters.tsx
-import { jsx as jsx14, jsxs as jsxs13 } from "react/jsx-runtime";
+import { jsx as jsx15, jsxs as jsxs14 } from "react/jsx-runtime";
 var ALL_SCOPES = "*";
 function SessionFilters({ view, scopes, change }) {
   const set = (name, value) => {
     change({ ...view, [name]: value || undefined }, "replace");
   };
-  return /* @__PURE__ */ jsxs13(FilterBar, {
+  return /* @__PURE__ */ jsxs14(FilterBar, {
     label: "Session filters",
     searchLabel: "Search sessions",
     placeholder: "Title or summary contains…",
@@ -1745,7 +1857,7 @@ function SessionFilters({ view, scopes, change }) {
     },
     active: Boolean(view.scope ?? view.from ?? view.to),
     children: [
-      /* @__PURE__ */ jsx14(Picker, {
+      /* @__PURE__ */ jsx15(Picker, {
         label: "Scope",
         value: view.scope ?? ALL_SCOPES,
         choices: [
@@ -1756,7 +1868,7 @@ function SessionFilters({ view, scopes, change }) {
           set("scope", scope === ALL_SCOPES ? "" : scope);
         }
       }),
-      /* @__PURE__ */ jsx14(DateRange, {
+      /* @__PURE__ */ jsx15(DateRange, {
         from: view.from,
         to: view.to,
         set
@@ -1767,7 +1879,7 @@ function SessionFilters({ view, scopes, change }) {
 
 // honcho-browser/src/session-rows.tsx
 import { useEffect as useEffect4, useSyncExternalStore as useSyncExternalStore3 } from "react";
-import { jsx as jsx15, jsxs as jsxs14 } from "react/jsx-runtime";
+import { jsx as jsx16, jsxs as jsxs15 } from "react/jsx-runtime";
 var SUMMARY_BATCH = 50;
 var START = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
 function summaryPaths(workspace, sessions) {
@@ -1804,8 +1916,8 @@ function useSummaries(backend, workspace, sessions) {
 }
 function Row({ session, summary, selected, pick }) {
   const start = START.format(new Date(session.createdAt));
-  return /* @__PURE__ */ jsx15("li", {
-    children: /* @__PURE__ */ jsxs14("button", {
+  return /* @__PURE__ */ jsx16("li", {
+    children: /* @__PURE__ */ jsxs15("button", {
       type: "button",
       className: "honcho-browser-row",
       "aria-current": selected || undefined,
@@ -1814,20 +1926,20 @@ function Row({ session, summary, selected, pick }) {
         pick(session.id);
       },
       children: [
-        /* @__PURE__ */ jsxs14("span", {
+        /* @__PURE__ */ jsxs15("span", {
           className: "honcho-browser-row-head",
           children: [
-            /* @__PURE__ */ jsx15("span", {
+            /* @__PURE__ */ jsx16("span", {
               className: "honcho-browser-row-title",
               children: session.title ?? start
             }),
-            session.title === undefined ? undefined : /* @__PURE__ */ jsx15("span", {
+            session.title === undefined ? undefined : /* @__PURE__ */ jsx16("span", {
               className: "honcho-browser-row-date",
               children: start
             })
           ]
         }),
-        summary === undefined ? undefined : /* @__PURE__ */ jsx15("span", {
+        summary === undefined ? undefined : /* @__PURE__ */ jsx16("span", {
           className: "honcho-browser-row-summary",
           children: summary
         })
@@ -1843,7 +1955,7 @@ function SessionRows({
   pick
 }) {
   const summaries = useSummaries(backend, workspace ?? "", workspace === undefined ? [] : sessions);
-  return sessions.map((session) => /* @__PURE__ */ jsx15(Row, {
+  return sessions.map((session) => /* @__PURE__ */ jsx16(Row, {
     session,
     summary: summaries.get(session.id),
     selected: session.id === selected,
@@ -1857,12 +1969,12 @@ function SessionList({
   view,
   change
 }) {
-  return /* @__PURE__ */ jsx15(RowList, {
+  return /* @__PURE__ */ jsx16(RowList, {
     label: "Sessions",
     list,
     filtered: Boolean(view.scope ?? view.from ?? view.to ?? view.q),
     empty: { filtered: "No sessions match these filters", unfiltered: "No sessions yet" },
-    children: list.items === undefined ? undefined : /* @__PURE__ */ jsx15(SessionRows, {
+    children: list.items === undefined ? undefined : /* @__PURE__ */ jsx16(SessionRows, {
       backend,
       workspace,
       sessions: list.items,
@@ -1875,7 +1987,7 @@ function SessionList({
 }
 
 // honcho-browser/src/sessions-page.tsx
-import { jsx as jsx16, jsxs as jsxs15, Fragment as Fragment4 } from "react/jsx-runtime";
+import { jsx as jsx17, jsxs as jsxs16, Fragment as Fragment4 } from "react/jsx-runtime";
 function sessionsPath(workspace, peer, view, epoch) {
   if (workspace === undefined || peer === undefined)
     return "";
@@ -1893,18 +2005,18 @@ function SessionsPage({
   const scopes = useResource(backend.store, backend.scopes, workspace === undefined ? "" : `/scopes?${query({ workspace })}`);
   const path = sessionsPath(workspace, peer, view, backend.store.epoch());
   const list = usePages(backend.store, backend.sessions, path);
-  return /* @__PURE__ */ jsxs15(Split, {
+  return /* @__PURE__ */ jsxs16(Split, {
     sidebar: "Sessions sidebar",
     detail: "Session",
     children: [
-      /* @__PURE__ */ jsxs15(Fragment4, {
+      /* @__PURE__ */ jsxs16(Fragment4, {
         children: [
-          /* @__PURE__ */ jsx16(SessionFilters, {
+          /* @__PURE__ */ jsx17(SessionFilters, {
             view,
             scopes: scopes !== undefined && "data" in scopes ? scopes.data : [],
             change
           }),
-          /* @__PURE__ */ jsx16(SessionList, {
+          /* @__PURE__ */ jsx17(SessionList, {
             backend,
             workspace,
             list,
@@ -1913,10 +2025,10 @@ function SessionsPage({
           })
         ]
       }),
-      view.session === undefined || workspace === undefined ? /* @__PURE__ */ jsx16(EmptyState5, {
+      view.session === undefined || workspace === undefined ? /* @__PURE__ */ jsx17(EmptyState6, {
         title: "No session selected",
         description: "Pick a session to read it."
-      }) : /* @__PURE__ */ jsx16(SessionDetailView, {
+      }) : /* @__PURE__ */ jsx17(SessionDetailView, {
         backend,
         workspace,
         session: view.session,
@@ -1926,11 +2038,11 @@ function SessionsPage({
   });
 }
 
-// honcho-browser/src/memory-page.tsx
-import { jsx as jsx17, jsxs as jsxs16 } from "react/jsx-runtime";
+// honcho-browser/src/tab-body.tsx
+import { jsx as jsx18 } from "react/jsx-runtime";
 function TabBody({ backend, scope, location, go }) {
   if (scope.error !== undefined) {
-    return /* @__PURE__ */ jsx17("p", {
+    return /* @__PURE__ */ jsx18("p", {
       role: "alert",
       className: "honcho-browser-status",
       children: scope.error
@@ -1940,8 +2052,15 @@ function TabBody({ backend, scope, location, go }) {
   const openSession = (session, message) => {
     go({ ...location, workspace, peer, tab: "sessions", sessions: { session, message } });
   };
+  if (location.tab === "profile") {
+    return /* @__PURE__ */ jsx18(ProfilePage, {
+      backend,
+      workspace: scope.workspace,
+      peer: scope.peer
+    });
+  }
   if (location.tab === "sessions") {
-    return /* @__PURE__ */ jsx17(SessionsPage, {
+    return /* @__PURE__ */ jsx18(SessionsPage, {
       backend,
       workspace: scope.workspace,
       peer: scope.peer,
@@ -1952,7 +2071,7 @@ function TabBody({ backend, scope, location, go }) {
     });
   }
   if (location.tab === "conclusions") {
-    return /* @__PURE__ */ jsx17(ConclusionsPage, {
+    return /* @__PURE__ */ jsx18(ConclusionsPage, {
       backend,
       workspace: scope.workspace,
       peer: scope.peer,
@@ -1964,7 +2083,7 @@ function TabBody({ backend, scope, location, go }) {
     });
   }
   if (location.tab === "search") {
-    return /* @__PURE__ */ jsx17(SearchPage, {
+    return /* @__PURE__ */ jsx18(SearchPage, {
       backend,
       workspace: scope.workspace,
       peer: scope.peer,
@@ -1975,42 +2094,45 @@ function TabBody({ backend, scope, location, go }) {
       openSession
     });
   }
-  return /* @__PURE__ */ jsx17(EmptyState6, {
+  return /* @__PURE__ */ jsx18(EmptyState7, {
     title: "Coming soon",
     description: `${TAB_LABELS[location.tab]} is not built yet.`
   });
 }
+
+// honcho-browser/src/memory-page.tsx
+import { jsx as jsx19, jsxs as jsxs17 } from "react/jsx-runtime";
 function MemoryPage({ rest }) {
   const backend = backendFor(rest);
   const [location, go] = useMemoryLocation();
   const scope = useScope(backend, location, go);
-  return /* @__PURE__ */ jsxs16("section", {
+  return /* @__PURE__ */ jsxs17("section", {
     "aria-label": "Memory",
     className: "honcho-browser",
     "data-page-surface": "",
     children: [
-      /* @__PURE__ */ jsxs16("header", {
+      /* @__PURE__ */ jsxs17("header", {
         className: "honcho-browser-header",
         children: [
-          /* @__PURE__ */ jsx17(PageTabs, {
+          /* @__PURE__ */ jsx19(PageTabs, {
             value: location.tab,
             onChange: (tab) => {
               go({ ...location, tab });
             }
           }),
-          /* @__PURE__ */ jsxs16("div", {
+          /* @__PURE__ */ jsxs17("div", {
             className: "honcho-browser-actions",
             children: [
-              /* @__PURE__ */ jsx17(ScopeBar, {
+              /* @__PURE__ */ jsx19(ScopeBar, {
                 ...scope.bar
               }),
-              /* @__PURE__ */ jsx17(Button6, {
+              /* @__PURE__ */ jsx19(Button6, {
                 variant: "ghost",
                 size: "sm",
                 "aria-label": "Refresh",
                 title: "Refresh",
                 onClick: backend.store.refresh,
-                children: /* @__PURE__ */ jsx17(Codicon3, {
+                children: /* @__PURE__ */ jsx19(Codicon3, {
                   name: "refresh",
                   "aria-hidden": "true"
                 })
@@ -2019,11 +2141,11 @@ function MemoryPage({ rest }) {
           })
         ]
       }),
-      /* @__PURE__ */ jsx17("section", {
+      /* @__PURE__ */ jsx19("section", {
         role: "tabpanel",
         "aria-label": TAB_LABELS[location.tab],
         className: "honcho-browser-body",
-        children: /* @__PURE__ */ jsx17(TabBody, {
+        children: /* @__PURE__ */ jsx19(TabBody, {
           backend,
           scope,
           location,
@@ -2077,6 +2199,7 @@ button.honcho-browser-row:hover{background:var(--portal-surface-row-hover,var(--
 .honcho-browser-title{margin:0;font-size:1.125rem;font-weight:var(--portal-weight-medium,500)}
 .honcho-browser-block{display:flex;flex-direction:column;gap:.375rem}
 .honcho-browser-heading{margin:0;color:var(--portal-text-secondary,var(--ui-text-secondary));font-size:var(--portal-type-meta-size,.75rem);font-weight:var(--portal-weight-medium,500);text-transform:uppercase;letter-spacing:.04em}
+.honcho-browser-facts{display:flex;flex-direction:column;gap:.25rem;margin:0;padding-inline-start:1.25rem;list-style:disc}
 .honcho-browser-text{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
 .honcho-browser-members{display:flex;flex-wrap:wrap;gap:.5rem;margin:0;padding:0;list-style:none}
 .honcho-browser-messages{display:flex;flex-direction:column;gap:.25rem}
@@ -2107,7 +2230,7 @@ button.honcho-browser-row:hover{background:var(--portal-surface-row-hover,var(--
 `;
 
 // honcho-browser/src/plugin.tsx
-import { jsx as jsx18 } from "react/jsx-runtime";
+import { jsx as jsx20 } from "react/jsx-runtime";
 var plugin = {
   id: "honcho-browser",
   name: "Memory",
@@ -2124,7 +2247,7 @@ var plugin = {
         id: "page",
         area: ROUTES_AREA,
         data: { path: MEMORY_PATH },
-        render: () => /* @__PURE__ */ jsx18(MemoryPage, {
+        render: () => /* @__PURE__ */ jsx20(MemoryPage, {
           rest: ctx.rest
         })
       },

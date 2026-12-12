@@ -300,3 +300,29 @@ export function parseSearchResults(data: unknown): readonly SearchResult[] {
     return { id, peer, content, createdAt, sessionId, title: optionalText(field(entry, 'title')) }
   })
 }
+
+/** A peer's profile: the facts of its own card and its rendered representation, each maybe empty. */
+export interface Profile {
+  readonly card: readonly string[]
+  readonly representation: string
+}
+
+/**
+ * Reads `/profile`'s response.
+ * @param data - The response's parsed JSON.
+ * @returns The card's facts and the representation's text.
+ * @throws {TypeError} When a fact or the representation is not text.
+ */
+export function parseProfile(data: unknown): Profile {
+  const representation = field(data, 'representation')
+  if (typeof representation !== 'string') {
+    throw new TypeError('The backend sent a malformed representation.')
+  }
+  return {
+    card: list(data, 'card').map((fact) => {
+      if (typeof fact !== 'string') throw new TypeError('The backend sent a malformed card.')
+      return fact
+    }),
+    representation,
+  }
+}

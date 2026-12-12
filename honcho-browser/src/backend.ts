@@ -4,6 +4,7 @@ import {
   parseConclusionDetail,
   parseConclusions,
   parsePeers,
+  parseProfile,
   parseScopes,
   parseSearchResults,
   parseSessionPage,
@@ -16,6 +17,7 @@ import type {
   ConclusionRow,
   Page,
   SearchResult,
+  Profile,
   SessionPage,
   SessionRow,
   Workspace,
@@ -93,6 +95,8 @@ export interface Backend {
   readonly conclusion: Resource<ConclusionDetail>
   /** The Search page's last message search. */
   readonly search: Submission<readonly SearchResult[]>
+  /** A peer's own card and its representation. */
+  readonly profile: Resource<Profile>
 }
 
 interface MutableStore extends Store {
@@ -237,5 +241,6 @@ function createBackend(rest: Rest): Backend {
     conclusions: resource(store, rest, parseConclusions),
     conclusion: resource(store, rest, parseConclusionDetail),
     search: submission(store, rest, parseSearchResults),
+    profile: resource(store, rest, parseProfile),
   }
 }
