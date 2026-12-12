@@ -1,4 +1,4 @@
-import { Input } from '@hermes/plugin-sdk'
+import { RowList, SearchInput } from '@hermes-plugins/ui'
 import { useState } from 'react'
 import type { ReactNode } from 'react'
 
@@ -29,20 +29,17 @@ export function FileBrowser({
   const searching = query.trim() !== ''
   const rows = fileRows(files, folder, query)
   return (
-    <nav aria-label="Wiki files" className="wiki-browser-files">
-      <Input
-        type="search"
-        aria-label="Find a wiki file"
+    <>
+      <SearchInput
+        label="Find a wiki file"
         placeholder="Find a file…"
         value={query}
-        onChange={(event) => {
-          setQuery(event.target.value)
-        }}
+        change={setQuery}
       />
       {!searching && folder && (
         <button
           type="button"
-          className="wiki-browser-row"
+          className="ui-row"
           onClick={() => {
             setFolder(parentFolder(folder))
           }}
@@ -50,14 +47,17 @@ export function FileBrowser({
           ↑ Parent folder
         </button>
       )}
-      {rows.length === 0 && <p className="wiki-browser-muted">No files found.</p>}
-      <ul className="wiki-browser-list">
+      <RowList
+        label="Files"
+        list={{ items: rows, loading: false, error: undefined, loadMore: undefined }}
+        emptyTitle="No files found."
+      >
         {rows.map((row) => (
           <li key={row.path}>
             <button
               type="button"
               aria-current={row.path === selected ? 'true' : undefined}
-              className="wiki-browser-row"
+              className="ui-row wiki-browser-file"
               onClick={() => {
                 if (row.folder) setFolder(row.path)
                 else select(row.path)
@@ -67,7 +67,7 @@ export function FileBrowser({
             </button>
           </li>
         ))}
-      </ul>
-    </nav>
+      </RowList>
+    </>
   )
 }

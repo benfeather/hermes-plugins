@@ -1,3 +1,5 @@
+import { Button, EmptyState } from '@hermes/plugin-sdk'
+import { ErrorMessage } from '@hermes-plugins/ui'
 import type { ReactNode } from 'react'
 
 import type { WikiResponse } from './wiki-request.ts'
@@ -25,7 +27,7 @@ export interface NoteViewProps {
 }
 
 function NoteStatus({ note }: Pick<NoteViewProps, 'note'>): ReactNode {
-  if (note !== undefined && 'error' in note) return <p role="alert">{note.error}</p>
+  if (note !== undefined && 'error' in note) return <ErrorMessage>{note.error}</ErrorMessage>
   return <p role="status">Loading note…</p>
 }
 
@@ -36,33 +38,24 @@ function NoteStatus({ note }: Pick<NoteViewProps, 'note'>): ReactNode {
  */
 export function NoteView({ note, selected, files, openNote }: NoteViewProps): ReactNode {
   if (selected === undefined) {
-    return (
-      <article aria-label="Wiki note" className="wiki-browser-note">
-        <p>There are no committed Markdown files in this vault yet.</p>
-      </article>
-    )
+    return <EmptyState title="There are no committed Markdown files in this vault yet." />
   }
+  if (note === undefined || 'error' in note) return <NoteStatus note={note} />
   return (
-    <article aria-label="Wiki note" className="wiki-browser-note">
-      {note !== undefined && 'data' in note ? (
-        <div className="wiki-browser-note-body">
-          <div className="wiki-browser-note-bar">
-            <span className="wiki-browser-path">{selected}</span>
-            <button
-              type="button"
-              className="wiki-browser-control"
-              onClick={() => {
-                downloadMarkdown(selected, note.data)
-              }}
-            >
-              Download Markdown
-            </button>
-          </div>
-          <WikiMarkdown markdown={note.data} current={selected} files={files} openNote={openNote} />
-        </div>
-      ) : (
-        <NoteStatus note={note} />
-      )}
-    </article>
+    <div className="wiki-browser-note-body">
+      <div className="wiki-browser-note-bar">
+        <span className="wiki-browser-path">{selected}</span>
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() => {
+            downloadMarkdown(selected, note.data)
+          }}
+        >
+          Download Markdown
+        </Button>
+      </div>
+      <WikiMarkdown markdown={note.data} current={selected} files={files} openNote={openNote} />
+    </div>
   )
 }

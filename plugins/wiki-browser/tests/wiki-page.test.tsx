@@ -16,6 +16,13 @@ const files = (): Promise<HTMLElement> => screen.findByRole('navigation', { name
 const note = (): Promise<HTMLElement> => screen.findByTestId('markdown')
 
 describe(WikiPage, () => {
+  it('opens on a top bar titled Wiki, with its refresh button', () => {
+    render(<WikiPage rest={fakeWiki(vault).rest} />)
+    const bar = within(screen.getByRole('banner'))
+    expect(bar.getByRole('heading', { level: 1 }).textContent).toBe('Wiki')
+    expect(bar.getByRole('button', { name: 'Refresh' })).toBeInstanceOf(HTMLElement)
+  })
+
   it("opens the vault's index first, without its frontmatter", async () => {
     render(<WikiPage rest={fakeWiki(vault).rest} />)
     expect(screen.getByRole('status')).toHaveProperty('textContent', 'Loading wiki…')

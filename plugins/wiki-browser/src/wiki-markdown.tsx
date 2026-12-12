@@ -27,7 +27,7 @@ function NoteLink({ href, children }: MarkdownLinkProps): ReactNode {
   return (
     <button
       type="button"
-      className="wiki-browser-link"
+      className="ui-markdown-link wiki-browser-link"
       onClick={() => {
         openNote(note)
       }}

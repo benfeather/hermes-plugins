@@ -1,3 +1,4 @@
+import { ErrorMessage, RefreshButton, SidebarLayout, TopBar } from '@hermes-plugins/ui'
 import { useState } from 'react'
 import type { ReactNode } from 'react'
 
@@ -28,13 +29,8 @@ function notePath(selected: string | undefined): string {
 }
 
 function ListingStatus({ listing }: { listing: WikiResponse<unknown> | undefined }): ReactNode {
-  if (listing !== undefined && 'error' in listing) {
-    return (
-      <p role="alert" className="wiki-browser-status">
-        {listing.error}
-      </p>
-    )
-  }
+  if (listing !== undefined && 'error' in listing)
+    return <ErrorMessage>{listing.error}</ErrorMessage>
   return (
     <p role="status" className="wiki-browser-status">
       Loading wiki…
@@ -71,7 +67,7 @@ function Vault({ rest, files, refresh, navigation }: VaultProps): ReactNode {
   const selected = chooseNote(selection, files)
   const note = useWikiRequest(rest, notePath(selected), refresh, parseNote)
   return (
-    <div className="wiki-browser-body">
+    <SidebarLayout sidebar="Wiki files" detail="Wiki note">
       <FileBrowser
         files={files}
         selected={selected}
@@ -80,7 +76,7 @@ function Vault({ rest, files, refresh, navigation }: VaultProps): ReactNode {
         setFolder={setFolder}
       />
       <NoteView key={selected} note={note} selected={selected} files={files} openNote={openNote} />
-    </div>
+    </SidebarLayout>
   )
 }
 
@@ -97,7 +93,7 @@ function Listing({ rest, listing, refresh, navigation }: ListingProps): ReactNod
 }
 
 /**
- * The wiki page: the vault's file list beside the selected note.
+ * The wiki page: a top bar over the vault's file list beside the selected note.
  * @param props - The Webapp's fetch for the plugin's backend.
  * @returns The page.
  */
@@ -106,20 +102,17 @@ export function WikiPage({ rest }: WikiPageProps): ReactNode {
   const listing = useWikiRequest(rest, '/files', refresh, parseListing)
   const navigation = useNavigation()
   return (
-    <section className="wiki-browser">
-      <header className="wiki-browser-header">
-        <h1 className="wiki-browser-title">Wiki</h1>
-        <button
-          type="button"
-          className="wiki-browser-control"
-          onClick={() => {
+    <section aria-label="Wiki" className="wiki-browser" data-page-surface="">
+      <TopBar title="Wiki">
+        <RefreshButton
+          refresh={() => {
             setRefresh((value) => value + 1)
           }}
-        >
-          Refresh
-        </button>
-      </header>
-      <Listing rest={rest} listing={listing} refresh={refresh} navigation={navigation} />
+        />
+      </TopBar>
+      <div className="wiki-browser-body">
+        <Listing rest={rest} listing={listing} refresh={refresh} navigation={navigation} />
+      </div>
     </section>
   )
 }
