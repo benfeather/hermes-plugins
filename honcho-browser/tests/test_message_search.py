@@ -35,9 +35,7 @@ class MessageSearchTest(RoutesCase):
     def search(self, **fields: object) -> dict[str, object]:
         """`/search` for sam in the configured workspace, with `fields`."""
         key = self.workspace_key()
-        query = MessageSearchQuery(
-            workspace=key, peer="sam", q="sourdough", limit=25
-        )
+        query = MessageSearchQuery(workspace=key, peer="sam", q="sourdough", limit=25)
         with self.environment():
             return body(routes.find_messages(query.model_copy(update=fields)))
 
@@ -105,7 +103,9 @@ class MessageSearchTest(RoutesCase):
             200,
             {"items": [{"id": "lisbon"}], "next_page": None},
         )
-        self.assertEqual(self.search(scope="sam-laptop", session="bread")["messages"], [])
+        self.assertEqual(
+            self.search(scope="sam-laptop", session="bread")["messages"], []
+        )
         self.assertNotIn(SAM_SEARCH, [r.path for r in self.honcho.requests])
 
     def test_reads_the_result_count_from_the_query_string_within_honchos_bounds(

@@ -14,6 +14,7 @@ from .honcho import created_between, post_records, segment
 from .search import scope_members
 from .titles import session_titles
 
+
 class MessageSearchQuery(BaseModel):
     """`/search`'s query: the workspace and peer, the text, and the Search page's filters."""
 
