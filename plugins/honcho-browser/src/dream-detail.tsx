@@ -1,9 +1,9 @@
 import { Button, EmptyState } from '@hermes/plugin-sdk'
+import { DetailPlaceholder } from '@hermes-plugins/ui'
 import type { ReactNode } from 'react'
 
 import type { DreamConclusion, DreamDetail, RemovedConclusion } from './api.ts'
 import type { Backend } from './backend.ts'
-import { DetailPlaceholder } from './detail-status.tsx'
 import { typeLabel } from './dream-filters.tsx'
 import { useDetail } from './request.ts'
 import { DATE_TIME } from './dates.ts'
@@ -51,7 +51,7 @@ function Conclusion({
     return (
       <button
         type="button"
-        className="honcho-browser-row"
+        className="ui-row"
         onClick={() => {
           links.openConclusion(id)
         }}
@@ -62,7 +62,7 @@ function Conclusion({
     )
   }
   return (
-    <div className="honcho-browser-row">
+    <div className="ui-row">
       <Badges level={level} status={status} />
       <span className="honcho-browser-text">{content ?? UNAVAILABLE}</span>
       {removedInRun === undefined ? undefined : (
@@ -94,12 +94,12 @@ function Created({
       {created.length === 0 ? (
         <EmptyState title="No conclusions created" />
       ) : (
-        <ul className="honcho-browser-rows">
+        <ul className="ui-rows">
           {created.map(({ conclusion, premises }) => (
             <li key={conclusion.id}>
               <Conclusion conclusion={conclusion} links={links} />
               {premises.length === 0 ? undefined : (
-                <ul aria-label="Premises" className="honcho-browser-rows honcho-browser-premises">
+                <ul aria-label="Premises" className="ui-rows honcho-browser-premises">
                   {premises.map((premise) => (
                     <li key={premise.id}>
                       <Conclusion conclusion={premise} links={links} />
@@ -126,9 +126,9 @@ function Removed({
   return (
     <section aria-label="Removed" className="honcho-browser-block">
       <h3 className="honcho-browser-heading">Removed</h3>
-      <ul className="honcho-browser-rows">
+      <ul className="ui-rows">
         {removed.map(({ id, content, level, replacedBy }) => (
-          <li key={id} className="honcho-browser-row">
+          <li key={id} className="ui-row">
             <Badges level={level} status="removed" />
             <span className="honcho-browser-text">{content}</span>
             {replacedBy === undefined ? undefined : (

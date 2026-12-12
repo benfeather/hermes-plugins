@@ -1,3 +1,4 @@
+import { RowList } from '@hermes-plugins/ui'
 import { useEffect, useSyncExternalStore } from 'react'
 import type { ReactNode } from 'react'
 
@@ -6,7 +7,6 @@ import type { Backend } from './backend.ts'
 import type { HistoryMode, SessionsView } from './location.ts'
 import { dataOf } from './request.ts'
 import type { PagedList } from './request.ts'
-import { RowList } from './row-list.tsx'
 import { DATE_TIME } from './dates.ts'
 
 /** How many sessions' summaries one request asks for, within the backend's `/summaries` limit. */
@@ -66,7 +66,7 @@ function Row({ session, summary, selected, pick }: RowProps): ReactNode {
     <li>
       <button
         type="button"
-        className="honcho-browser-row"
+        className="ui-row"
         aria-current={selected || undefined}
         data-session={session.id}
         onClick={() => {
@@ -127,12 +127,12 @@ export function SessionList({
   view,
   change,
 }: SessionListProps): ReactNode {
+  const filtered = Boolean(view.scope ?? view.from ?? view.to ?? view.q)
   return (
     <RowList
       label="Sessions"
       list={list}
-      filtered={Boolean(view.scope ?? view.from ?? view.to ?? view.q)}
-      empty={{ filtered: 'No sessions match these filters', unfiltered: 'No sessions yet' }}
+      emptyTitle={filtered ? 'No sessions match these filters' : 'No sessions yet'}
     >
       {list.items === undefined ? undefined : (
         <SessionRows

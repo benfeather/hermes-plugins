@@ -1,4 +1,5 @@
 import { Button, Codicon, EmptyState } from '@hermes/plugin-sdk'
+import { ErrorMessage } from '@hermes-plugins/ui'
 import type { ReactNode } from 'react'
 
 import type { SearchResult } from './api.ts'
@@ -108,11 +109,7 @@ export function SearchOutcome({ search, highlight, openSession }: SearchOutcomeP
   const { sent, q } = search
   if (sent.response === undefined) return <p className="honcho-browser-searching">Searching…</p>
   if ('error' in sent.response) {
-    return (
-      <p role="alert" className="honcho-browser-status">
-        The search failed: {sent.response.error}
-      </p>
-    )
+    return <ErrorMessage>The search failed: {sent.response.error}</ErrorMessage>
   }
   if (sent.response.data.length === 0 && !sent.loading) {
     return <EmptyState title={`No results for “${q}”`} description="Try other words or filters." />

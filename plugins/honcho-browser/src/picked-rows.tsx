@@ -1,7 +1,7 @@
+import { RowList } from '@hermes-plugins/ui'
 import type { ReactNode } from 'react'
 
 import type { PagedList } from './request.ts'
-import { RowList } from './row-list.tsx'
 
 /** What one row shows: a badge, its peers and date on one line, and a body below them. */
 export interface RowParts {
@@ -42,14 +42,14 @@ export function PickedRows<T extends { readonly id: string }>({
   row,
 }: PickedRowsProps<T>): ReactNode {
   return (
-    <RowList label={label} list={list} filtered={filtered} empty={empty}>
+    <RowList label={label} list={list} emptyTitle={filtered ? empty.filtered : empty.unfiltered}>
       {list.items?.map((item) => {
         const { badge, peers, date, body } = row(item)
         return (
           <li key={item.id}>
             <button
               type="button"
-              className="honcho-browser-row"
+              className="ui-row"
               aria-current={item.id === selected || undefined}
               {...{ [`data-${kind}`]: item.id }}
               onClick={() => {

@@ -108,7 +108,7 @@ export function SearchPage({
         <HighlightToggle on={highlight} set={setHighlight} />
       </div>
       {filtersChanged && (
-        <p role="status" className="honcho-browser-status">
+        <p role="status" className="ui-status">
           Filters changed: press Enter to search again.
         </p>
       )}

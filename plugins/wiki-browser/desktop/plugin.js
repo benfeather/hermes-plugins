@@ -54,6 +54,11 @@ function Markdown({ children, localLink = LinkText }) {
     children
   });
 }
+// packages/ui/src/row-list.tsx
+import { Button, EmptyState } from "@hermes/plugin-sdk";
+
+// packages/ui/src/states.tsx
+import { Skeleton } from "@hermes/plugin-sdk";
 // packages/ui/src/markdown-rules.ts
 var brand = "var(--portal-text-brand,var(--ui-accent))";
 var markdownRules = [
@@ -67,10 +72,94 @@ var markdownRules = [
   ]
 ];
 
+// packages/ui/src/page-tabs-rules.ts
+var divider = "var(--portal-stroke-divider,var(--ui-stroke-secondary))";
+var pageTabsRules = [
+  [".portal-page-tabs", `display:flex;border-bottom:1px solid ${divider}`, "fallback"],
+  [".portal-page-tabs-list", "display:flex;gap:1.5rem", "fallback"],
+  [
+    ".portal-page-tabs-list>[role=tab]",
+    "height:3rem;padding:0;border:0;border-bottom:2px solid transparent;margin-bottom:-1px;background:none;color:var(--portal-tab-ink,var(--ui-text-secondary));font:inherit;cursor:pointer",
+    "fallback"
+  ],
+  [
+    ".portal-page-tabs-list>[aria-selected=true]",
+    "border-bottom-color:currentColor;color:var(--portal-tab-ink-active,var(--ui-text-primary));font-weight:var(--portal-weight-medium,500)",
+    "fallback"
+  ],
+  [".portal-page-tab-content", "display:inline-flex;gap:.375rem", "fallback"],
+  [".portal-page-tab-label", "white-space:nowrap", "fallback"]
+];
+
+// packages/ui/src/row-list-rules.ts
+var selected = "var(--portal-surface-selected,var(--ui-row-active-background))";
+var rowListRules = [
+  [".ui-rows", "display:flex;flex-direction:column;gap:1px;margin:0;padding:0;list-style:none"],
+  [
+    ".ui-rows[aria-busy=true]>li>button",
+    "opacity:.6;transition:opacity var(--portal-motion-base,.2s)"
+  ],
+  [
+    ".ui-row",
+    "display:flex;flex-direction:column;gap:.25rem;width:100%;padding:.5rem .625rem;border:0;border-radius:var(--portal-radius-control,.375rem);background:none;color:inherit;font:inherit;text-align:left"
+  ],
+  ["button.ui-row", "cursor:pointer"],
+  [
+    "button.ui-row:hover",
+    "background:var(--portal-surface-row-hover,var(--ui-row-hover-background))"
+  ],
+  [".ui-row[aria-current=true]", `background:${selected}`],
+  [".ui-load-more", "align-self:center;margin:.25rem 0"]
+];
+
+// packages/ui/src/sidebar-layout-rules.ts
+var sidebarLayoutRules = [
+  [
+    ".ui-sidebar-layout",
+    "display:grid;grid-template-columns:minmax(16rem,22rem) minmax(0,1fr);height:100%;min-height:0"
+  ],
+  [
+    ".ui-sidebar",
+    "display:flex;flex-direction:column;gap:.5rem;min-height:0;overflow:auto;padding:.75rem .5rem;border-right:1px solid var(--ui-stroke-secondary)"
+  ],
+  [".ui-detail", "min-width:0;overflow:auto;padding:1rem 1.5rem"]
+];
+
+// packages/ui/src/states-rules.ts
+var statesRules = [
+  [".ui-status", "margin:0;padding:1rem 0;color:var(--portal-text-danger,var(--ui-red))"],
+  [
+    ".ui-placeholder",
+    "display:flex;flex-direction:column;gap:1.25rem;max-width:56rem;opacity:.6;transition:opacity var(--portal-motion-base,.2s)"
+  ],
+  [".ui-skeleton-title", "height:.875rem;width:70%;margin-block:.0625rem"],
+  [".ui-skeleton-meta", "height:.625rem;width:55%;margin-block:.0625rem"]
+];
+
+// packages/ui/src/top-bar-rules.ts
+var topBarRules = [
+  [
+    ".ui-top-bar",
+    "display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:0 1rem;padding:0 1rem;border-bottom:1px solid var(--portal-stroke-divider,var(--ui-stroke-secondary))"
+  ],
+  [".ui-top-bar .portal-page-tabs", "border-bottom:0"],
+  [
+    ".ui-top-bar-controls",
+    "display:flex;flex-wrap:wrap;align-items:center;gap:.5rem;padding-block:.5rem"
+  ]
+];
+
 // packages/ui/src/styles.ts
-var ruleGroups = [markdownRules];
+var ruleGroups = [
+  markdownRules,
+  pageTabsRules,
+  rowListRules,
+  sidebarLayoutRules,
+  statesRules,
+  topBarRules
+];
 function uiStyles(rootClass) {
-  return ruleGroups.flat().map(([selector, declarations]) => `${rootClass} ${selector}{${declarations}}`).join(`
+  return ruleGroups.flat().map(([selector, declarations, weight]) => weight === "fallback" ? `:where(${rootClass}) :where(${selector}){${declarations}}` : `${rootClass} ${selector}{${declarations}}`).join(`
 `);
 }
 // plugins/wiki-browser/src/styles.ts

@@ -1,3 +1,4 @@
+import { SidebarLayout } from '@hermes-plugins/ui'
 import type { ReactNode } from 'react'
 
 import type { Backend } from './backend.ts'
@@ -8,7 +9,6 @@ import type { ConclusionsView, HistoryMode, Scope } from './location.ts'
 import { dayRange, query, searchParams } from './paths.ts'
 import { usePages } from './request.ts'
 import { sessionChoice } from './session-choice.ts'
-import { Split } from './split.tsx'
 
 /** The Conclusions page's scope, view, and what changing the view does. */
 export interface ConclusionsPageProps {
@@ -54,7 +54,7 @@ export function ConclusionsPage({
   const path = scope === undefined ? '' : conclusionsPath(scope, view, store.epoch())
   const list = usePages(store, backend.conclusions, path)
   return (
-    <Split sidebar="Conclusions sidebar" detail="Conclusion">
+    <SidebarLayout sidebar="Conclusions sidebar" detail="Conclusion">
       <>
         <ConclusionFilters
           view={view}
@@ -73,6 +73,6 @@ export function ConclusionsPage({
         }}
         openSession={openSession}
       />
-    </Split>
+    </SidebarLayout>
   )
 }
