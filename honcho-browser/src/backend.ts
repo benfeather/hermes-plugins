@@ -4,6 +4,7 @@ import {
   parseConclusionDetail,
   parseConclusions,
   parsePeers,
+  parseProfile,
   parseScopes,
   parseSessionPage,
   parseSessions,
@@ -14,6 +15,7 @@ import type {
   ConclusionDetail,
   ConclusionRow,
   Page,
+  Profile,
   SessionPage,
   SessionRow,
   Workspace,
@@ -72,6 +74,8 @@ export interface Backend {
   readonly conclusions: Resource<Page<ConclusionRow>>
   /** A conclusion with its premises and the messages they cite. */
   readonly conclusion: Resource<ConclusionDetail>
+  /** A peer's own card and its representation. */
+  readonly profile: Resource<Profile>
 }
 
 interface MutableStore extends Store {
@@ -185,5 +189,6 @@ function createBackend(rest: Rest): Backend {
     session: resource(store, rest, parseSessionPage),
     conclusions: resource(store, rest, parseConclusions),
     conclusion: resource(store, rest, parseConclusionDetail),
+    profile: resource(store, rest, parseProfile),
   }
 }

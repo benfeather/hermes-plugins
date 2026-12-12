@@ -44,6 +44,7 @@ button.honcho-browser-row:hover{background:var(--portal-surface-row-hover,var(--
 .honcho-browser-title{margin:0;font-size:1.125rem;font-weight:var(--portal-weight-medium,500)}
 .honcho-browser-block{display:flex;flex-direction:column;gap:.375rem}
 .honcho-browser-heading{margin:0;color:var(--portal-text-secondary,var(--ui-text-secondary));font-size:var(--portal-type-meta-size,.75rem);font-weight:var(--portal-weight-medium,500);text-transform:uppercase;letter-spacing:.04em}
+.honcho-browser-facts{display:flex;flex-direction:column;gap:.25rem;margin:0;padding-inline-start:1.25rem}
 .honcho-browser-text{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
 .honcho-browser-members{display:flex;flex-wrap:wrap;gap:.5rem;margin:0;padding:0;list-style:none}
 .honcho-browser-messages{display:flex;flex-direction:column;gap:.25rem}

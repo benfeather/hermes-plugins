@@ -7,6 +7,7 @@ import { useMemoryLocation } from './location.ts'
 import type { Go, MemoryLocation } from './location.ts'
 import { ConclusionsPage } from './conclusions-page.tsx'
 import { PageTabs, TAB_LABELS } from './page-tabs.tsx'
+import { ProfilePage } from './profile-page.tsx'
 import { ScopeBar } from './scope-bar.tsx'
 import { useScope } from './scope.ts'
 import type { Scope } from './scope.ts'
@@ -31,6 +32,9 @@ function TabBody({ backend, scope, location, go }: TabBodyProps): ReactNode {
         {scope.error}
       </p>
     )
+  }
+  if (location.tab === 'profile') {
+    return <ProfilePage backend={backend} workspace={scope.workspace} peer={scope.peer} />
   }
   if (location.tab === 'sessions') {
     return (

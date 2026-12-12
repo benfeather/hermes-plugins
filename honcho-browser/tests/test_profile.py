@@ -60,6 +60,10 @@ class ProfileTest(RoutesCase):
             self.honcho.answers[call] = together
         self.assertEqual(self.shown()["card"], ["Name: Sam", "Vegetarian"])
 
+    def test_shows_a_repeated_fact_once(self) -> None:
+        self.honcho.answers[CARD] = (200, {"peer_card": ["Vegetarian", "Vegetarian"]})
+        self.assertEqual(self.shown()["card"], ["Vegetarian"])
+
     def test_still_fails_when_honcho_fails_otherwise(self) -> None:
         self.honcho.answers[REPRESENTATION] = (500, {})
         key = self.workspace_key()
