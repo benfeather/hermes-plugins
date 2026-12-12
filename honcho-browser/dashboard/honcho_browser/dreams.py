@@ -77,7 +77,8 @@ def _listing(query: DreamsQuery, filters: dict[str, object]) -> Listing:
     body: dict[str, object] = {_PEER_FIELD[query.direction]: query.peer}
     if filters:
         body["filters"] = filters
-    return Listing(LIST_PATH, body, reverse=False)
+    # Honcho lists runs newest first, whatever the flag says
+    return Listing(LIST_PATH, body, reverse=None)
 
 
 def _started_between(query: DreamsQuery) -> dict[str, object]:

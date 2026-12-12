@@ -171,6 +171,7 @@ class DreamsTest(RoutesCase):
         [request] = self.honcho.requests
         self.assertEqual(request.body, {"observed_id": "sam"})
         self.assertEqual(request.query["size"], "50")
+        self.assertNotIn("reverse", request.query)
         self.assertEqual(self.found(), ["d4", "d3", "d1"])
 
     def test_lists_the_runs_by_the_peer(self) -> None:

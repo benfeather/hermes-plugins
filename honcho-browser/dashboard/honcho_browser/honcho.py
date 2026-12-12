@@ -120,22 +120,21 @@ class Listing:
 
     `method` is `GET` for the few lists Honcho reads that way, as a session's `/peers`. `reverse`
     is Honcho's own flag: most of its lists run oldest first, so by default they are read newest
-    first, but its conclusions already run newest first.
+    first, but its conclusions already run newest first. None sends no flag, for a list whose order
+    Honcho fixes.
     """
 
     path: str
     body: Mapping[str, object] | None = None
     method: Literal["GET", "POST"] = "POST"
-    reverse: bool = True
+    reverse: bool | None = True
 
 
 def list_page(workspace: Workspace, listing: Listing, cursor: str | None) -> Page:
     """Read one page of `listing`, in cursor mode: `cursor` None reads the first page."""
-    query = {
-        "size": str(PAGE_SIZE),
-        "cursor": cursor or "",
-        "reverse": "true" if listing.reverse else "false",
-    }
+    query = {"size": str(PAGE_SIZE), "cursor": cursor or ""}
+    if listing.reverse is not None:
+        query["reverse"] = "true" if listing.reverse else "false"
     page = _record(
         _send(workspace, listing.method, listing.path, query, listing.body or {})
     )
