@@ -38,5 +38,5 @@ cat <<EOF
 
 Hermes Webapp: http://localhost:$port  (sign in as dev / dev)
 Honcho API:    http://localhost:$honcho_port/v3
-Each browser turns a plugin on once, under Settings > Plugins.
+Each browser turns a plugin on once, under Hermes Market › Installed.
 EOF

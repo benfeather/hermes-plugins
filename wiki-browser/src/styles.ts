@@ -6,6 +6,12 @@ export const wikiStyles = `
 .wiki-browser-header{display:flex;align-items:center;justify-content:space-between;gap:.5rem;padding:.5rem 1rem;border-bottom:1px solid var(--ui-stroke-secondary)}
 .wiki-browser-title{margin:0;font-size:1rem;line-height:1.5rem;font-weight:600}
 .wiki-browser-status{margin:0;padding:1rem}
+.wiki-browser-setup{align-self:center;width:100%;max-width:40rem;margin-block:auto;padding:2rem 1rem;overflow:auto}
+.wiki-browser-setup-title{margin:0 0 .25rem;font-size:1rem;line-height:1.5rem;font-weight:600}
+.wiki-browser-setup-path{overflow-wrap:anywhere;color:var(--ui-text-secondary)}
+.wiki-browser-setup-steps{display:flex;flex-direction:column;gap:.75rem;margin:1rem 0 0;padding-left:1.25rem;color:var(--ui-text-secondary)}
+.wiki-browser-setup-text{margin:0}
+.wiki-browser-setup-command{margin:.375rem 0 0;padding:.5rem .75rem;border:1px solid var(--ui-stroke-secondary);border-radius:.25rem;background:var(--ui-row-hover-background);color:var(--ui-text-primary);font-size:.8125rem;white-space:pre-wrap;overflow-wrap:anywhere;user-select:all}
 .wiki-browser-body{display:grid;flex:1;min-height:0;grid-template-rows:auto minmax(0,1fr)}
 .wiki-browser-files{display:flex;flex-direction:column;gap:.5rem;max-height:16rem;overflow:auto;padding:.75rem;border-bottom:1px solid var(--ui-stroke-secondary)}
 .wiki-browser-list{margin:0;padding:0;list-style:none}

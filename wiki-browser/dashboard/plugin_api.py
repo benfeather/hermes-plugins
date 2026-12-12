@@ -1,4 +1,5 @@
 import os
+import shlex
 import subprocess
 from pathlib import Path, PurePosixPath
 
@@ -14,7 +15,11 @@ def wiki_path() -> Path:
     return Path(os.environ.get("WIKI_PATH") or Path.home() / "wiki")
 
 
-def git(*args: str) -> bytes:
+class GitError(Exception):
+    """Git could not run, or failed, against the wiki's repository."""
+
+
+def run_git(*args: str) -> subprocess.CompletedProcess[bytes]:
     try:
         return subprocess.run(
             [
@@ -26,11 +31,91 @@ def git(*args: str) -> bytes:
             ],
             stdout=subprocess.PIPE,
             stderr=subprocess.DEVNULL,
-            check=True,
+            check=False,
             timeout=10,
-        ).stdout
+        )
     except (OSError, subprocess.SubprocessError):
-        raise HTTPException(503, "The wiki checkout is unavailable.") from None
+        raise GitError from None
+
+
+def git(*args: str) -> bytes:
+    result = run_git(*args)
+    if result.returncode != 0:
+        raise GitError
+    return result.stdout
+
+
+def step(text: str, command: str | None = None) -> dict[str, str]:
+    return {"text": text} if command is None else {"text": text, "command": command}
+
+
+def setup_steps(state: str, path: str) -> tuple[str, list[dict[str, str]]]:
+    quoted = shlex.quote(path)
+    restart = "set WIKI_PATH in $HERMES_HOME/.env to a Git checkout of Markdown notes, then restart Hermes"
+    if state == "missing":
+        return "No wiki found", [
+            step(
+                f"There is no folder at {path}, where Hermes looks for the wiki: WIKI_PATH, "
+                + "or ~/wiki when that is unset. Hermes' llm-wiki skill keeps its wiki there."
+            ),
+            step("Clone your wiki there:", f"git clone <your wiki's URL> {quoted}"),
+            step(f"Or {restart}."),
+        ]
+    if state == "not-git":
+        return "The wiki is not a Git repository", [
+            step(
+                f"{path} is a folder, but not a Git checkout. "
+                + "This page shows only committed notes."
+            ),
+            step(
+                "Make it one and commit the notes:",
+                f"git -C {quoted} init && git -C {quoted} add . "
+                + f"&& git -C {quoted} commit -m 'Add notes'",
+            ),
+            step(f"Or {restart}."),
+        ]
+    if state == "no-commits":
+        return "No notes are committed yet", [
+            step(
+                f"{path} is a Git repository with no commits. "
+                + "This page shows only committed notes."
+            ),
+            step(
+                "Commit the notes:",
+                f"git -C {quoted} add . && git -C {quoted} commit -m 'Add notes'",
+            ),
+        ]
+    return "The wiki can't be read", [
+        step(f"Git could not read the repository at {path}."),
+        step("Check that Git is installed and the repository is intact, then refresh."),
+    ]
+
+
+def setup_state() -> str | None:
+    """Why the wiki can't be listed yet, or None when its repository has commits to read."""
+    path = wiki_path()
+    if not path.is_dir():
+        return "missing"
+    if not (path / ".git").exists():
+        return "not-git"
+    try:
+        head = run_git("rev-parse", "--verify", "--quiet", "HEAD^{commit}")
+    except GitError:
+        return "git-error"
+    # `--verify --quiet` exits 1 for a missing commit, and 128 when Git can't read the repository
+    return (
+        None
+        if head.returncode == 0
+        else "no-commits"
+        if head.returncode == 1
+        else "git-error"
+    )
+
+
+def setup(state: str) -> dict[str, object]:
+    path = str(wiki_path())
+    title, steps = setup_steps(state, path)
+    return {"state": state, "title": title, "path": path, "steps": steps}
 
 
 def markdown_entry(entry: bytes) -> tuple[str, str, int] | None:
@@ -60,15 +145,31 @@ def notes(path: str | None = None) -> dict[str, tuple[str, int]]:
     return files
 
 
+def listing() -> dict[str, object]:
+    state = setup_state()
+    if state is None:
+        try:
+            return {"files": sorted(notes())}
+        except GitError:
+            state = "git-error"
+    return {"setup": setup(state)}
+
+
 @router.get("/files")
 def list_files() -> JSONResponse:
-    return JSONResponse(
-        {"files": sorted(notes())}, headers={"Cache-Control": "no-store"}
-    )
+    """The committed notes' paths, or how to set the wiki up when there are none to read."""
+    return JSONResponse(listing(), headers={"Cache-Control": "no-store"})
 
 
 @router.get("/file")
 def read_file(path: str | None = None) -> JSONResponse:
+    try:
+        return read_note(path)
+    except GitError:
+        raise HTTPException(503, "The wiki checkout is unavailable.") from None
+
+
+def read_note(path: str | None) -> JSONResponse:
     if (
         not path
         or "\0" in path

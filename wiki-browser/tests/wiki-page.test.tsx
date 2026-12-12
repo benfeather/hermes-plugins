@@ -104,6 +104,33 @@ describe(WikiPage, () => {
     ).toBeInstanceOf(HTMLElement)
   })
 
+  it('explains how to set the wiki up when there is none, then lists it on refresh', async () => {
+    const user = userEvent.setup()
+    const setup = {
+      title: 'No wiki found',
+      path: '/root/wiki',
+      steps: [
+        { text: 'Clone your wiki there:', command: 'git clone <url> /root/wiki' },
+        { text: 'Or set WIKI_PATH.' },
+      ],
+    }
+    const wiki = fakeWiki(vault)
+    let listing: unknown = { setup }
+    render(
+      <WikiPage
+        rest={(path) => (path === '/files' ? Promise.resolve(listing) : wiki.rest(path))}
+      />,
+    )
+    const notice = await screen.findByRole('region', { name: 'No wiki found' })
+    expect(within(notice).getByText('/root/wiki')).toBeInstanceOf(HTMLElement)
+    expect(within(notice).getByText('git clone <url> /root/wiki')).toBeInstanceOf(HTMLElement)
+    expect(within(notice).getByText('Or set WIKI_PATH.')).toBeInstanceOf(HTMLElement)
+    expect(screen.queryByRole('alert')).toBeNull()
+    listing = await wiki.rest('/files')
+    await user.click(screen.getByRole('button', { name: 'Refresh' }))
+    expect((await note()).textContent).toMatch(/^Welcome\./u)
+  })
+
   it('shows the first note when the vault has no index', async () => {
     render(<WikiPage rest={fakeWiki({ 'b.md': 'B', 'a.md': 'A' }).rest} />)
     expect((await note()).textContent).toBe('A')

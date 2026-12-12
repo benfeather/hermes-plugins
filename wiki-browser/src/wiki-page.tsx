@@ -1,9 +1,11 @@
 import { useState } from 'react'
 import type { ReactNode } from 'react'
 
-import { parseFiles, parseNote } from './api.ts'
+import { parseListing, parseNote } from './api.ts'
+import type { WikiListing } from './api.ts'
 import { FileBrowser } from './file-browser.tsx'
 import { NoteView } from './note-view.tsx'
+import { SetupNotice } from './setup-notice.tsx'
 import { useWikiRequest } from './wiki-request.ts'
 import type { WikiResponse } from './wiki-request.ts'
 
@@ -82,6 +84,18 @@ function Vault({ rest, files, refresh, navigation }: VaultProps): ReactNode {
   )
 }
 
+interface ListingProps extends WikiPageProps {
+  readonly listing: WikiResponse<WikiListing> | undefined
+  readonly refresh: number
+  readonly navigation: Navigation
+}
+
+function Listing({ rest, listing, refresh, navigation }: ListingProps): ReactNode {
+  if (listing === undefined || 'error' in listing) return <ListingStatus listing={listing} />
+  if ('setup' in listing.data) return <SetupNotice setup={listing.data.setup} />
+  return <Vault rest={rest} files={listing.data.files} refresh={refresh} navigation={navigation} />
+}
+
 /**
  * The wiki page: the vault's file list beside the selected note.
  * @param props - The Webapp's fetch for the plugin's backend.
@@ -89,7 +103,7 @@ function Vault({ rest, files, refresh, navigation }: VaultProps): ReactNode {
  */
 export function WikiPage({ rest }: WikiPageProps): ReactNode {
   const [refresh, setRefresh] = useState(0)
-  const listing = useWikiRequest(rest, '/files', refresh, parseFiles)
+  const listing = useWikiRequest(rest, '/files', refresh, parseListing)
   const navigation = useNavigation()
   return (
     <section className="wiki-browser">
@@ -105,11 +119,7 @@ export function WikiPage({ rest }: WikiPageProps): ReactNode {
           Refresh
         </button>
       </header>
-      {listing !== undefined && 'data' in listing ? (
-        <Vault rest={rest} files={listing.data} refresh={refresh} navigation={navigation} />
-      ) : (
-        <ListingStatus listing={listing} />
-      )}
+      <Listing rest={rest} listing={listing} refresh={refresh} navigation={navigation} />
     </section>
   )
 }
