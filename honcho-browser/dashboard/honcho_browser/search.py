@@ -63,7 +63,7 @@ class _Index:
     members: dict[str, frozenset[str]] = field(default_factory=dict)
     lock: threading.Lock = field(default_factory=threading.Lock)
 
-    def scope_members(
+    def cached_members(
         self, scope: str, read: Callable[[], frozenset[str]]
     ) -> frozenset[str]:
         with self.lock:
@@ -117,7 +117,7 @@ def find(
     text = search.text.casefold()
     scope = search.scope
     members = (
-        index.scope_members(scope, lambda: scope_members(workspace, scope))
+        index.cached_members(scope, lambda: scope_members(workspace, scope))
         if scope
         else None
     )
