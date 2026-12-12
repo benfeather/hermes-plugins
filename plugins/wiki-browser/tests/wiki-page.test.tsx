@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { WikiPage } from '../src/wiki-page.tsx'
 import { fakeWiki } from './support/fake-wiki.ts'
@@ -15,7 +15,13 @@ const vault = {
 const files = (): Promise<HTMLElement> => screen.findByRole('navigation', { name: 'Wiki files' })
 const note = (): Promise<HTMLElement> => screen.findByTestId('markdown')
 
+const pending = (): Promise<unknown> => Promise.withResolvers<unknown>().promise
+
 describe(WikiPage, () => {
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
   it('opens on a top bar titled Wiki, with its refresh button', () => {
     render(<WikiPage rest={fakeWiki(vault).rest} />)
     const bar = within(screen.getByRole('banner'))
@@ -23,9 +29,49 @@ describe(WikiPage, () => {
     expect(bar.getByRole('button', { name: 'Refresh' })).toBeInstanceOf(HTMLElement)
   })
 
+  it('comes up in its final layout while the vault loads, with no status line', () => {
+    render(<WikiPage rest={pending} />)
+    expect(screen.getByRole('banner')).toBeInstanceOf(HTMLElement)
+    expect(screen.getByRole('navigation', { name: 'Wiki files' })).toBeInstanceOf(HTMLElement)
+    expect(screen.getByRole('region', { name: 'Wiki note' })).toBeInstanceOf(HTMLElement)
+    expect(screen.queryByRole('status')).toBeNull()
+  })
+
+  it('shows placeholders only once the vault is slow to load', () => {
+    vi.useFakeTimers()
+    render(<WikiPage rest={pending} />)
+    const sidebar = screen.getByRole('navigation', { name: 'Wiki files' })
+    const detail = screen.getByRole('region', { name: 'Wiki note' })
+    expect(document.querySelector('[aria-busy=true]')).toBeNull()
+    act(() => {
+      vi.runAllTimers()
+    })
+    expect(sidebar.querySelector('[aria-busy=true]')).toBeInstanceOf(HTMLElement)
+    expect(detail.querySelector('[aria-busy=true]')).toBeInstanceOf(HTMLElement)
+  })
+
+  it('keeps the note placeholders up from a slow listing through its first note', async () => {
+    vi.useFakeTimers()
+    const wiki = fakeWiki(vault)
+    const listing = Promise.withResolvers<unknown>()
+    wiki.delays.set('index.md', pending())
+    render(<WikiPage rest={(path) => (path === '/files' ? listing.promise : wiki.rest(path))} />)
+    act(() => {
+      vi.runAllTimers()
+    })
+    vi.useRealTimers()
+    const detail = screen.getByRole('region', { name: 'Wiki note' })
+    await act(async () => {
+      listing.resolve(await wiki.rest('/files'))
+    })
+    expect(within(await files()).getByRole('button', { name: 'index.md' })).toBeInstanceOf(
+      HTMLElement,
+    )
+    expect(detail.querySelector('[aria-busy=true]')).toBeInstanceOf(HTMLElement)
+  })
+
   it("opens the vault's index first, without its frontmatter", async () => {
     render(<WikiPage rest={fakeWiki(vault).rest} />)
-    expect(screen.getByRole('status')).toHaveProperty('textContent', 'Loading wiki…')
     expect((await note()).textContent).toMatch(/^Welcome\./u)
   })
 
@@ -149,7 +195,10 @@ describe(WikiPage, () => {
     const { promise: slow, resolve: release } = Promise.withResolvers<undefined>()
     wiki.delays.set('index.md', slow)
     render(<WikiPage rest={wiki.rest} />)
-    expect(await screen.findByText('Loading note…')).toBeInstanceOf(HTMLElement)
+    expect(within(await files()).getByRole('button', { name: 'index.md' })).toBeInstanceOf(
+      HTMLElement,
+    )
+    expect(screen.queryByRole('status')).toBeNull()
     await user.click(within(await files()).getByRole('button', { name: 'projects/' }))
     await user.click(within(await files()).getByRole('button', { name: 'Plan.md' }))
     expect((await note()).textContent).toMatch(/^The plan\./u)

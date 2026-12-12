@@ -1,5 +1,5 @@
 import { EmptyState } from '@hermes/plugin-sdk'
-import { DetailPlaceholder, Markdown } from '@hermes-plugins/ui'
+import { ContentColumn, DetailPlaceholder, Markdown } from '@hermes-plugins/ui'
 import { useMemo } from 'react'
 import type { ReactNode } from 'react'
 
@@ -73,5 +73,9 @@ export function ProfilePage({ backend, scope }: ProfilePageProps): ReactNode {
       </div>
     )
   }
-  return <div className="ui-detail">{content}</div>
+  return (
+    <div className="ui-detail">
+      <ContentColumn>{content}</ContentColumn>
+    </div>
+  )
 }

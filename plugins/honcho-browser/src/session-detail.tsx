@@ -14,6 +14,8 @@ export interface SessionDetailProps {
   readonly backend: Backend
   readonly workspace: string
   readonly session: string
+  /** The session's Hermes title, as its row shows it, or undefined when it has none or is not listed. */
+  readonly title: string | undefined
   /** A message to highlight and scroll to, loading pages until it is found. */
   readonly message: string | undefined
 }
@@ -27,6 +29,25 @@ function Placeholders(): ReactNode {
       <Skeleton className="ui-skeleton-title" />
     </div>
   ))
+}
+
+function Heading({
+  detail,
+  title,
+}: {
+  readonly detail: SessionDetail
+  readonly title: string | undefined
+}): ReactNode {
+  const start = DATE_TIME.format(new Date(detail.createdAt))
+  return (
+    <header className="honcho-browser-block">
+      <h2 className="honcho-browser-title">{title ?? start}</h2>
+      <p className="honcho-browser-row-meta">
+        {title === undefined ? undefined : <time dateTime={detail.createdAt}>{start}</time>}{' '}
+        {detail.id}
+      </p>
+    </header>
+  )
 }
 
 function Summaries({ detail }: { readonly detail: SessionDetail }): ReactNode {
@@ -130,7 +151,7 @@ function Messages({
 }
 
 /**
- * A session's detail: its short and long summaries, its member peers, and its messages oldest
+ * A session's detail, headed by its title, or by its start when it has none: its short and long summaries, its member peers, and its messages oldest
  * first, 50 at a time. While another session loads, the last one shown stays.
  * @param props - The session, and the message to highlight in it.
  * @returns The detail.
@@ -139,6 +160,7 @@ export function SessionDetailView({
   backend,
   workspace,
   session,
+  title,
   message,
 }: SessionDetailProps): ReactNode {
   const base = `/session?${new URLSearchParams({ workspace, id: session })}`
@@ -152,8 +174,7 @@ export function SessionDetailView({
     <div className="honcho-browser-session" aria-busy={!list.current}>
       {detail === undefined ? undefined : (
         <>
-          <h2 className="honcho-browser-title">{DATE_TIME.format(new Date(detail.createdAt))}</h2>
-          <p className="honcho-browser-row-meta">{detail.id}</p>
+          <Heading detail={detail} title={title} />
           <Summaries detail={detail} />
           <Members members={detail.members} />
         </>

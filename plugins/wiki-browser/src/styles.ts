@@ -30,7 +30,6 @@ const pageRules: readonly StyleRule[] = [
     `margin:.375rem 0 0;padding:.5rem .75rem;border:${theme.divider};border-radius:.25rem;background:${theme.hoverSurface};color:${theme.primaryText};font-size:.8125rem;white-space:pre-wrap;overflow-wrap:anywhere;user-select:all`,
   ],
   ['.wiki-browser-file', 'overflow-wrap:anywhere'],
-  ['.wiki-browser-note-body', 'max-width:48rem;margin-inline:auto'],
   [
     '.wiki-browser-note-bar',
     `display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.5rem;margin-bottom:1rem;padding-bottom:.75rem;border-bottom:${theme.divider}`,

@@ -1,4 +1,4 @@
-import { StatusMessage, useStoredFlag } from '@hermes-plugins/ui'
+import { ContentColumn, StatusMessage, useStoredFlag } from '@hermes-plugins/ui'
 import { useSyncExternalStore } from 'react'
 import type { ReactNode } from 'react'
 
@@ -26,7 +26,15 @@ export interface SearchPageProps {
 
 function searchPath({ workspace, peer }: Scope, view: SearchView, q: string): string {
   const { session, scope, from, to, limit = DEFAULT_LIMIT } = view
-  const params = { workspace, peer, q, session, scope, ...dayRange(from, to), limit }
+  const params = {
+    workspace,
+    peer,
+    q,
+    session,
+    scope,
+    ...dayRange(from, to),
+    limit,
+  }
   return `/search?${query(params)}`
 }
 
@@ -93,25 +101,33 @@ export function SearchPage({
   return (
     <div className="honcho-browser-search-page">
       <div className="honcho-browser-search-bar">
-        <SearchFilters
-          view={view}
-          sessions={(sessions.items ?? []).map((session) => sessionChoice(session))}
-          scopes={dataOf(scopes) ?? []}
-          type={(q) => {
-            change({ ...view, q: q || undefined }, 'replace')
-          }}
-          filter={(next) => {
-            change(next, 'replace')
-          }}
-          submit={submit}
-        />
-        <HighlightToggle on={highlight} set={setHighlight} />
+        <ContentColumn>
+          <div className="honcho-browser-search-row">
+            <SearchFilters
+              view={view}
+              sessions={(sessions.items ?? []).map((session) => sessionChoice(session))}
+              scopes={dataOf(scopes) ?? []}
+              type={(q) => {
+                change({ ...view, q: q || undefined }, 'replace')
+              }}
+              filter={(next) => {
+                change(next, 'replace')
+              }}
+              submit={submit}
+            />
+            <HighlightToggle on={highlight} set={setHighlight} />
+          </div>
+        </ContentColumn>
       </div>
       <div className="honcho-browser-search-results">
-        {filtersChanged && (
-          <StatusMessage tone="danger">Filters changed: press Enter to search again.</StatusMessage>
-        )}
-        <SearchOutcome search={search} highlight={highlight} openSession={openSession} />
+        <ContentColumn>
+          {filtersChanged && (
+            <StatusMessage tone="danger">
+              Filters changed: press Enter to search again.
+            </StatusMessage>
+          )}
+          <SearchOutcome search={search} highlight={highlight} openSession={openSession} />
+        </ContentColumn>
       </div>
     </div>
   )
