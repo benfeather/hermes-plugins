@@ -44,9 +44,7 @@ function Representation({ text }: { readonly text: string }): ReactNode {
           description="Honcho has drawn no conclusions about this peer."
         />
       ) : (
-        <div className="honcho-browser-markdown">
-          <Markdown>{text}</Markdown>
-        </div>
+        <Markdown>{text}</Markdown>
       )}
     </section>
   )

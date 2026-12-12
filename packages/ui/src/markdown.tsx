@@ -55,15 +55,17 @@ function linkFor(
 export function Markdown({ children, localLink = LinkText }: MarkdownProps): ReactNode {
   const components = useMemo(() => ({ a: linkFor(localLink), img: ImageAlt }), [localLink])
   return (
-    <Streamdown
-      mode="static"
-      controls={false}
-      parseIncompleteMarkdown={false}
-      skipHtml
-      rehypePlugins={noRehypePlugins}
-      components={components}
-    >
-      {children}
-    </Streamdown>
+    <div className="ui-markdown">
+      <Streamdown
+        mode="static"
+        controls={false}
+        parseIncompleteMarkdown={false}
+        skipHtml
+        rehypePlugins={noRehypePlugins}
+        components={components}
+      >
+        {children}
+      </Streamdown>
+    </div>
   )
 }

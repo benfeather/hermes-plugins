@@ -6,6 +6,7 @@ const inline = /(!?)\[([^\]]*)\]\(([^)]*)\)/gu
 const heading = /^(#{1,6})\s+(.*)$/u
 const bullet = /^[-*]\s+(.*)$/u
 const rawHtml = /^\s*</u
+const headings = ['h1', 'h2', 'h3', 'h4', 'h5', 'h6'] as const
 
 type Components = StreamdownProps['components']
 
@@ -34,7 +35,10 @@ function Inline({ text, components }: { text: string; components: Components }):
 function Block({ line, props }: { line: string; props: StreamdownProps }): ReactNode {
   const text = (body: string): ReactNode => <Inline text={body} components={props.components} />
   const title = heading.exec(line)
-  if (title !== null) return <div role="heading">{text(title[2] ?? '')}</div>
+  if (title !== null) {
+    const Heading = headings[(title[1]?.length ?? 1) - 1] ?? 'h6'
+    return <Heading>{text(title[2] ?? '')}</Heading>
+  }
   const item = bullet.exec(line)
   if (item !== null) return <li>{text(item[1] ?? '')}</li>
   if (rawHtml.test(line)) {

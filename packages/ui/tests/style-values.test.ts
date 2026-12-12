@@ -3,10 +3,12 @@ import { expect, it } from 'vitest'
 import { uiStyles } from '@hermes-plugins/ui'
 
 // Colours and fonts follow the Webapp's theme, so they come from its variables, with a literal
-// only as a variable's fallback
+// only as a variable's fallback. A font size may be a literal where the Webapp has no variable for it,
+// as for Streamdown's heading scale
 const themed =
   /^(?:color|background(?:-color)?|border(?:-[a-z]+)?-color|outline-color|text-decoration-color|fill|stroke|font(?:-family|-size|-weight)?)$/u
 const keyword = /^(?:inherit|currentcolor|transparent|none|color-mix\(in|srgb|\d+%|\))$/iu
+const size = /^[\d.]+rem$/u
 const variable = /var\(--([\w-]+)/gu
 const webappVariable = /^(?:portal|ui)-/u
 
@@ -35,6 +37,7 @@ it('takes every colour and font value from a variable', () => {
   const literal = declarations.filter(
     ({ property, value }) =>
       themed.test(property) &&
+      !(property === 'font-size' && size.test(value)) &&
       withoutVariables(value)
         .split(/[\s,]+/u)
         .some((word) => word !== '' && !keyword.test(word)),
