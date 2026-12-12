@@ -29,13 +29,32 @@
       ];
     in
     {
-      packages = forAllSystems (pkgs: {
-        # Named after the plugin: Hermes' `extraPlugins` links each package under its derivation's name
-        wiki-browser = pkgs.runCommandLocal "wiki-browser" { } ''
-          cp -r --no-preserve=mode ${./wiki-browser} $out
-          rm -r $out/src $out/tests
-        '';
-      });
+      packages = forAllSystems (
+        pkgs:
+        let
+          # A plugin as Hermes loads it, without what only builds or checks it. Named after the plugin:
+          # Hermes' `extraPlugins` links each package under its derivation's name
+          plugin =
+            name: devOnly:
+            pkgs.runCommandLocal name { } ''
+              cp -r --no-preserve=mode ${./. + "/${name}"} $out
+              cd $out
+              rm -r ${lib.escapeShellArgs devOnly}
+            '';
+        in
+        {
+          wiki-browser = plugin "wiki-browser" [
+            "src"
+            "tests"
+          ];
+          honcho-browser = plugin "honcho-browser" [
+            "scripts"
+            "src"
+            "tests"
+            "tsconfig.json"
+          ];
+        }
+      );
 
       checks = forAllSystems (pkgs: {
         nix = pkgs.runCommandLocal "nix-lint" { nativeBuildInputs = nixTools pkgs; } ''
