@@ -405,9 +405,6 @@ var pageTabsRules = [
   [".portal-page-tab-label", "white-space:nowrap", "fallback"]
 ];
 
-// packages/ui/src/page-rules.ts
-var pageRules = [["&", "container:ui-page/inline-size"]];
-
 // packages/ui/src/picker-rules.ts
 var pickerRules = [
   [".ui-picker", "display:flex;align-items:center;gap:.5rem"],
@@ -505,8 +502,9 @@ var topBarNarrowRules = [
 // packages/ui/src/styles.ts
 var NARROW_PAGE = "@container ui-page (width < 48rem)";
 var COARSE_POINTER = "@media (hover:none),(pointer:coarse)";
+var rootRules = [["&", "container:ui-page/inline-size"]];
 var ruleGroups = [
-  pageRules,
+  rootRules,
   dateRangeRules,
   filterBarRules,
   iconButtonRules,
@@ -518,7 +516,10 @@ var ruleGroups = [
   statesRules,
   topBarRules
 ];
-var narrowGroups = [sidebarLayoutNarrowRules, topBarNarrowRules];
+var narrowGroups = [
+  sidebarLayoutNarrowRules,
+  topBarNarrowRules
+];
 var touchGroups = [iconButtonTouchRules];
 function scopeRules(rootClass, rules, condition) {
   const css = rules.map(([selector, declarations, weight]) => {
@@ -571,7 +572,7 @@ function TopBar({ title, tabs, children }) {
 }
 // plugins/wiki-browser/src/styles.ts
 var ROOT = ".wiki-browser";
-var pageRules2 = [
+var pageRules = [
   [
     "&",
     `display:flex;flex-direction:column;height:100%;min-height:0;font-size:${theme.bodySize};line-height:1.25rem`
@@ -605,7 +606,7 @@ var pageRules2 = [
   [".wiki-browser-path", `color:${theme.tertiaryText};word-break:break-all`]
 ];
 var wikiStyles = `${uiStyles(ROOT)}
-${scopeRules(ROOT, pageRules2)}`;
+${scopeRules(ROOT, pageRules)}`;
 
 // plugins/wiki-browser/src/wiki-page.tsx
 import { useState as useState4 } from "react";

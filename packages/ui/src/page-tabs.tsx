@@ -23,8 +23,8 @@ const STEPS: Readonly<Record<string, (index: number, count: number) => number>> 
 }
 
 // A narrow page scrolls its tabs sideways, so the selected one may sit outside the bar
-function revealSelected(bar: HTMLElement): void {
-  const tab = bar.querySelector('[aria-selected=true]')
+function reveal(bar: HTMLElement, id: string): void {
+  const tab = bar.querySelector(`[data-tab-id="${id}"]`)
   if (tab === null) return
   const shown = bar.getBoundingClientRect()
   const { left, right } = tab.getBoundingClientRect()
@@ -47,7 +47,7 @@ export function PageTabs<T extends string>({
 }: PageTabsProps<T>): ReactNode {
   const bar = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => {
-    if (bar.current !== null) revealSelected(bar.current)
+    if (bar.current !== null) reveal(bar.current, value)
   }, [value])
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>): void => {
     const step = STEPS[event.key]

@@ -80,7 +80,7 @@ describe('a narrow page', () => {
   })
 
   it('shows an open detail alone, under a back button that closes it', async () => {
-    const closeDetail = vi.fn()
+    const closeDetail = vi.fn<() => void>()
     const root = page(layout(closeDetail), [NARROW_PAGE])
     expect(shown(part(root, 'nav'))).toBe(false)
     expect(shown(part(root, 'section'))).toBe(true)
@@ -125,7 +125,8 @@ it('scrolls the selected tab into view when the tabs overflow', () => {
 })
 
 describe('under a finger', () => {
-  const pixels = (size: string): number => Number.parseFloat(size) * (size.endsWith('rem') ? 16 : 1)
+  const pixels = (size: string): number =>
+    Number(size.replace(/(?:rem|px)$/u, '')) * (size.endsWith('rem') ? 16 : 1)
 
   const toggle = <FilterToggle open={false} onToggle={() => {}} active={false} controls="p" />
 

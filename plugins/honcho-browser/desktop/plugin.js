@@ -378,8 +378,8 @@ var STEPS = {
   Home: () => 0,
   End: (_, count) => count - 1
 };
-function revealSelected(bar) {
-  const tab = bar.querySelector("[aria-selected=true]");
+function reveal(bar, id) {
+  const tab = bar.querySelector(`[data-tab-id="${id}"]`);
   if (tab === null)
     return;
   const shown = bar.getBoundingClientRect();
@@ -398,7 +398,7 @@ function PageTabs({
   const bar = useRef(null);
   useLayoutEffect(() => {
     if (bar.current !== null)
-      revealSelected(bar.current);
+      reveal(bar.current, value);
   }, [value]);
   const onKeyDown = (event) => {
     const step = STEPS[event.key];
@@ -763,9 +763,6 @@ var pageTabsRules = [
   [".portal-page-tab-label", "white-space:nowrap", "fallback"]
 ];
 
-// packages/ui/src/page-rules.ts
-var pageRules = [["&", "container:ui-page/inline-size"]];
-
 // packages/ui/src/picker-rules.ts
 var pickerRules = [
   [".ui-picker", "display:flex;align-items:center;gap:.5rem"],
@@ -863,8 +860,9 @@ var topBarNarrowRules = [
 // packages/ui/src/styles.ts
 var NARROW_PAGE = "@container ui-page (width < 48rem)";
 var COARSE_POINTER = "@media (hover:none),(pointer:coarse)";
+var rootRules = [["&", "container:ui-page/inline-size"]];
 var ruleGroups = [
-  pageRules,
+  rootRules,
   dateRangeRules,
   filterBarRules,
   iconButtonRules,
@@ -876,7 +874,10 @@ var ruleGroups = [
   statesRules,
   topBarRules
 ];
-var narrowGroups = [sidebarLayoutNarrowRules, topBarNarrowRules];
+var narrowGroups = [
+  sidebarLayoutNarrowRules,
+  topBarNarrowRules
+];
 var touchGroups = [iconButtonTouchRules];
 function scopeRules(rootClass, rules, condition) {
   const css = rules.map(([selector, declarations, weight]) => {
@@ -3194,7 +3195,7 @@ function MemoryPage({ rest }) {
 var ROOT = ".honcho-browser";
 var meta = `color:${theme.tertiaryText};font-size:${theme.metaSize}`;
 var twoLines = "display:-webkit-box;overflow:hidden;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2";
-var pageRules2 = [
+var pageRules = [
   [
     "&",
     `display:flex;flex-direction:column;height:100%;min-height:0;color:${theme.primaryText};font-size:${theme.bodySize}`
@@ -3297,7 +3298,7 @@ var narrowRules = [
 ];
 var memoryStyles = [
   uiStyles(ROOT),
-  scopeRules(ROOT, pageRules2),
+  scopeRules(ROOT, pageRules),
   scopeRules(ROOT, narrowRules, NARROW_PAGE)
 ].join(`
 `);

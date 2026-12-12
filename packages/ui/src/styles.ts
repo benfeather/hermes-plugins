@@ -3,7 +3,6 @@ import { filterBarRules } from './filter-bar-rules.ts'
 import { iconButtonRules, iconButtonTouchRules } from './icon-button-rules.ts'
 import { markdownRules } from './markdown-rules.ts'
 import { pageTabsRules } from './page-tabs-rules.ts'
-import { pageRules } from './page-rules.ts'
 import { pickerRules } from './picker-rules.ts'
 import { rowListRules } from './row-list-rules.ts'
 import { sidebarLayoutNarrowRules, sidebarLayoutRules } from './sidebar-layout-rules.ts'
@@ -24,8 +23,11 @@ export const NARROW_PAGE = '@container ui-page (width < 48rem)'
  * desktop window keeps the compact controls. */
 export const COARSE_POINTER = '@media (hover:none),(pointer:coarse)'
 
+// The plugin root is the container NARROW_PAGE measures
+const rootRules: readonly StyleRule[] = [['&', 'container:ui-page/inline-size']]
+
 const ruleGroups: readonly (readonly StyleRule[])[] = [
-  pageRules,
+  rootRules,
   dateRangeRules,
   filterBarRules,
   iconButtonRules,
