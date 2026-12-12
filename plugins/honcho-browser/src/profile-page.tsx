@@ -1,5 +1,5 @@
-import { EmptyState, Skeleton } from '@hermes/plugin-sdk'
-import { Markdown } from '@hermes-plugins/ui'
+import { EmptyState } from '@hermes/plugin-sdk'
+import { DetailPlaceholder, Markdown } from '@hermes-plugins/ui'
 import { useMemo } from 'react'
 import type { ReactNode } from 'react'
 
@@ -63,19 +63,8 @@ export function ProfilePage({ backend, scope }: ProfilePageProps): ReactNode {
   const shown = useLastReady(current, loaded !== undefined)
   const { response } = shown
   let content: ReactNode
-  if (response === undefined) {
-    content = (
-      <div aria-busy="true" className="honcho-browser-session">
-        <Skeleton className="honcho-browser-skeleton-title" />
-        <Skeleton className="honcho-browser-skeleton-meta" />
-      </div>
-    )
-  } else if ('error' in response) {
-    content = (
-      <p role="alert" className="honcho-browser-status">
-        {response.error}
-      </p>
-    )
+  if (response === undefined || 'error' in response) {
+    content = <DetailPlaceholder error={response?.error} />
   } else {
     content = (
       <div className="honcho-browser-session" aria-busy={shown.path !== path}>
@@ -84,5 +73,5 @@ export function ProfilePage({ backend, scope }: ProfilePageProps): ReactNode {
       </div>
     )
   }
-  return <div className="honcho-browser-detail">{content}</div>
+  return <div className="ui-detail">{content}</div>
 }

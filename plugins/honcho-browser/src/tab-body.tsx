@@ -1,3 +1,4 @@
+import { ErrorMessage } from '@hermes-plugins/ui'
 import type { ReactNode } from 'react'
 
 import type { Backend } from './backend.ts'
@@ -71,11 +72,7 @@ function SearchTab({
  */
 export function TabBody({ backend, state, location, go }: TabBodyProps): ReactNode {
   if (state.error !== undefined) {
-    return (
-      <p role="alert" className="honcho-browser-status">
-        {state.error}
-      </p>
-    )
+    return <ErrorMessage>{state.error}</ErrorMessage>
   }
   const { scope } = state
   const { workspace, peer } = pinned(state)

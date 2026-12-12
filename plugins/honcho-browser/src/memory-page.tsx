@@ -1,13 +1,25 @@
-import { Button, Codicon } from '@hermes/plugin-sdk'
+import { PageTabs, RefreshButton, TopBar } from '@hermes-plugins/ui'
+import type { PageTab } from '@hermes-plugins/ui'
 import type { ReactNode } from 'react'
 
 import { backendFor } from './backend.ts'
 import type { Rest } from './backend.ts'
-import { useMemoryLocation } from './location.ts'
-import { PageTabs, TAB_LABELS } from './page-tabs.tsx'
+import { TABS, useMemoryLocation } from './location.ts'
+import type { Tab } from './location.ts'
 import { ScopeBar } from './scope-bar.tsx'
 import { useScope } from './scope.ts'
 import { TabBody } from './tab-body.tsx'
+
+/** Each tab's label in the tab bar. */
+const TAB_LABELS: Readonly<Record<Tab, string>> = {
+  profile: 'Profile',
+  sessions: 'Sessions',
+  conclusions: 'Conclusions',
+  dreams: 'Dreams',
+  search: 'Search',
+}
+
+const PAGE_TABS: readonly PageTab<Tab>[] = TABS.map((id) => ({ id, label: TAB_LABELS[id] }))
 
 /** The page's one dependency: the Webapp's fetch for the plugin's backend. */
 export interface MemoryPageProps {
@@ -26,26 +38,21 @@ export function MemoryPage({ rest }: MemoryPageProps): ReactNode {
   const state = useScope(backend, location, go)
   return (
     <section aria-label="Memory" className="honcho-browser" data-page-surface="">
-      <header className="honcho-browser-header">
-        <PageTabs
-          value={location.tab}
-          onChange={(tab) => {
-            go({ ...location, tab })
-          }}
-        />
-        <div className="honcho-browser-actions">
-          <ScopeBar {...state.bar} />
-          <Button
-            variant="ghost"
-            size="sm"
-            aria-label="Refresh"
-            title="Refresh"
-            onClick={backend.store.refresh}
-          >
-            <Codicon name="refresh" aria-hidden="true" />
-          </Button>
-        </div>
-      </header>
+      <TopBar
+        start={
+          <PageTabs
+            label="Memory pages"
+            tabs={PAGE_TABS}
+            value={location.tab}
+            onChange={(tab) => {
+              go({ ...location, tab })
+            }}
+          />
+        }
+      >
+        <ScopeBar {...state.bar} />
+        <RefreshButton refresh={backend.store.refresh} />
+      </TopBar>
       <section
         role="tabpanel"
         aria-label={TAB_LABELS[location.tab]}

@@ -1,3 +1,4 @@
+import { SidebarLayout } from '@hermes-plugins/ui'
 import type { ReactNode } from 'react'
 
 import type { Backend } from './backend.ts'
@@ -7,7 +8,6 @@ import { DreamList } from './dream-rows.tsx'
 import type { DreamsView, HistoryMode, Scope } from './location.ts'
 import { dayRange, query } from './paths.ts'
 import { usePages } from './request.ts'
-import { Split } from './split.tsx'
 
 /** The Dreams page's scope, view, and what changing the view does. */
 export interface DreamsPageProps {
@@ -42,7 +42,7 @@ export function DreamsPage({
   const path = scope === undefined ? '' : dreamsPath(scope, view, backend.store.epoch())
   const list = usePages(backend.store, backend.dreams, path)
   return (
-    <Split sidebar="Dreams sidebar" detail="Dream run">
+    <SidebarLayout sidebar="Dreams sidebar" detail="Dream run">
       <>
         <DreamFilters view={view} peer={scope?.peer} change={change} />
         <DreamList list={list} view={view} change={change} />
@@ -56,6 +56,6 @@ export function DreamsPage({
         }}
         openConclusion={openConclusion}
       />
-    </Split>
+    </SidebarLayout>
   )
 }

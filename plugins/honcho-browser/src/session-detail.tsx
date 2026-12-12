@@ -1,4 +1,5 @@
 import { Button, EmptyState, Skeleton } from '@hermes/plugin-sdk'
+import { ErrorMessage } from '@hermes-plugins/ui'
 import { useEffect, useRef } from 'react'
 import type { ReactNode } from 'react'
 
@@ -22,8 +23,8 @@ const PLACEHOLDER_MESSAGES = 4
 function Placeholders(): ReactNode {
   return Array.from({ length: PLACEHOLDER_MESSAGES }, (_, index) => (
     <div key={index} aria-hidden="true" className="honcho-browser-message">
-      <Skeleton className="honcho-browser-skeleton-meta" />
-      <Skeleton className="honcho-browser-skeleton-title" />
+      <Skeleton className="ui-skeleton-meta" />
+      <Skeleton className="ui-skeleton-title" />
     </div>
   ))
 }
@@ -117,7 +118,7 @@ function Messages({
         <Button
           variant="ghost"
           size="sm"
-          className="honcho-browser-more"
+          className="ui-load-more"
           disabled={list.loading}
           onClick={list.loadMore}
         >
@@ -145,11 +146,7 @@ export function SessionDetailView({
   useSeek(list, message)
   const detail = list.first?.detail
   if (list.error !== undefined) {
-    return (
-      <p role="alert" className="honcho-browser-status">
-        {list.error}
-      </p>
-    )
+    return <ErrorMessage>{list.error}</ErrorMessage>
   }
   return (
     <div className="honcho-browser-session" aria-busy={!list.current}>

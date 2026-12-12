@@ -1,4 +1,5 @@
 import { EmptyState } from '@hermes/plugin-sdk'
+import { SidebarLayout } from '@hermes-plugins/ui'
 import type { ReactNode } from 'react'
 
 import type { Backend } from './backend.ts'
@@ -8,7 +9,6 @@ import { usePages, useResource } from './request.ts'
 import { SessionDetailView } from './session-detail.tsx'
 import { SessionFilters } from './session-filters.tsx'
 import { SessionList } from './session-rows.tsx'
-import { Split } from './split.tsx'
 
 /** The Sessions page's scope, view, and what changing the view does. */
 export interface SessionsPageProps {
@@ -41,7 +41,7 @@ export function SessionsPage({ backend, scope, view, change }: SessionsPageProps
   const path = scope === undefined ? '' : sessionsPath(scope, view, backend.store.epoch())
   const list = usePages(backend.store, backend.sessions, path)
   return (
-    <Split sidebar="Sessions sidebar" detail="Session">
+    <SidebarLayout sidebar="Sessions sidebar" detail="Session">
       <>
         <SessionFilters
           view={view}
@@ -66,6 +66,6 @@ export function SessionsPage({ backend, scope, view, change }: SessionsPageProps
           message={view.message}
         />
       )}
-    </Split>
+    </SidebarLayout>
   )
 }

@@ -1,9 +1,9 @@
 import { Button, EmptyState } from '@hermes/plugin-sdk'
+import { DetailPlaceholder } from '@hermes-plugins/ui'
 import type { ReactNode } from 'react'
 
 import type { CitedMessage, Premise } from './api.ts'
 import type { Backend } from './backend.ts'
-import { DetailPlaceholder } from './detail-status.tsx'
 import { useDetail } from './request.ts'
 import { DATE_TIME } from './dates.ts'
 
@@ -31,15 +31,15 @@ function Premises({
   return (
     <section aria-label="Premises" className="honcho-browser-block">
       <h3 className="honcho-browser-heading">Premises</h3>
-      <ul className="honcho-browser-rows">
+      <ul className="ui-rows">
         {premises.map(({ id, found }) => (
           <li key={id}>
             {found === undefined ? (
-              <p className="honcho-browser-row honcho-browser-row-meta">{UNAVAILABLE}</p>
+              <p className="ui-row honcho-browser-row-meta">{UNAVAILABLE}</p>
             ) : (
               <button
                 type="button"
-                className="honcho-browser-row"
+                className="ui-row"
                 onClick={() => {
                   pick(id)
                 }}

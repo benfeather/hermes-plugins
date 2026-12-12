@@ -1,8 +1,10 @@
+import type { Choice } from '@hermes-plugins/ui'
+
 import type { Workspace } from './api.ts'
 import type { Backend } from './backend.ts'
 import type { Go, MemoryLocation, Scope } from './location.ts'
 import { dataOf, errorOf, usePages, useResource } from './request.ts'
-import type { Choice, ScopeBarProps } from './scope-bar.tsx'
+import type { ScopeBarProps } from './scope-bar.tsx'
 
 /** The workspace and peer the page is scoped to, as the scope bar shows them. */
 export interface ScopeState {

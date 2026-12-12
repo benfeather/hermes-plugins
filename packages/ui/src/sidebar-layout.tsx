@@ -1,11 +1,11 @@
 import type { ReactNode } from 'react'
 
 /** A page split into a sidebar and the detail of what it selects. */
-export interface SplitProps {
+export interface SidebarLayoutProps {
   /** The sidebar's and the detail's accessible names. */
   readonly sidebar: string
   readonly detail: string
-  /** The sidebar's filters and list, then the detail. */
+  /** The sidebar's contents, then the detail. */
   readonly children: readonly [ReactNode, ReactNode]
 }
 
@@ -14,15 +14,15 @@ export interface SplitProps {
  * @param props - The two parts' names and contents.
  * @returns The page.
  */
-export function Split({ sidebar, detail, children }: SplitProps): ReactNode {
+export function SidebarLayout({ sidebar, detail, children }: SidebarLayoutProps): ReactNode {
   return (
-    <div className="honcho-browser-split">
+    <div className="ui-sidebar-layout">
       {/* A nav, not an aside: the Webapp zeroes the side borders of every aside in its layout,
           which would take the divider with them */}
-      <nav aria-label={sidebar} className="honcho-browser-sidebar">
+      <nav aria-label={sidebar} className="ui-sidebar">
         {children[0]}
       </nav>
-      <section aria-label={detail} className="honcho-browser-detail">
+      <section aria-label={detail} className="ui-detail">
         {children[1]}
       </section>
     </div>

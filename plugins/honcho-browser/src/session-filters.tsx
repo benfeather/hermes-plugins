@@ -1,6 +1,7 @@
+import { DateRange, FilterBar } from '@hermes-plugins/ui'
 import type { ReactNode } from 'react'
 
-import { DateRange, FilterBar, ScopeFilter } from './filter-bar.tsx'
+import { FILTERS_OPEN, ScopeFilter } from './filter-pickers.tsx'
 import type { HistoryMode, SessionsView } from './location.ts'
 
 /** The Sessions sidebar's filters, the scopes to offer, and what changing one does. */
@@ -32,6 +33,7 @@ export function SessionFilters({ view, scopes, change }: SessionFiltersProps): R
         set('q', q)
       }}
       active={Boolean(view.scope ?? view.from ?? view.to)}
+      panelKey={FILTERS_OPEN}
     >
       <ScopeFilter
         scope={view.scope}
