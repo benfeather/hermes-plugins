@@ -236,8 +236,9 @@ var iconButtonRules = [
 // packages/ui/src/markdown-rules.ts
 var brand = "var(--portal-text-brand,var(--ui-accent))";
 var semibold = "font-weight:var(--portal-weight-semibold,600)";
+var h1 = "font-size:1.875rem;line-height:2.25rem";
 var headings = [
-  ["h1", "font-size:1.875rem;line-height:2.25rem"],
+  ["h1", h1],
   ["h2", "font-size:1.5rem;line-height:2rem"],
   ["h3", "font-size:1.25rem;line-height:1.75rem"],
   ["h4", "font-size:1.125rem;line-height:1.75rem"],
@@ -252,6 +253,10 @@ var markdownRules = [
   [".ui-markdown>*>*", "margin-block:0 1rem"],
   [".ui-markdown :is(h1,h2,h3,h4,h5,h6)", `margin-block:1.5rem .5rem;${semibold}`],
   ...headings.map(([level, declarations]) => [`.ui-markdown ${level}`, declarations]),
+  [
+    ".ui-markdown h1[data-streamdown]",
+    `font-family:var(--portal-font-body,inherit);${h1};letter-spacing:0;${semibold}`
+  ],
   [".ui-markdown hr", "margin-block:1.5rem"],
   [".ui-markdown>*>:first-child", "margin-top:0"],
   [".ui-markdown>*>:last-child", "margin-bottom:0"],

@@ -139,3 +139,35 @@ it('keeps list markers inside the text column, indenting a nested list under its
   expect(nested).toBeGreaterThan(0)
   expect(loose).toBe('inline')
 })
+
+// The Webapp's portal shell types every h1 on a page surface as the page's display title
+const pageTitle =
+  ":root[data-shell='portal'] [data-page-surface] h1{font-family:serif;font-size:40px;letter-spacing:2px}"
+const bodyFont = ':root{--portal-font-body:sans-serif}'
+
+function noteHeading(css: string): string {
+  const style = document.createElement('style')
+  style.textContent = css
+  document.head.append(style)
+  const { container, unmount } = render(
+    <div className="a" data-page-surface="">
+      <div
+        className="ui-markdown"
+        dangerouslySetInnerHTML={{ __html: '<div><h1 data-streamdown="heading-1">Note</h1></div>' }}
+      />
+    </div>,
+  )
+  const heading = getComputedStyle(container.querySelector('h1') ?? container)
+  const look = `${heading.fontFamily};${heading.fontSize};${heading.letterSpacing}`
+  unmount()
+  style.remove()
+  return look
+}
+
+it("keeps a note's h1 in the Markdown look on a page surface, not the page title's", () => {
+  document.documentElement.dataset['shell'] = 'portal'
+  const onSurface = noteHeading(`${bodyFont}\n${pageTitle}\n${uiStyles('.a')}`)
+  const alone = noteHeading(`${bodyFont}\n${uiStyles('.a')}`)
+  delete document.documentElement.dataset['shell']
+  expect(onSurface).toBe(alone)
+})
