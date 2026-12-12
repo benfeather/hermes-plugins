@@ -43,7 +43,57 @@ describe('TopBar', () => {
   it('keeps one height whatever its controls are', () => {
     expect(uiStyles('.root')).toMatch(/\.ui-top-bar\{[^}]*min-height:/u)
   })
+
+  it('types its title at the tabs’ size, not as the Webapp’s display h1', () => {
+    document.documentElement.dataset['shell'] = 'portal'
+    const onSurface = titleLook(`${bodyFont}\n${pageTitle}\n${uiStyles('.a')}`)
+    delete document.documentElement.dataset['shell']
+    expect(onSurface).toEqual({
+      fontFamily: 'sans-serif',
+      fontSize: '14px',
+      fontWeight: '600',
+      letterSpacing: '0px',
+    })
+  })
+
+  it('divides its title from its tabs, and draws no divider without tabs', () => {
+    const tabs = [{ id: 'one', label: 'One' }] as const
+    const { container, rerender } = render(
+      <TopBar
+        title="Memory"
+        tabs={<PageTabs label="Pages" tabs={tabs} value="one" onChange={() => {}} />}
+      />,
+    )
+    const divider = container.querySelector('.ui-top-bar-divider')
+    expect(divider?.previousElementSibling?.textContent).toBe('Memory')
+    expect(divider?.nextElementSibling?.querySelector('[role=tablist]')).not.toBeNull()
+    expect(divider?.getAttribute('aria-hidden')).toBe('true')
+    rerender(<TopBar title="Wiki" />)
+    expect(container.querySelector('.ui-top-bar-divider')).toBeNull()
+  })
 })
+
+// The Webapp's portal shell types every h1 on a page surface as the page's display title
+const pageTitle =
+  ":root[data-shell='portal'] [data-page-surface] h1{font-family:serif;font-size:40px;font-weight:400;letter-spacing:2px}"
+const bodyFont = ':root{--portal-font-body:sans-serif;--portal-type-body-size:.875rem}'
+
+function titleLook(css: string): Partial<CSSStyleDeclaration> {
+  const style = document.createElement('style')
+  style.textContent = css
+  document.head.append(style)
+  const { unmount } = render(
+    <div className="a" data-page-surface="">
+      <TopBar title="Wiki" />
+    </div>,
+  )
+  const { fontFamily, fontSize, fontWeight, letterSpacing } = getComputedStyle(
+    screen.getByRole('heading', { name: 'Wiki' }),
+  )
+  unmount()
+  style.remove()
+  return { fontFamily, fontSize, fontWeight, letterSpacing }
+}
 
 describe('SidebarLayout', () => {
   // The Webapp zeroes the side borders of every aside in its layout, which would hide the divider

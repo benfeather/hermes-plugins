@@ -400,8 +400,12 @@ var topBarRules = [
     ".ui-top-bar",
     `display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:0 1rem;min-height:calc(${controlHeight} + 2 * ${controlsPadding} + ${theme.dividerWidth});padding:0 1rem;border-bottom:${theme.divider}`
   ],
-  [".ui-top-bar-start", "display:flex;align-items:center;gap:1.5rem"],
-  [".ui-top-bar-title", "margin:0;white-space:nowrap"],
+  [".ui-top-bar-start", "display:flex;align-items:center;gap:1rem"],
+  [
+    ".ui-top-bar .ui-top-bar-start h1.ui-top-bar-title",
+    `margin:0;white-space:nowrap;font-family:var(--portal-font-body,inherit);font-size:${theme.bodySize};line-height:1.25rem;letter-spacing:0;font-weight:${theme.semiboldWeight};color:${theme.primaryText}`
+  ],
+  [".ui-top-bar-divider", `align-self:center;height:1.25rem;border-left:${theme.divider}`],
   [".ui-top-bar .portal-page-tabs", "border-bottom:0"],
   [
     ".ui-top-bar-controls",
@@ -435,7 +439,7 @@ function uiStyles(rootClass) {
   return scopeRules(rootClass, ruleGroups.flat());
 }
 // packages/ui/src/top-bar.tsx
-import { jsx as jsx8, jsxs as jsxs5 } from "react/jsx-runtime";
+import { jsx as jsx8, jsxs as jsxs5, Fragment as Fragment3 } from "react/jsx-runtime";
 function TopBar({ title, tabs, children }) {
   return /* @__PURE__ */ jsxs5("header", {
     className: "ui-top-bar",
@@ -447,7 +451,15 @@ function TopBar({ title, tabs, children }) {
             className: "ui-top-bar-title",
             children: title
           }),
-          tabs
+          tabs === undefined ? undefined : /* @__PURE__ */ jsxs5(Fragment3, {
+            children: [
+              /* @__PURE__ */ jsx8("span", {
+                "aria-hidden": "true",
+                className: "ui-top-bar-divider"
+              }),
+              tabs
+            ]
+          })
         ]
       }),
       /* @__PURE__ */ jsx8("div", {
@@ -565,7 +577,7 @@ function parentFolder(folder) {
 }
 
 // plugins/wiki-browser/src/file-browser.tsx
-import { jsx as jsx9, jsxs as jsxs6, Fragment as Fragment3 } from "react/jsx-runtime";
+import { jsx as jsx9, jsxs as jsxs6, Fragment as Fragment4 } from "react/jsx-runtime";
 function FileBrowser({
   files,
   selected,
@@ -576,7 +588,7 @@ function FileBrowser({
   const [query, setQuery] = useState2("");
   const searching = query.trim() !== "";
   const rows = fileRows(files, folder, query);
-  return /* @__PURE__ */ jsxs6(Fragment3, {
+  return /* @__PURE__ */ jsxs6(Fragment4, {
     children: [
       /* @__PURE__ */ jsx9(SearchInput, {
         label: "Find a wiki file",
@@ -741,7 +753,7 @@ function WikiMarkdown({
 }
 
 // plugins/wiki-browser/src/note-view.tsx
-import { jsx as jsx11, jsxs as jsxs7, Fragment as Fragment4 } from "react/jsx-runtime";
+import { jsx as jsx11, jsxs as jsxs7, Fragment as Fragment5 } from "react/jsx-runtime";
 var revokeDelayMs = 1000;
 function downloadMarkdown(path, markdown) {
   const url = URL.createObjectURL(new Blob([markdown], { type: "text/markdown;charset=utf-8" }));
@@ -773,7 +785,7 @@ function NoteView({ note, selected, files, openNote }) {
     return /* @__PURE__ */ jsx11(NoteStatus, {
       note
     });
-  return /* @__PURE__ */ jsxs7(Fragment4, {
+  return /* @__PURE__ */ jsxs7(Fragment5, {
     children: [
       /* @__PURE__ */ jsxs7("div", {
         className: "wiki-browser-note-bar",

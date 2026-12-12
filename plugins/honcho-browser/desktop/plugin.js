@@ -734,8 +734,12 @@ var topBarRules = [
     ".ui-top-bar",
     `display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:0 1rem;min-height:calc(${controlHeight} + 2 * ${controlsPadding} + ${theme.dividerWidth});padding:0 1rem;border-bottom:${theme.divider}`
   ],
-  [".ui-top-bar-start", "display:flex;align-items:center;gap:1.5rem"],
-  [".ui-top-bar-title", "margin:0;white-space:nowrap"],
+  [".ui-top-bar-start", "display:flex;align-items:center;gap:1rem"],
+  [
+    ".ui-top-bar .ui-top-bar-start h1.ui-top-bar-title",
+    `margin:0;white-space:nowrap;font-family:var(--portal-font-body,inherit);font-size:${theme.bodySize};line-height:1.25rem;letter-spacing:0;font-weight:${theme.semiboldWeight};color:${theme.primaryText}`
+  ],
+  [".ui-top-bar-divider", `align-self:center;height:1.25rem;border-left:${theme.divider}`],
   [".ui-top-bar .portal-page-tabs", "border-bottom:0"],
   [
     ".ui-top-bar-controls",
@@ -769,7 +773,7 @@ function uiStyles(rootClass) {
   return scopeRules(rootClass, ruleGroups.flat());
 }
 // packages/ui/src/top-bar.tsx
-import { jsx as jsx12, jsxs as jsxs8 } from "react/jsx-runtime";
+import { jsx as jsx12, jsxs as jsxs8, Fragment as Fragment3 } from "react/jsx-runtime";
 function TopBar({ title, tabs, children }) {
   return /* @__PURE__ */ jsxs8("header", {
     className: "ui-top-bar",
@@ -781,7 +785,15 @@ function TopBar({ title, tabs, children }) {
             className: "ui-top-bar-title",
             children: title
           }),
-          tabs
+          tabs === undefined ? undefined : /* @__PURE__ */ jsxs8(Fragment3, {
+            children: [
+              /* @__PURE__ */ jsx12("span", {
+                "aria-hidden": "true",
+                className: "ui-top-bar-divider"
+              }),
+              tabs
+            ]
+          })
         ]
       }),
       /* @__PURE__ */ jsx12("div", {
@@ -1707,7 +1719,7 @@ var sessionChoice = ({ id, title, createdAt }) => ({
 });
 
 // plugins/honcho-browser/src/conclusions-page.tsx
-import { jsx as jsx19, jsxs as jsxs13, Fragment as Fragment3 } from "react/jsx-runtime";
+import { jsx as jsx19, jsxs as jsxs13, Fragment as Fragment4 } from "react/jsx-runtime";
 function conclusionsPath({ workspace, peer }, view, epoch) {
   const { direction, level, session, from, to, q } = view;
   const params = {
@@ -1737,7 +1749,7 @@ function ConclusionsPage({
     sidebar: "Conclusions sidebar",
     detail: "Conclusion",
     children: [
-      /* @__PURE__ */ jsxs13(Fragment3, {
+      /* @__PURE__ */ jsxs13(Fragment4, {
         children: [
           /* @__PURE__ */ jsx19(ConclusionFilters, {
             view,
@@ -2084,7 +2096,7 @@ function DreamList({ list, view, change }) {
 }
 
 // plugins/honcho-browser/src/dreams-page.tsx
-import { jsx as jsx23, jsxs as jsxs17, Fragment as Fragment4 } from "react/jsx-runtime";
+import { jsx as jsx23, jsxs as jsxs17, Fragment as Fragment5 } from "react/jsx-runtime";
 function dreamsPath({ workspace, peer }, view, epoch) {
   const { direction, type, from, to, q } = view;
   const params = { workspace, peer, direction, type, ...dayRange(from, to), q, epoch };
@@ -2103,7 +2115,7 @@ function DreamsPage({
     sidebar: "Dreams sidebar",
     detail: "Dream run",
     children: [
-      /* @__PURE__ */ jsxs17(Fragment4, {
+      /* @__PURE__ */ jsxs17(Fragment5, {
         children: [
           /* @__PURE__ */ jsx23(DreamFilters, {
             view,
@@ -2513,7 +2525,7 @@ import { EmptyState as EmptyState7 } from "@hermes/plugin-sdk";
 // plugins/honcho-browser/src/session-detail.tsx
 import { Button as Button6, EmptyState as EmptyState6, Skeleton as Skeleton2 } from "@hermes/plugin-sdk";
 import { useEffect as useEffect3, useRef } from "react";
-import { jsx as jsx28, jsxs as jsxs22, Fragment as Fragment5 } from "react/jsx-runtime";
+import { jsx as jsx28, jsxs as jsxs22, Fragment as Fragment6 } from "react/jsx-runtime";
 var PLACEHOLDER_MESSAGES = 4;
 function Placeholders2() {
   return Array.from({ length: PLACEHOLDER_MESSAGES }, (_, index) => /* @__PURE__ */ jsxs22("div", {
@@ -2691,7 +2703,7 @@ function SessionDetailView({
     className: "honcho-browser-session",
     "aria-busy": !list.current,
     children: [
-      detail === undefined ? undefined : /* @__PURE__ */ jsxs22(Fragment5, {
+      detail === undefined ? undefined : /* @__PURE__ */ jsxs22(Fragment6, {
         children: [
           /* @__PURE__ */ jsx28(Heading, {
             detail,
@@ -2857,7 +2869,7 @@ function SessionList({
 }
 
 // plugins/honcho-browser/src/sessions-page.tsx
-import { jsx as jsx31, jsxs as jsxs25, Fragment as Fragment6 } from "react/jsx-runtime";
+import { jsx as jsx31, jsxs as jsxs25, Fragment as Fragment7 } from "react/jsx-runtime";
 function sessionsPath({ workspace, peer }, view, epoch) {
   const { scope, from, to, q } = view;
   const params = { workspace, peer, scope, ...dayRange(from, to), ...searchParams(q, epoch) };
@@ -2872,7 +2884,7 @@ function SessionsPage({ backend, scope, view, change }) {
     sidebar: "Sessions sidebar",
     detail: "Session",
     children: [
-      /* @__PURE__ */ jsxs25(Fragment6, {
+      /* @__PURE__ */ jsxs25(Fragment7, {
         children: [
           /* @__PURE__ */ jsx31(SessionFilters, {
             view,
