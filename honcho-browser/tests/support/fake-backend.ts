@@ -51,7 +51,14 @@ export interface FakeBackend {
   readonly rest: (path: string) => Promise<unknown>
   readonly requests: string[]
   readonly failures: Map<string, string>
+  /** Holds each path's next response until its promise settles, matching paths without `epoch`. */
   readonly delays: Map<string, Promise<void>>
+}
+
+function withoutEpoch(path: string): string {
+  const url = new URL(path, 'http://backend')
+  url.searchParams.delete('epoch')
+  return `${url.pathname}${url.search}`
 }
 
 export const PAGE_SIZE = 50
@@ -247,8 +254,9 @@ export function fakeBackend(workspaces: readonly FakeWorkspace[]): FakeBackend {
   const delays = new Map<string, Promise<void>>()
   const rest = async (path: string): Promise<unknown> => {
     requests.push(path)
-    const delay = delays.get(path) ?? Promise.resolve()
-    delays.delete(path)
+    const key = withoutEpoch(path)
+    const delay = delays.get(key) ?? Promise.resolve()
+    delays.delete(key)
     const failure = [...failures].find(([prefix]) => path.startsWith(prefix))
     const answered = failure ? new Error(failure[1]) : answerFor(path)
     await delay

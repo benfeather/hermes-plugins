@@ -5,7 +5,7 @@ import { DreamPane } from './dream-detail.tsx'
 import { DreamFilters } from './dream-filters.tsx'
 import { DreamList } from './dream-rows.tsx'
 import type { DreamsView, HistoryMode } from './location.ts'
-import { dayRange, query, searchParams } from './paths.ts'
+import { dayRange, query } from './paths.ts'
 import { usePages } from './request.ts'
 import { Split } from './split.tsx'
 
@@ -29,8 +29,7 @@ function dreamsPath(
 ): string {
   if (workspace === undefined || peer === undefined) return ''
   const { direction, type, from, to, q } = view
-  const indexed = type === undefined ? searchParams(q, epoch) : { q, epoch }
-  const params = { workspace, peer, direction, type, ...dayRange(from, to), ...indexed }
+  const params = { workspace, peer, direction, type, ...dayRange(from, to), q, epoch }
   return `/dreams?${query(params)}`
 }
 
