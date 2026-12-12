@@ -193,3 +193,28 @@ export function FilterPicker({
     />
   )
 }
+
+/**
+ * The picker for the scope (a repository or machine) a list's rows were joined to.
+ * @param props - The picked scope, or undefined for all; the scopes; and what picking one does.
+ * @returns The picker.
+ */
+export function ScopeFilter({
+  scope,
+  scopes,
+  pick,
+}: {
+  readonly scope: string | undefined
+  readonly scopes: readonly string[]
+  readonly pick: (scope: string | undefined) => void
+}): ReactNode {
+  return (
+    <FilterPicker
+      label="Scope"
+      value={scope}
+      allLabel="All scopes"
+      choices={scopes.map((name) => ({ value: name, label: name }))}
+      pick={pick}
+    />
+  )
+}

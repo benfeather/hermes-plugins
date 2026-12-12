@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 
-import { DateRange, FilterBar, FilterPicker } from './filter-bar.tsx'
+import { DateRange, FilterBar, FilterPicker, ScopeFilter } from './filter-bar.tsx'
 import type { SearchView } from './location.ts'
 import { Picker } from './scope-bar.tsx'
 import type { Choice } from './scope-bar.tsx'
@@ -61,11 +61,9 @@ export function SearchFilters({
           set('session', session ?? '')
         }}
       />
-      <FilterPicker
-        label="Scope"
-        value={view.scope}
-        allLabel="All scopes"
-        choices={scopes.map((scope) => ({ value: scope, label: scope }))}
+      <ScopeFilter
+        scope={view.scope}
+        scopes={scopes}
         pick={(scope) => {
           set('scope', scope ?? '')
         }}
