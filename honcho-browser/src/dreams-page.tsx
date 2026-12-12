@@ -4,7 +4,7 @@ import type { Backend } from './backend.ts'
 import { DreamPane } from './dream-detail.tsx'
 import { DreamFilters } from './dream-filters.tsx'
 import { DreamList } from './dream-rows.tsx'
-import type { DreamsView, HistoryMode } from './location.ts'
+import type { DreamsView, HistoryMode, Scope } from './location.ts'
 import { dayRange, query } from './paths.ts'
 import { usePages } from './request.ts'
 import { Split } from './split.tsx'
@@ -12,22 +12,15 @@ import { Split } from './split.tsx'
 /** The Dreams page's scope, view, and what changing the view does. */
 export interface DreamsPageProps {
   readonly backend: Backend
-  /** The picked workspace's key and peer, or undefined until they are known. */
-  readonly workspace: string | undefined
-  readonly peer: string | undefined
+  /** The picked workspace and peer, or undefined until both are known. */
+  readonly scope: Scope | undefined
   readonly view: DreamsView
   readonly change: (view: DreamsView, mode?: HistoryMode) => void
   /** Opens a conclusion on the Conclusions tab. */
   readonly openConclusion: (conclusion: string) => void
 }
 
-function dreamsPath(
-  workspace: string | undefined,
-  peer: string | undefined,
-  view: DreamsView,
-  epoch: string,
-): string {
-  if (workspace === undefined || peer === undefined) return ''
+function dreamsPath({ workspace, peer }: Scope, view: DreamsView, epoch: string): string {
   const { direction, type, from, to, q } = view
   const params = { workspace, peer, direction, type, ...dayRange(from, to), q, epoch }
   return `/dreams?${query(params)}`
@@ -41,23 +34,22 @@ function dreamsPath(
  */
 export function DreamsPage({
   backend,
-  workspace,
-  peer,
+  scope,
   view,
   change,
   openConclusion,
 }: DreamsPageProps): ReactNode {
-  const path = dreamsPath(workspace, peer, view, backend.store.epoch())
+  const path = scope === undefined ? '' : dreamsPath(scope, view, backend.store.epoch())
   const list = usePages(backend.store, backend.dreams, path)
   return (
     <Split sidebar="Dreams sidebar" detail="Dream run">
       <>
-        <DreamFilters view={view} peer={peer} change={change} />
+        <DreamFilters view={view} peer={scope?.peer} change={change} />
         <DreamList list={list} view={view} change={change} />
       </>
       <DreamPane
         backend={backend}
-        workspace={workspace}
+        workspace={scope?.workspace}
         dream={view.dream}
         pick={(dream) => {
           change({ ...view, dream })

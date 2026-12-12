@@ -23,7 +23,7 @@ export interface MemoryPageProps {
 export function MemoryPage({ rest }: MemoryPageProps): ReactNode {
   const backend = backendFor(rest)
   const [location, go] = useMemoryLocation()
-  const scope = useScope(backend, location, go)
+  const state = useScope(backend, location, go)
   return (
     <section aria-label="Memory" className="honcho-browser" data-page-surface="">
       <header className="honcho-browser-header">
@@ -34,7 +34,7 @@ export function MemoryPage({ rest }: MemoryPageProps): ReactNode {
           }}
         />
         <div className="honcho-browser-actions">
-          <ScopeBar {...scope.bar} />
+          <ScopeBar {...state.bar} />
           <Button
             variant="ghost"
             size="sm"
@@ -51,7 +51,7 @@ export function MemoryPage({ rest }: MemoryPageProps): ReactNode {
         aria-label={TAB_LABELS[location.tab]}
         className="honcho-browser-body"
       >
-        <TabBody backend={backend} scope={scope} location={location} go={go} />
+        <TabBody backend={backend} state={state} location={location} go={go} />
       </section>
     </section>
   )

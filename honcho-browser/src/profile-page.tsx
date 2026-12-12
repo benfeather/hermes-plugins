@@ -3,16 +3,15 @@ import { useMemo } from 'react'
 import type { ReactNode } from 'react'
 
 import type { Backend } from './backend.ts'
+import type { Scope } from './location.ts'
 import { useLastReady } from './last-ready.ts'
 import { useResource } from './request.ts'
 
 /** The peer whose profile to show. */
 export interface ProfilePageProps {
   readonly backend: Backend
-  /** The picked workspace's key, or undefined until it is known. */
-  readonly workspace: string | undefined
-  /** The picked peer, or undefined until it is known. */
-  readonly peer: string | undefined
+  /** The picked workspace and peer, or undefined until both are known. */
+  readonly scope: Scope | undefined
 }
 
 const noRehypePlugins: readonly unknown[] = []
@@ -82,14 +81,11 @@ function Representation({ text }: { readonly text: string }): ReactNode {
 /**
  * The Profile page: the selected peer's own card and its representation, full width. While another
  * peer's profile loads, the last one shown stays.
- * @param props - The workspace and peer.
+ * @param props - The scope.
  * @returns The page.
  */
-export function ProfilePage({ backend, workspace, peer }: ProfilePageProps): ReactNode {
-  const path =
-    workspace === undefined || peer === undefined
-      ? ''
-      : `/profile?${new URLSearchParams({ workspace, peer })}`
+export function ProfilePage({ backend, scope }: ProfilePageProps): ReactNode {
+  const path = scope === undefined ? '' : `/profile?${new URLSearchParams({ ...scope })}`
   const loaded = useResource(backend.store, backend.profile, path)
   const current = useMemo(() => ({ path, response: loaded }), [path, loaded])
   const shown = useLastReady(current, loaded !== undefined)

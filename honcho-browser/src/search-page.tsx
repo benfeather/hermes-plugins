@@ -2,7 +2,7 @@ import { useSyncExternalStore } from 'react'
 import type { ReactNode } from 'react'
 
 import type { Backend } from './backend.ts'
-import type { HistoryMode, SearchView } from './location.ts'
+import type { HistoryMode, Scope, SearchView } from './location.ts'
 import { dayRange, query } from './paths.ts'
 import { usePages, useResource } from './request.ts'
 import { sessionChoice } from './session-choice.ts'
@@ -16,26 +16,21 @@ const HIGHLIGHT = 'honcho-browser:search-highlight'
 /** The Search page's scope, view, and what changing the view or opening a result does. */
 export interface SearchPageProps {
   readonly backend: Backend
-  /** The picked workspace's key and peer, or undefined until they are known. */
-  readonly workspace: string | undefined
-  readonly peer: string | undefined
+  /** The picked workspace and peer, or undefined until both are known. */
+  readonly scope: Scope | undefined
   readonly view: SearchView
   readonly change: (view: SearchView, mode?: HistoryMode) => void
   /** Opens a session on the Sessions tab, with one of its messages highlighted. */
   readonly openSession: (session: string, message: string) => void
 }
 
-function searchPath(workspace: string, peer: string, view: SearchView, q: string): string {
+function searchPath({ workspace, peer }: Scope, view: SearchView, q: string): string {
   const { session, scope, from, to, limit = DEFAULT_LIMIT } = view
   const params = { workspace, peer, q, session, scope, ...dayRange(from, to), limit }
   return `/search?${query(params)}`
 }
 
-function lastSearch(
-  backend: Backend,
-  workspace: string | undefined,
-  peer: string | undefined,
-): LastSearch | undefined {
+function lastSearch(backend: Backend, { workspace, peer }: Scope): LastSearch | undefined {
   const sent = backend.search.last()
   if (sent === undefined) return undefined
   const params = new URLSearchParams(sent.path.slice(sent.path.indexOf('?') + 1))
@@ -52,8 +47,7 @@ function lastSearch(
  */
 export function SearchPage({
   backend,
-  workspace,
-  peer,
+  scope,
   view,
   change,
   openSession,
@@ -61,26 +55,25 @@ export function SearchPage({
   const { store } = backend
   useSyncExternalStore(store.subscribe, store.version)
   const [highlight, setHighlight] = useStoredFlag(HIGHLIGHT)
-  const known = workspace !== undefined && peer !== undefined
   const sessions = usePages(
     store,
     backend.sessions,
-    known ? `/sessions?${query({ workspace, peer })}` : '',
+    scope === undefined ? '' : `/sessions?${query({ ...scope })}`,
     true,
   )
   const scopes = useResource(
     store,
     backend.scopes,
-    workspace === undefined ? '' : `/scopes?${query({ workspace })}`,
+    scope === undefined ? '' : `/scopes?${query({ workspace: scope.workspace })}`,
   )
-  const search = lastSearch(backend, workspace, peer)
+  const search = scope === undefined ? undefined : lastSearch(backend, scope)
   const filtersChanged =
-    known &&
+    scope !== undefined &&
     search !== undefined &&
-    searchPath(workspace, peer, view, search.q) !== search.sent.path
+    searchPath(scope, view, search.q) !== search.sent.path
   const submit = (next: SearchView): void => {
     const q = next.q?.trim() ?? ''
-    if (known && q) backend.search.submit(searchPath(workspace, peer, next, q))
+    if (scope !== undefined && q) backend.search.submit(searchPath(scope, next, q))
   }
   return (
     <div className="honcho-browser-search-page">

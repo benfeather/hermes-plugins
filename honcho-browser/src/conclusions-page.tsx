@@ -4,7 +4,7 @@ import type { Backend } from './backend.ts'
 import { ConclusionPane } from './conclusion-detail.tsx'
 import { ConclusionFilters } from './conclusion-filters.tsx'
 import { ConclusionList } from './conclusion-rows.tsx'
-import type { ConclusionsView, HistoryMode } from './location.ts'
+import type { ConclusionsView, HistoryMode, Scope } from './location.ts'
 import { dayRange, query, searchParams } from './paths.ts'
 import { usePages } from './request.ts'
 import { sessionChoice } from './session-choice.ts'
@@ -13,22 +13,15 @@ import { Split } from './split.tsx'
 /** The Conclusions page's scope, view, and what changing the view does. */
 export interface ConclusionsPageProps {
   readonly backend: Backend
-  /** The picked workspace's key and peer, or undefined until they are known. */
-  readonly workspace: string | undefined
-  readonly peer: string | undefined
+  /** The picked workspace and peer, or undefined until both are known. */
+  readonly scope: Scope | undefined
   readonly view: ConclusionsView
   readonly change: (view: ConclusionsView, mode?: HistoryMode) => void
   /** Opens a session on the Sessions tab, with one of its messages highlighted. */
   readonly openSession: (session: string, message: string) => void
 }
 
-function conclusionsPath(
-  workspace: string | undefined,
-  peer: string | undefined,
-  view: ConclusionsView,
-  epoch: string,
-): string {
-  if (workspace === undefined || peer === undefined) return ''
+function conclusionsPath({ workspace, peer }: Scope, view: ConclusionsView, epoch: string): string {
   const { direction, level, session, from, to, q } = view
   const params = {
     workspace,
@@ -50,24 +43,22 @@ function conclusionsPath(
  */
 export function ConclusionsPage({
   backend,
-  workspace,
-  peer,
+  scope,
   view,
   change,
   openSession,
 }: ConclusionsPageProps): ReactNode {
   const { store } = backend
-  const sessionsPath =
-    workspace === undefined || peer === undefined ? '' : `/sessions?${query({ workspace, peer })}`
+  const sessionsPath = scope === undefined ? '' : `/sessions?${query({ ...scope })}`
   const sessions = usePages(store, backend.sessions, sessionsPath, true)
-  const path = conclusionsPath(workspace, peer, view, store.epoch())
+  const path = scope === undefined ? '' : conclusionsPath(scope, view, store.epoch())
   const list = usePages(store, backend.conclusions, path)
   return (
     <Split sidebar="Conclusions sidebar" detail="Conclusion">
       <>
         <ConclusionFilters
           view={view}
-          peer={peer}
+          peer={scope?.peer}
           sessions={(sessions.items ?? []).map((session) => sessionChoice(session))}
           change={change}
         />
@@ -75,7 +66,7 @@ export function ConclusionsPage({
       </>
       <ConclusionPane
         backend={backend}
-        workspace={workspace}
+        workspace={scope?.workspace}
         conclusion={view.conclusion}
         pick={(conclusion) => {
           change({ ...view, conclusion })

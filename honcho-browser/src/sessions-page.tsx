@@ -2,7 +2,7 @@ import { EmptyState } from '@hermes/plugin-sdk'
 import type { ReactNode } from 'react'
 
 import type { Backend } from './backend.ts'
-import type { HistoryMode, SessionsView } from './location.ts'
+import type { HistoryMode, Scope, SessionsView } from './location.ts'
 import { dayRange, query, searchParams } from './paths.ts'
 import { usePages, useResource } from './request.ts'
 import { SessionDetailView } from './session-detail.tsx'
@@ -13,20 +13,13 @@ import { Split } from './split.tsx'
 /** The Sessions page's scope, view, and what changing the view does. */
 export interface SessionsPageProps {
   readonly backend: Backend
-  /** The picked workspace's key and peer, or undefined until they are known. */
-  readonly workspace: string | undefined
-  readonly peer: string | undefined
+  /** The picked workspace and peer, or undefined until both are known. */
+  readonly scope: Scope | undefined
   readonly view: SessionsView
   readonly change: (view: SessionsView, mode?: HistoryMode) => void
 }
 
-function sessionsPath(
-  workspace: string | undefined,
-  peer: string | undefined,
-  view: SessionsView,
-  epoch: string,
-): string {
-  if (workspace === undefined || peer === undefined) return ''
+function sessionsPath({ workspace, peer }: Scope, view: SessionsView, epoch: string): string {
   const { scope, from, to, q } = view
   const params = { workspace, peer, scope, ...dayRange(from, to), ...searchParams(q, epoch) }
   return `/sessions?${query(params)}`
@@ -38,19 +31,14 @@ function sessionsPath(
  * @param props - The scope, the view, and what changing the view does.
  * @returns The page.
  */
-export function SessionsPage({
-  backend,
-  workspace,
-  peer,
-  view,
-  change,
-}: SessionsPageProps): ReactNode {
+export function SessionsPage({ backend, scope, view, change }: SessionsPageProps): ReactNode {
+  const workspace = scope?.workspace
   const scopes = useResource(
     backend.store,
     backend.scopes,
     workspace === undefined ? '' : `/scopes?${query({ workspace })}`,
   )
-  const path = sessionsPath(workspace, peer, view, backend.store.epoch())
+  const path = scope === undefined ? '' : sessionsPath(scope, view, backend.store.epoch())
   const list = usePages(backend.store, backend.sessions, path)
   return (
     <Split sidebar="Sessions sidebar" detail="Session">

@@ -1,15 +1,14 @@
 import type { Workspace } from './api.ts'
 import type { Backend } from './backend.ts'
-import type { Go, MemoryLocation } from './location.ts'
+import type { Go, MemoryLocation, Scope } from './location.ts'
 import { dataOf, errorOf, usePages, useResource } from './request.ts'
 import type { Choice, ScopeBarProps } from './scope-bar.tsx'
 
 /** The workspace and peer the page is scoped to, as the scope bar shows them. */
-export interface Scope {
+export interface ScopeState {
   readonly bar: ScopeBarProps
-  /** The picked workspace's key and peer, once both are known. */
-  readonly workspace: string | undefined
-  readonly peer: string | undefined
+  /** The picked workspace and peer, once both are known. */
+  readonly scope: Scope | undefined
   /** The message of a failed workspace or peer request. */
   readonly error: string | undefined
 }
@@ -39,7 +38,7 @@ function pickedWorkspace(
  * @param go - Opens another location.
  * @returns The scope.
  */
-export function useScope(backend: Backend, location: MemoryLocation, go: Go): Scope {
+export function useScope(backend: Backend, location: MemoryLocation, go: Go): ScopeState {
   const listing = useResource(backend.store, backend.workspaces, '/workspaces')
   const workspaces = dataOf(listing) ?? []
   const picked = pickedWorkspace(workspaces, location.workspace)
@@ -48,8 +47,7 @@ export function useScope(backend: Backend, location: MemoryLocation, go: Go): Sc
   const peers = peerList.current ? peerList.items : undefined
   const peer = location.peer ?? picked?.defaultPeer ?? peers?.[0]
   return {
-    workspace,
-    peer,
+    scope: workspace === undefined || peer === undefined ? undefined : { workspace, peer },
     error: errorOf(listing) ?? peerList.error,
     bar: {
       workspace,

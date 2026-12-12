@@ -4,6 +4,12 @@ import { useEffect, useState } from 'react'
 /** The page's route in the Webapp's hash router. */
 export const MEMORY_PATH = '/memory'
 
+/** The workspace, by its opaque key, and the peer a page reads. */
+export interface Scope {
+  readonly workspace: string
+  readonly peer: string
+}
+
 /** The page's tabs, in the tab bar's order. */
 export const TABS = ['profile', 'sessions', 'conclusions', 'dreams', 'search'] as const
 export type Tab = (typeof TABS)[number]
