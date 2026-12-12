@@ -1863,7 +1863,7 @@ var markdownRules = [
   ],
   [
     ".ui-markdown :not(pre)>code",
-    "padding:.125rem .375rem;border-radius:.25rem;font-family:var(--portal-font-mono,monospace);font-size:var(--portal-type-body-size,.875rem);font-weight:var(--portal-weight-regular,400)"
+    "padding:.125rem .375rem;border-radius:.25rem;font-family:var(--portal-font-mono,monospace);font-size:var(--portal-type-body-size,.875rem)"
   ],
   [".ui-markdown :is(th,td)", "padding:.5rem 1rem;font-size:var(--portal-type-body-size,.875rem)"],
   [".ui-markdown th", `text-align:left;white-space:nowrap;${semibold}`],
