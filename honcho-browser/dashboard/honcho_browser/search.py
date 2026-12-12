@@ -14,8 +14,9 @@ from functools import partial
 
 from .config import Workspace
 from .day_range import DayRange
-from .honcho import Listing, list_all, segment
+from .honcho import segment
 from .indexes import EpochIndexes, instant, page_of
+from .listing import Listing, list_all
 from .session import summaries
 
 SUMMARY_CALLS = 8

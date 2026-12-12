@@ -8,7 +8,7 @@ from datetime import UTC, datetime
 
 from fastapi import HTTPException
 
-from .honcho import PAGE_SIZE
+from .listing import PAGE_SIZE
 
 
 class EpochIndexes[K: Hashable, V]:

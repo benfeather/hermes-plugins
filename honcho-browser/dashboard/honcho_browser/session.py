@@ -7,8 +7,9 @@ from concurrent.futures import ThreadPoolExecutor
 from fastapi import HTTPException
 
 from .config import Workspace
-from .honcho import Listing, get, list_all, list_page, segment
+from .honcho import get, segment
 from .json_shapes import as_object
+from .listing import Listing, list_all, list_page
 
 DETAIL_CALLS = 4
 

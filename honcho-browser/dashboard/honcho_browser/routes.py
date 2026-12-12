@@ -15,7 +15,8 @@ from .config import Workspace, workspaces
 from .day_range import DayRangeQuery
 from .dreams import DreamsQuery, dreams
 from .dreams import detail as dream_detail
-from .honcho import PAGE_SIZE, Listing, list_all, list_page, segment
+from .honcho import segment
+from .listing import PAGE_SIZE, Listing, list_all, list_page
 from .message_search import MessageSearchQuery, search_messages
 from .profile import profile
 from .search import Search, find, scope_members

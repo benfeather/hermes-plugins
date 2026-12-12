@@ -14,8 +14,8 @@ from typing import Literal
 
 from .config import Workspace
 from .day_range import DayRangeQuery
-from .honcho import Listing, list_all, list_page
 from .indexes import EpochIndexes, instant, page_of
+from .listing import Listing, list_all, list_page
 
 LIST_PATH = "/conclusions/list"
 # Which of a conclusion's peers the sidebar's peer is: the one it is about, or the one who made it

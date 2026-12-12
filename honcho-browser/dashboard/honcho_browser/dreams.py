@@ -17,9 +17,10 @@ from .conclusion import MAX_CALLS
 from .conclusions import Direction
 from .config import Workspace
 from .day_range import DayRangeQuery
-from .honcho import Listing, find, list_all, list_page, segment
+from .honcho import find, segment
 from .indexes import EpochIndexes, instant, page_of
 from .json_shapes import as_object, as_records
+from .listing import Listing, list_all, list_page
 
 LIST_PATH = "/dreams/list"
 _PEER_FIELD: dict[Direction, str] = {"about": "observed_id", "made": "observer_id"}
