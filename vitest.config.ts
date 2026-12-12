@@ -7,9 +7,6 @@ const plugins = readdirSync(new URL('plugins', import.meta.url))
 
 const plugin = (name: string): TestProjectInlineConfiguration => ({
   extends: true,
-  resolve: {
-    alias: { '@hermes/plugin-sdk': '@hermes-plugins/ui/testing' },
-  },
   test: {
     name,
     include: [`plugins/${name}/tests/**/*.test.{ts,tsx}`],
@@ -18,10 +15,20 @@ const plugin = (name: string): TestProjectInlineConfiguration => ({
 })
 
 export default defineConfig({
+  resolve: {
+    alias: { '@hermes/plugin-sdk': '@hermes-plugins/ui/testing' },
+  },
   test: {
     projects: [
       ...plugins.map((name) => plugin(name)),
-      { extends: true, test: { name: 'ui', include: ['packages/ui/**/*.test.{ts,tsx}'] } },
+      {
+        extends: true,
+        test: {
+          name: 'ui',
+          include: ['packages/ui/**/*.test.{ts,tsx}'],
+          setupFiles: ['packages/ui/tests/support/setup.ts'],
+        },
+      },
     ],
     environment: 'node',
     slowTestThreshold: 100,

@@ -5,6 +5,7 @@
   "license": "MIT",
   "type": "module",
   "exports": {
+    ".": "./src/index.ts",
     "./sdk": {
       "types": "./src/plugin-sdk.d.ts"
     },
