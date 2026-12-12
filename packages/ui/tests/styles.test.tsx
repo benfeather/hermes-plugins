@@ -33,7 +33,10 @@ const tabs = [{ id: 'one', label: 'One' }] as const
 function Everything(): ReactNode {
   return (
     <>
-      <TopBar start={<PageTabs label="Pages" tabs={tabs} value="one" onChange={() => {}} />} />
+      <TopBar
+        title="Title"
+        tabs={<PageTabs label="Pages" tabs={tabs} value="one" onChange={() => {}} />}
+      />
       <SidebarLayout sidebar="Rows" detail="Detail">
         <RowList
           label="Rows"

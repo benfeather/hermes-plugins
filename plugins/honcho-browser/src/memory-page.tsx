@@ -39,7 +39,8 @@ export function MemoryPage({ rest }: MemoryPageProps): ReactNode {
   return (
     <section aria-label="Memory" className="honcho-browser" data-page-surface="">
       <TopBar
-        start={
+        title="Memory"
+        tabs={
           <PageTabs
             label="Memory pages"
             tabs={PAGE_TABS}

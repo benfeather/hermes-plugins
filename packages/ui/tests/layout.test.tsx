@@ -2,18 +2,43 @@
 import { render, screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 
-import { DetailPlaceholder, ErrorMessage, SidebarLayout, TopBar } from '@hermes-plugins/ui'
+import {
+  DetailPlaceholder,
+  ErrorMessage,
+  PageTabs,
+  SidebarLayout,
+  TopBar,
+  uiStyles,
+} from '@hermes-plugins/ui'
 
 describe('TopBar', () => {
-  it('shows its start and its controls in one banner', () => {
+  it('shows its title and its controls in one banner', () => {
     render(
-      <TopBar start={<h1>Wiki</h1>}>
+      <TopBar title="Wiki">
         <button type="button">Refresh</button>
       </TopBar>,
     )
     const bar = screen.getByRole('banner')
     expect(bar.querySelector('h1')?.textContent).toBe('Wiki')
     expect(bar.querySelector('button')?.textContent).toBe('Refresh')
+  })
+
+  it('heads its tabs with a title that is not a tab', () => {
+    const tabs = [{ id: 'one', label: 'One' }] as const
+    render(
+      <TopBar
+        title="Memory"
+        tabs={<PageTabs label="Pages" tabs={tabs} value="one" onChange={() => {}} />}
+      />,
+    )
+    const title = screen.getByRole('heading', { name: 'Memory' })
+    const tabList = screen.getByRole('tablist')
+    expect(tabList.contains(title)).toBe(false)
+    expect(title.compareDocumentPosition(tabList) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
+  it('keeps one height whatever its controls are', () => {
+    expect(uiStyles('.root')).toMatch(/\.ui-top-bar\{[^}]*min-height:/u)
   })
 })
 
