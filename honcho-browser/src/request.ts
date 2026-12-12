@@ -70,7 +70,8 @@ interface Walk<T, P> {
   readonly first: P | undefined
   readonly items: T[]
   readonly error: string | undefined
-  readonly wanted: string | undefined
+  /** The first path of the walk the cache holds no fresh response for. */
+  readonly toFetch: string | undefined
   readonly nextCursor: string | undefined
   readonly started: boolean
 }
@@ -83,7 +84,7 @@ const NOTHING: Walk<never, never> = {
   first: undefined,
   items: [],
   error: undefined,
-  wanted: undefined,
+  toFetch: undefined,
   nextCursor: undefined,
   started: false,
 }
@@ -96,24 +97,24 @@ function walk<P extends Page<unknown>>(
   if (!base) return NOTHING
   let first: P | undefined
   const items: ItemOf<P>[] = []
-  let wanted: string | undefined
+  let toFetch: string | undefined
   let cursor: string | undefined
   for (let index = 0; index < count; index += 1) {
     const path = pagePath(base, cursor)
     const cached = resource.read(path)
-    if (cached === undefined || !cached.fresh) wanted ??= path
+    if (cached === undefined || !cached.fresh) toFetch ??= path
     if (cached === undefined)
-      return { first, items, error: undefined, wanted, nextCursor: cursor, started: index > 0 }
+      return { first, items, error: undefined, toFetch, nextCursor: cursor, started: index > 0 }
     if ('error' in cached.response) {
       const { error } = cached.response
-      return { first, items, error, wanted, nextCursor: undefined, started: true }
+      return { first, items, error, toFetch, nextCursor: undefined, started: true }
     }
     first ??= cached.response.data
     items.push(...cached.response.data.items)
     cursor = cached.response.data.nextCursor
     if (cursor === undefined) break
   }
-  return { first, items, error: undefined, wanted, nextCursor: cursor, started: true }
+  return { first, items, error: undefined, toFetch, nextCursor: cursor, started: true }
 }
 
 function usePageCount(base: string, all: boolean): readonly [number, () => void] {
@@ -150,13 +151,13 @@ export function usePages<P extends Page<unknown>>(
   const current = walk(resource, base, count)
   const shownBase = useShownBase(base, current.started)
   const shown = shownBase === base ? current : walk(resource, shownBase, 1)
-  useRequest(store, resource, current.wanted)
+  useRequest(store, resource, current.toFetch)
   return {
     first: shown.first,
     items: shown.started ? shown.items : undefined,
     error: shown.error,
     current: current.started,
-    loading: current.wanted !== undefined,
+    loading: current.toFetch !== undefined,
     loadMore: current.nextCursor === undefined || all ? undefined : more,
   }
 }
