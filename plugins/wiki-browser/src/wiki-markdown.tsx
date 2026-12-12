@@ -1,12 +1,10 @@
-import { Streamdown } from '@hermes/plugin-sdk'
+import { Markdown } from '@hermes-plugins/ui'
+import type { MarkdownLinkProps } from '@hermes-plugins/ui'
 import { createContext, useContext } from 'react'
 import type { ReactNode } from 'react'
 
 import { resolveNote } from './resolve-note.ts'
 import { rewriteWikilinks, stripFrontmatter } from './wikilinks.ts'
-
-const noRehypePlugins: readonly unknown[] = []
-const externalLink = /^(?:https?:\/\/|mailto:)/iu
 
 /** What a note's links need to open the notes they name. */
 export interface NoteLinks {
@@ -22,15 +20,8 @@ const NoteLinksContext = createContext<NoteLinks>({
   openNote: () => {},
 })
 
-function NoteLink({ href = '', children }: { href?: string; children?: ReactNode }): ReactNode {
+function NoteLink({ href, children }: MarkdownLinkProps): ReactNode {
   const { current, files, openNote } = useContext(NoteLinksContext)
-  if (externalLink.test(href)) {
-    return (
-      <a href={href} target="_blank" rel="noopener noreferrer" className="wiki-browser-link">
-        {children}
-      </a>
-    )
-  }
   const note = resolveNote(href, current, files)
   if (note === undefined) return <span>{children}</span>
   return (
@@ -46,12 +37,6 @@ function NoteLink({ href = '', children }: { href?: string; children?: ReactNode
   )
 }
 
-function ImageAlt({ alt }: { alt?: string }): ReactNode {
-  return <span>{alt}</span>
-}
-
-const components = { a: NoteLink, img: ImageAlt }
-
 /**
  * A note rendered as Markdown, its links to other notes opening them in the page.
  * @param props - The note's Markdown, its path, the vault's files and the callback that opens a note.
@@ -60,16 +45,7 @@ const components = { a: NoteLink, img: ImageAlt }
 export function WikiMarkdown({ markdown, ...links }: NoteLinks & { markdown: string }): ReactNode {
   return (
     <NoteLinksContext.Provider value={links}>
-      <Streamdown
-        mode="static"
-        controls={false}
-        parseIncompleteMarkdown={false}
-        skipHtml
-        rehypePlugins={noRehypePlugins}
-        components={components}
-      >
-        {rewriteWikilinks(stripFrontmatter(markdown))}
-      </Streamdown>
+      <Markdown localLink={NoteLink}>{rewriteWikilinks(stripFrontmatter(markdown))}</Markdown>
     </NoteLinksContext.Provider>
   )
 }

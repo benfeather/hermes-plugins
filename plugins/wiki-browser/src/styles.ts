@@ -1,7 +1,10 @@
+import { uiStyles } from '@hermes-plugins/ui'
+
 /** The page's own stylesheet: the Webapp's compiled CSS holds only the utility classes its own source
  * uses. Rows and links follow the Webapp's list rows and chat links, preferring the redesigned shell's
  * tokens. */
 export const wikiStyles = `
+${uiStyles('.wiki-browser')}
 .wiki-browser{container-type:inline-size;display:flex;flex-direction:column;height:100%;min-height:0;font-size:.875rem;line-height:1.25rem}
 .wiki-browser-header{display:flex;align-items:center;justify-content:space-between;gap:.5rem;padding:.5rem 1rem;border-bottom:1px solid var(--ui-stroke-secondary)}
 .wiki-browser-title{margin:0;font-size:1rem;line-height:1.5rem;font-weight:600}

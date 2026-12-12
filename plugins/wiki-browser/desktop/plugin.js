@@ -1,8 +1,81 @@
 // plugins/wiki-browser/src/plugin.tsx
 import { ROUTES_AREA, SIDEBAR_NAV_AREA } from "@hermes/plugin-sdk";
 
+// packages/ui/src/markdown.tsx
+import { Streamdown } from "@hermes/plugin-sdk";
+import { useMemo } from "react";
+import { jsx } from "react/jsx-runtime";
+var noRehypePlugins = [];
+var webLink = /^(?:https?:\/\/|mailto:)/iu;
+var scheme = /^[a-z][\d+.a-z-]*:/iu;
+var ignoredInUrl = /[\s\p{Cc}]/gu;
+function LinkText({ children }) {
+  return /* @__PURE__ */ jsx("span", {
+    children
+  });
+}
+function ImageAlt({ alt }) {
+  return /* @__PURE__ */ jsx("span", {
+    children: alt
+  });
+}
+function linkFor(Local) {
+  return function Link({ href = "", children }) {
+    const bare = href.replaceAll(ignoredInUrl, "");
+    if (webLink.test(bare)) {
+      return /* @__PURE__ */ jsx("a", {
+        href,
+        target: "_blank",
+        rel: "noopener noreferrer",
+        className: "ui-markdown-link",
+        children
+      });
+    }
+    if (scheme.test(bare))
+      return /* @__PURE__ */ jsx(LinkText, {
+        href,
+        children
+      });
+    return /* @__PURE__ */ jsx(Local, {
+      href,
+      children
+    });
+  };
+}
+function Markdown({ children, localLink = LinkText }) {
+  const components = useMemo(() => ({ a: linkFor(localLink), img: ImageAlt }), [localLink]);
+  return /* @__PURE__ */ jsx(Streamdown, {
+    mode: "static",
+    controls: false,
+    parseIncompleteMarkdown: false,
+    skipHtml: true,
+    rehypePlugins: noRehypePlugins,
+    components,
+    children
+  });
+}
+// packages/ui/src/markdown-rules.ts
+var brand = "var(--portal-text-brand,var(--ui-accent))";
+var markdownRules = [
+  [
+    ".ui-markdown-link",
+    `color:${brand};text-decoration:underline 1px color-mix(in srgb,currentColor 45%,transparent);text-underline-offset:.2em;overflow-wrap:anywhere;box-decoration-break:clone`
+  ],
+  [
+    ".ui-markdown-link:hover",
+    `color:color-mix(in srgb,${brand} 65%,var(--ui-base));text-decoration-color:currentColor;text-decoration-thickness:2px`
+  ]
+];
+
+// packages/ui/src/styles.ts
+var ruleGroups = [markdownRules];
+function uiStyles(rootClass) {
+  return ruleGroups.flat().map(([selector, declarations]) => `${rootClass} ${selector}{${declarations}}`).join(`
+`);
+}
 // plugins/wiki-browser/src/styles.ts
 var wikiStyles = `
+${uiStyles(".wiki-browser")}
 .wiki-browser{container-type:inline-size;display:flex;flex-direction:column;height:100%;min-height:0;font-size:.875rem;line-height:1.25rem}
 .wiki-browser-header{display:flex;align-items:center;justify-content:space-between;gap:.5rem;padding:.5rem 1rem;border-bottom:1px solid var(--ui-stroke-secondary)}
 .wiki-browser-title{margin:0;font-size:1rem;line-height:1.5rem;font-weight:600}
@@ -95,7 +168,7 @@ function parentFolder(folder) {
 }
 
 // plugins/wiki-browser/src/file-browser.tsx
-import { jsx, jsxs } from "react/jsx-runtime";
+import { jsx as jsx2, jsxs } from "react/jsx-runtime";
 function FileBrowser({
   files,
   selected,
@@ -110,7 +183,7 @@ function FileBrowser({
     "aria-label": "Wiki files",
     className: "wiki-browser-files",
     children: [
-      /* @__PURE__ */ jsx(Input, {
+      /* @__PURE__ */ jsx2(Input, {
         type: "search",
         "aria-label": "Find a wiki file",
         placeholder: "Find a file…",
@@ -119,7 +192,7 @@ function FileBrowser({
           setQuery(event.target.value);
         }
       }),
-      !searching && folder && /* @__PURE__ */ jsx("button", {
+      !searching && folder && /* @__PURE__ */ jsx2("button", {
         type: "button",
         className: "wiki-browser-row",
         onClick: () => {
@@ -127,14 +200,14 @@ function FileBrowser({
         },
         children: "↑ Parent folder"
       }),
-      rows.length === 0 && /* @__PURE__ */ jsx("p", {
+      rows.length === 0 && /* @__PURE__ */ jsx2("p", {
         className: "wiki-browser-muted",
         children: "No files found."
       }),
-      /* @__PURE__ */ jsx("ul", {
+      /* @__PURE__ */ jsx2("ul", {
         className: "wiki-browser-list",
-        children: rows.map((row) => /* @__PURE__ */ jsx("li", {
-          children: /* @__PURE__ */ jsx("button", {
+        children: rows.map((row) => /* @__PURE__ */ jsx2("li", {
+          children: /* @__PURE__ */ jsx2("button", {
             type: "button",
             "aria-current": row.path === selected ? "true" : undefined,
             className: "wiki-browser-row",
@@ -153,7 +226,6 @@ function FileBrowser({
 }
 
 // plugins/wiki-browser/src/wiki-markdown.tsx
-import { Streamdown } from "@hermes/plugin-sdk";
 import { createContext, useContext } from "react";
 
 // plugins/wiki-browser/src/wikilinks.ts
@@ -259,31 +331,20 @@ function resolveNote(href, current, files) {
 }
 
 // plugins/wiki-browser/src/wiki-markdown.tsx
-import { jsx as jsx2 } from "react/jsx-runtime";
-var noRehypePlugins = [];
-var externalLink = /^(?:https?:\/\/|mailto:)/iu;
+import { jsx as jsx3 } from "react/jsx-runtime";
 var NoteLinksContext = createContext({
   current: "",
   files: [],
   openNote: () => {}
 });
-function NoteLink({ href = "", children }) {
+function NoteLink({ href, children }) {
   const { current, files, openNote } = useContext(NoteLinksContext);
-  if (externalLink.test(href)) {
-    return /* @__PURE__ */ jsx2("a", {
-      href,
-      target: "_blank",
-      rel: "noopener noreferrer",
-      className: "wiki-browser-link",
-      children
-    });
-  }
   const note = resolveNote(href, current, files);
   if (note === undefined)
-    return /* @__PURE__ */ jsx2("span", {
+    return /* @__PURE__ */ jsx3("span", {
       children
     });
-  return /* @__PURE__ */ jsx2("button", {
+  return /* @__PURE__ */ jsx3("button", {
     type: "button",
     className: "wiki-browser-link",
     onClick: () => {
@@ -292,29 +353,18 @@ function NoteLink({ href = "", children }) {
     children
   });
 }
-function ImageAlt({ alt }) {
-  return /* @__PURE__ */ jsx2("span", {
-    children: alt
-  });
-}
-var components = { a: NoteLink, img: ImageAlt };
 function WikiMarkdown({ markdown, ...links }) {
-  return /* @__PURE__ */ jsx2(NoteLinksContext.Provider, {
+  return /* @__PURE__ */ jsx3(NoteLinksContext.Provider, {
     value: links,
-    children: /* @__PURE__ */ jsx2(Streamdown, {
-      mode: "static",
-      controls: false,
-      parseIncompleteMarkdown: false,
-      skipHtml: true,
-      rehypePlugins: noRehypePlugins,
-      components,
+    children: /* @__PURE__ */ jsx3(Markdown, {
+      localLink: NoteLink,
       children: rewriteWikilinks(stripFrontmatter(markdown))
     })
   });
 }
 
 // plugins/wiki-browser/src/note-view.tsx
-import { jsx as jsx3, jsxs as jsxs2 } from "react/jsx-runtime";
+import { jsx as jsx4, jsxs as jsxs2 } from "react/jsx-runtime";
 var revokeDelayMs = 1000;
 function downloadMarkdown(path, markdown) {
   const url = URL.createObjectURL(new Blob([markdown], { type: "text/markdown;charset=utf-8" }));
@@ -328,26 +378,26 @@ function downloadMarkdown(path, markdown) {
 }
 function NoteStatus({ note }) {
   if (note !== undefined && "error" in note)
-    return /* @__PURE__ */ jsx3("p", {
+    return /* @__PURE__ */ jsx4("p", {
       role: "alert",
       children: note.error
     });
-  return /* @__PURE__ */ jsx3("p", {
+  return /* @__PURE__ */ jsx4("p", {
     role: "status",
     children: "Loading note…"
   });
 }
 function NoteView({ note, selected, files, openNote }) {
   if (selected === undefined) {
-    return /* @__PURE__ */ jsx3("article", {
+    return /* @__PURE__ */ jsx4("article", {
       "aria-label": "Wiki note",
       className: "wiki-browser-note",
-      children: /* @__PURE__ */ jsx3("p", {
+      children: /* @__PURE__ */ jsx4("p", {
         children: "There are no committed Markdown files in this vault yet."
       })
     });
   }
-  return /* @__PURE__ */ jsx3("article", {
+  return /* @__PURE__ */ jsx4("article", {
     "aria-label": "Wiki note",
     className: "wiki-browser-note",
     children: note !== undefined && "data" in note ? /* @__PURE__ */ jsxs2("div", {
@@ -356,11 +406,11 @@ function NoteView({ note, selected, files, openNote }) {
         /* @__PURE__ */ jsxs2("div", {
           className: "wiki-browser-note-bar",
           children: [
-            /* @__PURE__ */ jsx3("span", {
+            /* @__PURE__ */ jsx4("span", {
               className: "wiki-browser-path",
               children: selected
             }),
-            /* @__PURE__ */ jsx3("button", {
+            /* @__PURE__ */ jsx4("button", {
               type: "button",
               className: "wiki-browser-control",
               onClick: () => {
@@ -370,14 +420,14 @@ function NoteView({ note, selected, files, openNote }) {
             })
           ]
         }),
-        /* @__PURE__ */ jsx3(WikiMarkdown, {
+        /* @__PURE__ */ jsx4(WikiMarkdown, {
           markdown: note.data,
           current: selected,
           files,
           openNote
         })
       ]
-    }) : /* @__PURE__ */ jsx3(NoteStatus, {
+    }) : /* @__PURE__ */ jsx4(NoteStatus, {
       note
     })
   });
@@ -385,14 +435,14 @@ function NoteView({ note, selected, files, openNote }) {
 
 // plugins/wiki-browser/src/setup-notice.tsx
 import { useId } from "react";
-import { jsx as jsx4, jsxs as jsxs3 } from "react/jsx-runtime";
+import { jsx as jsx5, jsxs as jsxs3 } from "react/jsx-runtime";
 function SetupNotice({ setup }) {
   const title = useId();
   return /* @__PURE__ */ jsxs3("section", {
     "aria-labelledby": title,
     className: "wiki-browser-setup",
     children: [
-      /* @__PURE__ */ jsx4("h2", {
+      /* @__PURE__ */ jsx5("h2", {
         id: title,
         className: "wiki-browser-setup-title",
         children: setup.title
@@ -401,23 +451,23 @@ function SetupNotice({ setup }) {
         className: "wiki-browser-muted",
         children: [
           "Wiki path: ",
-          /* @__PURE__ */ jsx4("code", {
+          /* @__PURE__ */ jsx5("code", {
             className: "wiki-browser-setup-path",
             children: setup.path
           })
         ]
       }),
-      /* @__PURE__ */ jsx4("ol", {
+      /* @__PURE__ */ jsx5("ol", {
         className: "wiki-browser-setup-steps",
         children: setup.steps.map((step) => /* @__PURE__ */ jsxs3("li", {
           children: [
-            /* @__PURE__ */ jsx4("p", {
+            /* @__PURE__ */ jsx5("p", {
               className: "wiki-browser-setup-text",
               children: step.text
             }),
-            step.command === undefined ? undefined : /* @__PURE__ */ jsx4("pre", {
+            step.command === undefined ? undefined : /* @__PURE__ */ jsx5("pre", {
               className: "wiki-browser-setup-command",
-              children: /* @__PURE__ */ jsx4("code", {
+              children: /* @__PURE__ */ jsx5("code", {
                 children: step.command
               })
             })
@@ -458,7 +508,7 @@ function useWikiRequest(rest, path, refresh, parse) {
 }
 
 // plugins/wiki-browser/src/wiki-page.tsx
-import { jsx as jsx5, jsxs as jsxs4 } from "react/jsx-runtime";
+import { jsx as jsx6, jsxs as jsxs4 } from "react/jsx-runtime";
 function folderOf(path) {
   return path.slice(0, path.lastIndexOf("/") + 1);
 }
@@ -472,13 +522,13 @@ function notePath(selected) {
 }
 function ListingStatus({ listing }) {
   if (listing !== undefined && "error" in listing) {
-    return /* @__PURE__ */ jsx5("p", {
+    return /* @__PURE__ */ jsx6("p", {
       role: "alert",
       className: "wiki-browser-status",
       children: listing.error
     });
   }
-  return /* @__PURE__ */ jsx5("p", {
+  return /* @__PURE__ */ jsx6("p", {
     role: "status",
     className: "wiki-browser-status",
     children: "Loading wiki…"
@@ -500,14 +550,14 @@ function Vault({ rest, files, refresh, navigation }) {
   return /* @__PURE__ */ jsxs4("div", {
     className: "wiki-browser-body",
     children: [
-      /* @__PURE__ */ jsx5(FileBrowser, {
+      /* @__PURE__ */ jsx6(FileBrowser, {
         files,
         selected,
         select: openNote,
         folder,
         setFolder
       }),
-      /* @__PURE__ */ jsx5(NoteView, {
+      /* @__PURE__ */ jsx6(NoteView, {
         note,
         selected,
         files,
@@ -518,14 +568,14 @@ function Vault({ rest, files, refresh, navigation }) {
 }
 function Listing({ rest, listing, refresh, navigation }) {
   if (listing === undefined || "error" in listing)
-    return /* @__PURE__ */ jsx5(ListingStatus, {
+    return /* @__PURE__ */ jsx6(ListingStatus, {
       listing
     });
   if ("setup" in listing.data)
-    return /* @__PURE__ */ jsx5(SetupNotice, {
+    return /* @__PURE__ */ jsx6(SetupNotice, {
       setup: listing.data.setup
     });
-  return /* @__PURE__ */ jsx5(Vault, {
+  return /* @__PURE__ */ jsx6(Vault, {
     rest,
     files: listing.data.files,
     refresh,
@@ -542,11 +592,11 @@ function WikiPage({ rest }) {
       /* @__PURE__ */ jsxs4("header", {
         className: "wiki-browser-header",
         children: [
-          /* @__PURE__ */ jsx5("h1", {
+          /* @__PURE__ */ jsx6("h1", {
             className: "wiki-browser-title",
             children: "Wiki"
           }),
-          /* @__PURE__ */ jsx5("button", {
+          /* @__PURE__ */ jsx6("button", {
             type: "button",
             className: "wiki-browser-control",
             onClick: () => {
@@ -556,7 +606,7 @@ function WikiPage({ rest }) {
           })
         ]
       }),
-      /* @__PURE__ */ jsx5(Listing, {
+      /* @__PURE__ */ jsx6(Listing, {
         rest,
         listing,
         refresh,
@@ -567,7 +617,7 @@ function WikiPage({ rest }) {
 }
 
 // plugins/wiki-browser/src/plugin.tsx
-import { jsx as jsx6 } from "react/jsx-runtime";
+import { jsx as jsx7 } from "react/jsx-runtime";
 var path = "/wiki";
 var plugin = {
   id: "wiki-browser",
@@ -581,7 +631,7 @@ var plugin = {
       style.remove();
     });
     ctx.registerMany([
-      { id: "page", area: ROUTES_AREA, data: { path }, render: () => /* @__PURE__ */ jsx6(WikiPage, {
+      { id: "page", area: ROUTES_AREA, data: { path }, render: () => /* @__PURE__ */ jsx7(WikiPage, {
         rest: ctx.rest
       }) },
       { id: "nav", area: SIDEBAR_NAV_AREA, data: { path, label: "Wiki", codicon: "book" } }

@@ -1,4 +1,5 @@
-import { EmptyState, Skeleton, Streamdown } from '@hermes/plugin-sdk'
+import { EmptyState, Skeleton } from '@hermes/plugin-sdk'
+import { Markdown } from '@hermes-plugins/ui'
 import { useMemo } from 'react'
 import type { ReactNode } from 'react'
 
@@ -13,24 +14,6 @@ export interface ProfilePageProps {
   /** The picked workspace and peer, or undefined until both are known. */
   readonly scope: Scope | undefined
 }
-
-const noRehypePlugins: readonly unknown[] = []
-const safeLink = /^(?:https?:\/\/|mailto:)/iu
-
-function Link({ href = '', children }: { href?: string; children?: ReactNode }): ReactNode {
-  if (!safeLink.test(href)) return <span>{children}</span>
-  return (
-    <a href={href} target="_blank" rel="noopener noreferrer">
-      {children}
-    </a>
-  )
-}
-
-function ImageAlt({ alt }: { alt?: string }): ReactNode {
-  return <span>{alt}</span>
-}
-
-const components = { a: Link, img: ImageAlt }
 
 function Card({ facts }: { readonly facts: readonly string[] }): ReactNode {
   return (
@@ -62,16 +45,7 @@ function Representation({ text }: { readonly text: string }): ReactNode {
         />
       ) : (
         <div className="honcho-browser-markdown">
-          <Streamdown
-            mode="static"
-            controls={false}
-            parseIncompleteMarkdown={false}
-            skipHtml
-            rehypePlugins={noRehypePlugins}
-            components={components}
-          >
-            {text}
-          </Streamdown>
+          <Markdown>{text}</Markdown>
         </div>
       )}
     </section>

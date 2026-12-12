@@ -1,8 +1,11 @@
+import { uiStyles } from '@hermes-plugins/ui'
+
 /** The page's own stylesheet. The Webapp styles its page tabs itself; the rules under
  * `:where()` here weigh nothing, so they apply only where its own rules are missing, keeping the page
  * usable if a Webapp update renames them. Colours and type come only from its `--portal-*` and
  * `--ui-*` variables. */
 export const memoryStyles = `
+${uiStyles('.honcho-browser')}
 .honcho-browser{display:flex;flex-direction:column;height:100%;min-height:0;color:var(--portal-text-primary,var(--ui-text-primary));font-size:var(--portal-type-body-size,.875rem)}
 .honcho-browser-header{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:0 1rem;padding:0 1rem;border-bottom:1px solid var(--portal-stroke-divider,var(--ui-stroke-secondary))}
 .honcho-browser-header .portal-page-tabs{border-bottom:0}
@@ -55,7 +58,6 @@ button.honcho-browser-row:hover{background:var(--portal-surface-row-hover,var(--
 .honcho-browser-markdown ul{list-style:disc}
 .honcho-browser-markdown ol{list-style:decimal}
 .honcho-browser-markdown li+li{margin-top:.25rem}
-.honcho-browser-markdown a{color:var(--portal-text-brand,var(--ui-accent));text-decoration:underline;text-underline-offset:.2em}
 .honcho-browser-members{display:flex;flex-wrap:wrap;gap:.5rem;margin:0;padding:0;list-style:none}
 .honcho-browser-messages{display:flex;flex-direction:column;gap:.25rem}
 .honcho-browser-message{display:flex;flex-direction:column;gap:.25rem;padding:.5rem .625rem;border-radius:var(--portal-radius-control,.375rem)}

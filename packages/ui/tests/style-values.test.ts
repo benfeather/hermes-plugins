@@ -6,7 +6,7 @@ import { uiStyles } from '@hermes-plugins/ui'
 // only as a variable's fallback
 const themed =
   /^(?:color|background(?:-color)?|border(?:-[a-z]+)?-color|outline-color|text-decoration-color|fill|stroke|font(?:-family|-size|-weight)?)$/u
-const keyword = /^(?:inherit|currentcolor|transparent|none)$/iu
+const keyword = /^(?:inherit|currentcolor|transparent|none|color-mix\(in|srgb|\d+%|\))$/iu
 const variable = /var\(--([\w-]+)/gu
 const webappVariable = /^(?:portal|ui)-/u
 

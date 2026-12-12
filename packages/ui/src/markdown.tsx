@@ -36,7 +36,7 @@ function linkFor(
     const bare = href.replaceAll(ignoredInUrl, '')
     if (webLink.test(bare)) {
       return (
-        <a href={href} target="_blank" rel="noopener noreferrer">
+        <a href={href} target="_blank" rel="noopener noreferrer" className="ui-markdown-link">
           {children}
         </a>
       )
@@ -55,17 +55,15 @@ function linkFor(
 export function Markdown({ children, localLink = LinkText }: MarkdownProps): ReactNode {
   const components = useMemo(() => ({ a: linkFor(localLink), img: ImageAlt }), [localLink])
   return (
-    <div className="ui-markdown">
-      <Streamdown
-        mode="static"
-        controls={false}
-        parseIncompleteMarkdown={false}
-        skipHtml
-        rehypePlugins={noRehypePlugins}
-        components={components}
-      >
-        {children}
-      </Streamdown>
-    </div>
+    <Streamdown
+      mode="static"
+      controls={false}
+      parseIncompleteMarkdown={false}
+      skipHtml
+      rehypePlugins={noRehypePlugins}
+      components={components}
+    >
+      {children}
+    </Streamdown>
   )
 }
