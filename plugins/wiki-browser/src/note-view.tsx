@@ -42,7 +42,7 @@ export function NoteView({ note, selected, files, openNote }: NoteViewProps): Re
   }
   if (note === undefined || 'error' in note) return <NoteStatus note={note} />
   return (
-    <div className="wiki-browser-note-body">
+    <>
       <div className="wiki-browser-note-bar">
         <span className="wiki-browser-path">{selected}</span>
         <Button
@@ -56,6 +56,6 @@ export function NoteView({ note, selected, files, openNote }: NoteViewProps): Re
         </Button>
       </div>
       <WikiMarkdown markdown={note.data} current={selected} files={files} openNote={openNote} />
-    </div>
+    </>
   )
 }

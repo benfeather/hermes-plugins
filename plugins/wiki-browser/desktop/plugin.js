@@ -1,6 +1,14 @@
 // plugins/wiki-browser/src/plugin.tsx
 import { ROUTES_AREA, SIDEBAR_NAV_AREA } from "@hermes/plugin-sdk";
 
+// packages/ui/src/content-column.tsx
+import { jsx } from "react/jsx-runtime";
+function ContentColumn({ children }) {
+  return /* @__PURE__ */ jsx("div", {
+    className: "ui-content-column",
+    children
+  });
+}
 // packages/ui/src/date-range.tsx
 import { Input } from "@hermes/plugin-sdk";
 // packages/ui/src/filter-bar.tsx
@@ -8,7 +16,7 @@ import { useId } from "react";
 
 // packages/ui/src/icon-button.tsx
 import { Button, Codicon } from "@hermes/plugin-sdk";
-import { jsx, jsxs } from "react/jsx-runtime";
+import { jsx as jsx2, jsxs } from "react/jsx-runtime";
 function IconButton({
   icon,
   label,
@@ -28,7 +36,7 @@ function IconButton({
     className: "ui-icon-button",
     onClick,
     children: [
-      /* @__PURE__ */ jsx(Codicon, {
+      /* @__PURE__ */ jsx2(Codicon, {
         name: icon,
         "aria-hidden": "true"
       }),
@@ -37,7 +45,7 @@ function IconButton({
   });
 }
 function RefreshButton({ onRefresh }) {
-  return /* @__PURE__ */ jsx(IconButton, {
+  return /* @__PURE__ */ jsx2(IconButton, {
     icon: "refresh",
     label: "Refresh",
     onClick: onRefresh
@@ -46,7 +54,7 @@ function RefreshButton({ onRefresh }) {
 
 // packages/ui/src/search-input.tsx
 import { Input as Input2 } from "@hermes/plugin-sdk";
-import { jsx as jsx2 } from "react/jsx-runtime";
+import { jsx as jsx3 } from "react/jsx-runtime";
 function SearchInput({
   label,
   placeholder,
@@ -54,7 +62,7 @@ function SearchInput({
   onChange,
   onSubmit
 }) {
-  return /* @__PURE__ */ jsx2(Input2, {
+  return /* @__PURE__ */ jsx3(Input2, {
     type: "search",
     "aria-label": label,
     placeholder,
@@ -74,7 +82,7 @@ import { useState } from "react";
 // packages/ui/src/markdown.tsx
 import { Streamdown } from "@hermes/plugin-sdk";
 import { createContext, useContext } from "react";
-import { jsx as jsx3 } from "react/jsx-runtime";
+import { jsx as jsx4 } from "react/jsx-runtime";
 var noRehypePlugins = [];
 var webLink = /^(?:https?:\/\/|mailto:)/iu;
 var scheme = /^[a-z][\d+.a-z-]*:/iu;
@@ -87,7 +95,7 @@ function Link({ href = "", children }) {
   const resolve = useContext(ResolverContext);
   const bare = href.replaceAll(ignoredInUrl, "");
   if (webLink.test(bare)) {
-    return /* @__PURE__ */ jsx3("a", {
+    return /* @__PURE__ */ jsx4("a", {
       href,
       target: "_blank",
       rel: "noopener noreferrer",
@@ -97,10 +105,10 @@ function Link({ href = "", children }) {
   }
   const open = scheme.test(bare) ? undefined : resolve(href);
   if (open === undefined)
-    return /* @__PURE__ */ jsx3("span", {
+    return /* @__PURE__ */ jsx4("span", {
       children
     });
-  return /* @__PURE__ */ jsx3("button", {
+  return /* @__PURE__ */ jsx4("button", {
     type: "button",
     className: "ui-markdown-link",
     onClick: open,
@@ -108,17 +116,17 @@ function Link({ href = "", children }) {
   });
 }
 function ImageAlt({ alt }) {
-  return /* @__PURE__ */ jsx3("span", {
+  return /* @__PURE__ */ jsx4("span", {
     children: alt
   });
 }
 var components = { a: Link, img: ImageAlt };
 function Markdown({ children, resolveLink = noResolver }) {
-  return /* @__PURE__ */ jsx3(ResolverContext.Provider, {
+  return /* @__PURE__ */ jsx4(ResolverContext.Provider, {
     value: resolveLink,
-    children: /* @__PURE__ */ jsx3("div", {
+    children: /* @__PURE__ */ jsx4("div", {
       className: "ui-markdown",
-      children: /* @__PURE__ */ jsx3(Streamdown, {
+      children: /* @__PURE__ */ jsx4(Streamdown, {
         mode: "static",
         controls: false,
         parseIncompleteMarkdown: false,
@@ -137,9 +145,9 @@ import { Button as Button2, EmptyState } from "@hermes/plugin-sdk";
 
 // packages/ui/src/states.tsx
 import { Skeleton } from "@hermes/plugin-sdk";
-import { jsx as jsx4, jsxs as jsxs2, Fragment } from "react/jsx-runtime";
+import { jsx as jsx5, jsxs as jsxs2, Fragment } from "react/jsx-runtime";
 function ErrorMessage({ children }) {
-  return /* @__PURE__ */ jsx4("p", {
+  return /* @__PURE__ */ jsx5("p", {
     role: "alert",
     className: "ui-status",
     "data-tone": "danger",
@@ -149,10 +157,10 @@ function ErrorMessage({ children }) {
 function PlaceholderLines() {
   return /* @__PURE__ */ jsxs2(Fragment, {
     children: [
-      /* @__PURE__ */ jsx4(Skeleton, {
+      /* @__PURE__ */ jsx5(Skeleton, {
         className: "ui-skeleton-title"
       }),
-      /* @__PURE__ */ jsx4(Skeleton, {
+      /* @__PURE__ */ jsx5(Skeleton, {
         className: "ui-skeleton-meta"
       })
     ]
@@ -160,42 +168,42 @@ function PlaceholderLines() {
 }
 function DetailPlaceholder({ error }) {
   if (error !== undefined)
-    return /* @__PURE__ */ jsx4(ErrorMessage, {
+    return /* @__PURE__ */ jsx5(ErrorMessage, {
       children: error
     });
-  return /* @__PURE__ */ jsx4("div", {
+  return /* @__PURE__ */ jsx5("div", {
     "aria-busy": "true",
     className: "ui-placeholder",
-    children: /* @__PURE__ */ jsx4(PlaceholderLines, {})
+    children: /* @__PURE__ */ jsx5(PlaceholderLines, {})
   });
 }
 
 // packages/ui/src/row-list.tsx
-import { jsx as jsx5, jsxs as jsxs3, Fragment as Fragment2 } from "react/jsx-runtime";
+import { jsx as jsx6, jsxs as jsxs3, Fragment as Fragment2 } from "react/jsx-runtime";
 var PLACEHOLDER_ROWS = 8;
 function Placeholders() {
-  return Array.from({ length: PLACEHOLDER_ROWS }, (_, index) => /* @__PURE__ */ jsx5("li", {
+  return Array.from({ length: PLACEHOLDER_ROWS }, (_, index) => /* @__PURE__ */ jsx6("li", {
     "aria-hidden": "true",
     className: "ui-row",
-    children: /* @__PURE__ */ jsx5(PlaceholderLines, {})
+    children: /* @__PURE__ */ jsx6(PlaceholderLines, {})
   }, index));
 }
 function RowList({ label, list, emptyTitle, children }) {
   return /* @__PURE__ */ jsxs3(Fragment2, {
     children: [
-      list.error === undefined ? undefined : /* @__PURE__ */ jsx5(ErrorMessage, {
+      list.error === undefined ? undefined : /* @__PURE__ */ jsx6(ErrorMessage, {
         children: list.error
       }),
-      /* @__PURE__ */ jsx5("ul", {
+      /* @__PURE__ */ jsx6("ul", {
         "aria-label": label,
         "aria-busy": list.loading || list.items === undefined,
         className: "ui-rows",
-        children: list.items === undefined ? /* @__PURE__ */ jsx5(Placeholders, {}) : children
+        children: list.items === undefined ? /* @__PURE__ */ jsx6(Placeholders, {}) : children
       }),
-      list.items?.length === 0 ? /* @__PURE__ */ jsx5(EmptyState, {
+      list.items?.length === 0 ? /* @__PURE__ */ jsx6(EmptyState, {
         title: emptyTitle
       }) : undefined,
-      list.loadMore === undefined ? undefined : /* @__PURE__ */ jsx5(Button2, {
+      list.loadMore === undefined ? undefined : /* @__PURE__ */ jsx6(Button2, {
         variant: "ghost",
         size: "sm",
         className: "ui-load-more",
@@ -207,20 +215,22 @@ function RowList({ label, list, emptyTitle, children }) {
   });
 }
 // packages/ui/src/sidebar-layout.tsx
-import { jsx as jsx6, jsxs as jsxs4 } from "react/jsx-runtime";
+import { jsx as jsx7, jsxs as jsxs4 } from "react/jsx-runtime";
 function SidebarLayout({ sidebar, detail, children }) {
   return /* @__PURE__ */ jsxs4("div", {
     className: "ui-sidebar-layout",
     children: [
-      /* @__PURE__ */ jsx6("nav", {
+      /* @__PURE__ */ jsx7("nav", {
         "aria-label": sidebar,
         className: "ui-sidebar",
         children: children[0]
       }),
-      /* @__PURE__ */ jsx6("section", {
+      /* @__PURE__ */ jsx7("section", {
         "aria-label": detail,
         className: "ui-detail",
-        children: children[1]
+        children: /* @__PURE__ */ jsx7(ContentColumn, {
+          children: children[1]
+        })
       })
     ]
   });
@@ -369,7 +379,8 @@ var sidebarLayoutRules = [
     ".ui-sidebar",
     `display:flex;flex-direction:column;gap:.5rem;min-height:0;overflow:auto;padding:.75rem .5rem;border-right:${theme.dividerWidth} solid var(--ui-stroke-secondary)`
   ],
-  [".ui-detail", "min-width:0;overflow:auto;padding:1rem 1.5rem"]
+  [".ui-detail", "min-width:0;overflow:auto;padding:1rem 1.5rem"],
+  [".ui-content-column", "max-width:48rem;margin:0 auto"]
 ];
 
 // packages/ui/src/states-rules.ts
@@ -427,7 +438,7 @@ function uiStyles(rootClass) {
   return scopeRules(rootClass, ruleGroups.flat());
 }
 // packages/ui/src/top-bar.tsx
-import { jsx as jsx7, jsxs as jsxs5 } from "react/jsx-runtime";
+import { jsx as jsx8, jsxs as jsxs5 } from "react/jsx-runtime";
 function TopBar({ title, tabs, children }) {
   return /* @__PURE__ */ jsxs5("header", {
     className: "ui-top-bar",
@@ -435,14 +446,14 @@ function TopBar({ title, tabs, children }) {
       /* @__PURE__ */ jsxs5("div", {
         className: "ui-top-bar-start",
         children: [
-          /* @__PURE__ */ jsx7("h1", {
+          /* @__PURE__ */ jsx8("h1", {
             className: "ui-top-bar-title",
             children: title
           }),
           tabs
         ]
       }),
-      /* @__PURE__ */ jsx7("div", {
+      /* @__PURE__ */ jsx8("div", {
         className: "ui-top-bar-controls",
         children
       })
@@ -478,7 +489,6 @@ var pageRules = [
     `margin:.375rem 0 0;padding:.5rem .75rem;border:${theme.divider};border-radius:.25rem;background:${theme.hoverSurface};color:${theme.primaryText};font-size:.8125rem;white-space:pre-wrap;overflow-wrap:anywhere;user-select:all`
   ],
   [".wiki-browser-file", "overflow-wrap:anywhere"],
-  [".wiki-browser-note-body", "max-width:48rem;margin-inline:auto"],
   [
     ".wiki-browser-note-bar",
     `display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.5rem;margin-bottom:1rem;padding-bottom:.75rem;border-bottom:${theme.divider}`
@@ -558,7 +568,7 @@ function parentFolder(folder) {
 }
 
 // plugins/wiki-browser/src/file-browser.tsx
-import { jsx as jsx8, jsxs as jsxs6, Fragment as Fragment3 } from "react/jsx-runtime";
+import { jsx as jsx9, jsxs as jsxs6, Fragment as Fragment3 } from "react/jsx-runtime";
 function FileBrowser({
   files,
   selected,
@@ -571,13 +581,13 @@ function FileBrowser({
   const rows = fileRows(files, folder, query);
   return /* @__PURE__ */ jsxs6(Fragment3, {
     children: [
-      /* @__PURE__ */ jsx8(SearchInput, {
+      /* @__PURE__ */ jsx9(SearchInput, {
         label: "Find a wiki file",
         placeholder: "Find a file…",
         value: query,
         onChange: setQuery
       }),
-      !searching && folder && /* @__PURE__ */ jsx8("button", {
+      !searching && folder && /* @__PURE__ */ jsx9("button", {
         type: "button",
         className: "ui-row",
         onClick: () => {
@@ -585,12 +595,12 @@ function FileBrowser({
         },
         children: "↑ Parent folder"
       }),
-      /* @__PURE__ */ jsx8(RowList, {
+      /* @__PURE__ */ jsx9(RowList, {
         label: "Files",
         list: { items: rows, loading: false, error: undefined, loadMore: undefined },
         emptyTitle: "No files found.",
-        children: rows.map((row) => /* @__PURE__ */ jsx8("li", {
-          children: /* @__PURE__ */ jsx8("button", {
+        children: rows.map((row) => /* @__PURE__ */ jsx9("li", {
+          children: /* @__PURE__ */ jsx9("button", {
             type: "button",
             "aria-current": row.path === selected ? "true" : undefined,
             className: "ui-row wiki-browser-file",
@@ -714,7 +724,7 @@ function resolveNote(href, current, files) {
 }
 
 // plugins/wiki-browser/src/wiki-markdown.tsx
-import { jsx as jsx9 } from "react/jsx-runtime";
+import { jsx as jsx10 } from "react/jsx-runtime";
 function WikiMarkdown({
   markdown,
   current,
@@ -727,14 +737,14 @@ function WikiMarkdown({
       openNote(note);
     };
   };
-  return /* @__PURE__ */ jsx9(Markdown, {
+  return /* @__PURE__ */ jsx10(Markdown, {
     resolveLink,
     children: rewriteWikilinks(stripFrontmatter(markdown))
   });
 }
 
 // plugins/wiki-browser/src/note-view.tsx
-import { jsx as jsx10, jsxs as jsxs7 } from "react/jsx-runtime";
+import { jsx as jsx11, jsxs as jsxs7, Fragment as Fragment4 } from "react/jsx-runtime";
 var revokeDelayMs = 1000;
 function downloadMarkdown(path, markdown) {
   const url = URL.createObjectURL(new Blob([markdown], { type: "text/markdown;charset=utf-8" }));
@@ -748,35 +758,34 @@ function downloadMarkdown(path, markdown) {
 }
 function NoteStatus({ note }) {
   if (note !== undefined && "error" in note)
-    return /* @__PURE__ */ jsx10(ErrorMessage, {
+    return /* @__PURE__ */ jsx11(ErrorMessage, {
       children: note.error
     });
-  return /* @__PURE__ */ jsx10("p", {
+  return /* @__PURE__ */ jsx11("p", {
     role: "status",
     children: "Loading note…"
   });
 }
 function NoteView({ note, selected, files, openNote }) {
   if (selected === undefined) {
-    return /* @__PURE__ */ jsx10(EmptyState2, {
+    return /* @__PURE__ */ jsx11(EmptyState2, {
       title: "There are no committed Markdown files in this vault yet."
     });
   }
   if (note === undefined || "error" in note)
-    return /* @__PURE__ */ jsx10(NoteStatus, {
+    return /* @__PURE__ */ jsx11(NoteStatus, {
       note
     });
-  return /* @__PURE__ */ jsxs7("div", {
-    className: "wiki-browser-note-body",
+  return /* @__PURE__ */ jsxs7(Fragment4, {
     children: [
       /* @__PURE__ */ jsxs7("div", {
         className: "wiki-browser-note-bar",
         children: [
-          /* @__PURE__ */ jsx10("span", {
+          /* @__PURE__ */ jsx11("span", {
             className: "wiki-browser-path",
             children: selected
           }),
-          /* @__PURE__ */ jsx10(Button3, {
+          /* @__PURE__ */ jsx11(Button3, {
             variant: "outline",
             size: "sm",
             onClick: () => {
@@ -786,7 +795,7 @@ function NoteView({ note, selected, files, openNote }) {
           })
         ]
       }),
-      /* @__PURE__ */ jsx10(WikiMarkdown, {
+      /* @__PURE__ */ jsx11(WikiMarkdown, {
         markdown: note.data,
         current: selected,
         files,
@@ -798,7 +807,7 @@ function NoteView({ note, selected, files, openNote }) {
 
 // plugins/wiki-browser/src/pending-vault.tsx
 import { useEffect, useState as useState3 } from "react";
-import { jsx as jsx11 } from "react/jsx-runtime";
+import { jsx as jsx12 } from "react/jsx-runtime";
 var PLACEHOLDER_DELAY_MS = 200;
 function useSlow() {
   const [slow, setSlow] = useState3(false);
@@ -813,13 +822,13 @@ function useSlow() {
   return slow;
 }
 function PendingNote() {
-  return useSlow() ? /* @__PURE__ */ jsx11(DetailPlaceholder, {
+  return useSlow() ? /* @__PURE__ */ jsx12(DetailPlaceholder, {
     error: undefined
   }) : undefined;
 }
 function PendingFiles() {
   const list = { items: undefined, loading: true, error: undefined, loadMore: undefined };
-  return useSlow() ? /* @__PURE__ */ jsx11(RowList, {
+  return useSlow() ? /* @__PURE__ */ jsx12(RowList, {
     label: "Files",
     list,
     emptyTitle: "",
@@ -829,14 +838,14 @@ function PendingFiles() {
 
 // plugins/wiki-browser/src/setup-notice.tsx
 import { useId as useId2 } from "react";
-import { jsx as jsx12, jsxs as jsxs8 } from "react/jsx-runtime";
+import { jsx as jsx13, jsxs as jsxs8 } from "react/jsx-runtime";
 function SetupNotice({ setup }) {
   const title = useId2();
   return /* @__PURE__ */ jsxs8("section", {
     "aria-labelledby": title,
     className: "wiki-browser-setup",
     children: [
-      /* @__PURE__ */ jsx12("h2", {
+      /* @__PURE__ */ jsx13("h2", {
         id: title,
         className: "wiki-browser-setup-title",
         children: setup.title
@@ -845,23 +854,23 @@ function SetupNotice({ setup }) {
         className: "wiki-browser-muted",
         children: [
           "Wiki path: ",
-          /* @__PURE__ */ jsx12("code", {
+          /* @__PURE__ */ jsx13("code", {
             className: "wiki-browser-setup-path",
             children: setup.path
           })
         ]
       }),
-      /* @__PURE__ */ jsx12("ol", {
+      /* @__PURE__ */ jsx13("ol", {
         className: "wiki-browser-setup-steps",
         children: setup.steps.map((step) => /* @__PURE__ */ jsxs8("li", {
           children: [
-            /* @__PURE__ */ jsx12("p", {
+            /* @__PURE__ */ jsx13("p", {
               className: "wiki-browser-setup-text",
               children: step.text
             }),
-            step.command === undefined ? undefined : /* @__PURE__ */ jsx12("pre", {
+            step.command === undefined ? undefined : /* @__PURE__ */ jsx13("pre", {
               className: "wiki-browser-setup-command",
-              children: /* @__PURE__ */ jsx12("code", {
+              children: /* @__PURE__ */ jsx13("code", {
                 children: step.command
               })
             })
@@ -902,7 +911,7 @@ function useWikiRequest(rest, path, refresh, parse) {
 }
 
 // plugins/wiki-browser/src/wiki-page.tsx
-import { jsx as jsx13, jsxs as jsxs9 } from "react/jsx-runtime";
+import { jsx as jsx14, jsxs as jsxs9 } from "react/jsx-runtime";
 function folderOf(path) {
   return path.slice(0, path.lastIndexOf("/") + 1);
 }
@@ -932,14 +941,14 @@ function Vault({ rest, files, refresh, navigation }) {
     sidebar: "Wiki files",
     detail: "Wiki note",
     children: [
-      files === undefined ? /* @__PURE__ */ jsx13(PendingFiles, {}) : /* @__PURE__ */ jsx13(FileBrowser, {
+      files === undefined ? /* @__PURE__ */ jsx14(PendingFiles, {}) : /* @__PURE__ */ jsx14(FileBrowser, {
         files,
         selected,
         select: openNote,
         folder,
         setFolder
       }),
-      noteLoading ? /* @__PURE__ */ jsx13(PendingNote, {}) : /* @__PURE__ */ jsx13(NoteView, {
+      noteLoading ? /* @__PURE__ */ jsx14(PendingNote, {}) : /* @__PURE__ */ jsx14(NoteView, {
         note,
         selected,
         files,
@@ -950,7 +959,7 @@ function Vault({ rest, files, refresh, navigation }) {
 }
 function Listing({ rest, listing, refresh, navigation }) {
   if (listing === undefined) {
-    return /* @__PURE__ */ jsx13(Vault, {
+    return /* @__PURE__ */ jsx14(Vault, {
       rest,
       files: undefined,
       refresh,
@@ -958,14 +967,14 @@ function Listing({ rest, listing, refresh, navigation }) {
     });
   }
   if ("error" in listing)
-    return /* @__PURE__ */ jsx13(ErrorMessage, {
+    return /* @__PURE__ */ jsx14(ErrorMessage, {
       children: listing.error
     });
   if ("setup" in listing.data)
-    return /* @__PURE__ */ jsx13(SetupNotice, {
+    return /* @__PURE__ */ jsx14(SetupNotice, {
       setup: listing.data.setup
     });
-  return /* @__PURE__ */ jsx13(Vault, {
+  return /* @__PURE__ */ jsx14(Vault, {
     rest,
     files: listing.data.files,
     refresh,
@@ -981,17 +990,17 @@ function WikiPage({ rest }) {
     className: "wiki-browser",
     "data-page-surface": "",
     children: [
-      /* @__PURE__ */ jsx13(TopBar, {
+      /* @__PURE__ */ jsx14(TopBar, {
         title: "Wiki",
-        children: /* @__PURE__ */ jsx13(RefreshButton, {
+        children: /* @__PURE__ */ jsx14(RefreshButton, {
           onRefresh: () => {
             setRefresh((value) => value + 1);
           }
         })
       }),
-      /* @__PURE__ */ jsx13("div", {
+      /* @__PURE__ */ jsx14("div", {
         className: "wiki-browser-body",
-        children: /* @__PURE__ */ jsx13(Listing, {
+        children: /* @__PURE__ */ jsx14(Listing, {
           rest,
           listing,
           refresh,
@@ -1003,7 +1012,7 @@ function WikiPage({ rest }) {
 }
 
 // plugins/wiki-browser/src/plugin.tsx
-import { jsx as jsx14 } from "react/jsx-runtime";
+import { jsx as jsx15 } from "react/jsx-runtime";
 var path = "/wiki";
 var plugin = {
   id: "wiki-browser",
@@ -1017,7 +1026,7 @@ var plugin = {
       style.remove();
     });
     ctx.registerMany([
-      { id: "page", area: ROUTES_AREA, data: { path }, render: () => /* @__PURE__ */ jsx14(WikiPage, {
+      { id: "page", area: ROUTES_AREA, data: { path }, render: () => /* @__PURE__ */ jsx15(WikiPage, {
         rest: ctx.rest
       }) },
       { id: "nav", area: SIDEBAR_NAV_AREA, data: { path, label: "Wiki", codicon: "book" } }

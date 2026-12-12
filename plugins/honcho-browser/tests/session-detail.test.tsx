@@ -3,6 +3,7 @@ import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 
+import { DATE_TIME } from '../src/dates.ts'
 import { MemoryPage } from '../src/memory-page.tsx'
 import { fakeBackend, PAGE_SIZE } from './support/fake-backend.ts'
 import type {
@@ -19,6 +20,7 @@ const lisbon: FakeSession = {
     short: 'Sam plans\na trip.',
     long: 'Sam plans a **week** in Lisbon.\nHermes helps.',
   },
+  title: 'Lisbon trip',
   members: ['sam', 'hermes'],
   messages: [
     {
@@ -55,6 +57,7 @@ const workspace = (sessions: readonly FakeSession[]): FakeWorkspace => ({
   sessions: { sam: sessions },
 })
 
+const dateOf = ({ createdAt }: FakeSession): string => DATE_TIME.format(new Date(createdAt))
 const detail = (): HTMLElement => screen.getByRole('region', { name: 'Session' })
 const messageIds = (): string[] =>
   within(detail())
@@ -110,6 +113,21 @@ describe('the session detail', () => {
     expect(first?.textContent).toContain('Where should\nI stay?')
     expect(second?.textContent).toContain('Try *Alfama*.')
     expect(within(shown).queryByRole('strong')).toBeNull()
+  })
+
+  it("heads a titled session's detail with its title, its start beneath as metadata", async () => {
+    open('')
+    await pick(lisbon)
+    const heading = await within(detail()).findByRole('heading', { level: 2 })
+    expect(heading.textContent).toBe('Lisbon trip')
+    expect(heading.parentElement?.textContent).toContain(dateOf(lisbon))
+  })
+
+  it('heads an untitled session with its start, as its row does', async () => {
+    open('')
+    await pick(garden)
+    const heading = await within(detail()).findByRole('heading', { level: 2 })
+    expect(heading.textContent).toBe(dateOf(garden))
   })
 
   it('says when a session has no summary yet', async () => {

@@ -63,6 +63,7 @@ export function SessionsPage({ backend, scope, view, change }: SessionsPageProps
           backend={backend}
           workspace={workspace}
           session={view.session}
+          title={list.items?.find(({ id }) => id === view.session)?.title}
           message={view.message}
         />
       )}
