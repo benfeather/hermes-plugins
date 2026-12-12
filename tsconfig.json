@@ -16,7 +16,7 @@
     "forceConsistentCasingInFileNames": true,
     "target": "ES2024",
     "lib": ["ES2024", "DOM", "DOM.Iterable"],
-    "types": ["node"],
+    "types": ["node", "@hermes-plugins/ui/sdk"],
     "module": "Preserve",
     "moduleResolution": "Bundler",
     "moduleDetection": "force",
@@ -28,5 +28,11 @@
     "skipLibCheck": true,
     "jsx": "react-jsx"
   },
-  "include": ["vitest.config.ts"]
+  "include": [
+    "plugins/*/src",
+    "plugins/*/tests",
+    "packages/*/src",
+    "packages/*/tests",
+    "vitest.config.ts"
+  ]
 }
