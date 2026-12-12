@@ -10,7 +10,6 @@ import urllib.parse
 import urllib.request
 from collections.abc import Mapping
 from dataclasses import dataclass
-from datetime import datetime
 from http.client import HTTPResponse
 from typing import Literal, cast
 
@@ -164,18 +163,6 @@ def list_all(workspace: Workspace, listing: Listing) -> list[Mapping[str, object
         if page.next_cursor is None:
             return items
         cursor = page.next_cursor
-
-
-def created_between(
-    start: datetime | None, before: datetime | None
-) -> dict[str, object]:
-    """Honcho's list filter for rows created from `start` up to `before`, either left open."""
-    created: dict[str, str] = {}
-    if start is not None:
-        created["gte"] = start.isoformat()
-    if before is not None:
-        created["lt"] = before.isoformat()
-    return {"created_at": created} if created else {}
 
 
 def segment(name: str) -> str:

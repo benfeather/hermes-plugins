@@ -4,29 +4,23 @@ It is the backend's only Honcho call that costs anything (one embedding per quer
 sends it only when the user submits a query, and nothing here repeats or caches it.
 """
 
-from datetime import datetime
-from typing import ClassVar
-
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import Field
 
 from .config import Workspace
-from .honcho import created_between, post_records, segment
+from .day_range import DayRangeQuery
+from .honcho import post_records, segment
 from .search import scope_members
 from .titles import session_titles
 
 
-class MessageSearchQuery(BaseModel):
+class MessageSearchQuery(DayRangeQuery):
     """`/search`'s query: the workspace and peer, the text, and the Search page's filters."""
-
-    model_config: ClassVar[ConfigDict] = ConfigDict(populate_by_name=True)
 
     workspace: str
     peer: str
     q: str = Field(min_length=1)
     session: str | None = None
     scope: str | None = None
-    start: datetime | None = Field(default=None, validation_alias="from")
-    before: datetime | None = None
     # How many results to return, within Honcho's own bounds
     limit: int = Field(ge=1, le=100)
 
@@ -34,7 +28,7 @@ class MessageSearchQuery(BaseModel):
 def _filters(
     workspace: Workspace, query: MessageSearchQuery
 ) -> dict[str, object] | None:
-    found = created_between(query.start, query.before)
+    found = query.days.honcho_filter("created_at")
     sessions = sorted(scope_members(workspace, query.scope)) if query.scope else None
     if query.session:
         if sessions is not None and query.session not in sessions:

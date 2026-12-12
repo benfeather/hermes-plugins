@@ -10,13 +10,12 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import datetime
 from functools import partial
-from typing import ClassVar, Literal
-
-from pydantic import BaseModel, ConfigDict, Field
+from typing import Literal
 
 from .config import Workspace
-from .honcho import Listing, created_between, list_all, list_page
-from .indexes import EpochIndexes, aware, instant, page_of
+from .day_range import DayRangeQuery
+from .honcho import Listing, list_all, list_page
+from .indexes import EpochIndexes, instant, page_of
 
 LIST_PATH = "/conclusions/list"
 # Which of a conclusion's peers the sidebar's peer is: the one it is about, or the one who made it
@@ -25,18 +24,14 @@ Level = Literal["explicit", "deductive", "inductive", "contradiction"]
 _PEER_FIELD: dict[Direction, str] = {"about": "observed_id", "made": "observer_id"}
 
 
-class ConclusionsQuery(BaseModel):
+class ConclusionsQuery(DayRangeQuery):
     """`/conclusions`'s query: the workspace and peer, the sidebar's filters, and the page's cursor."""
-
-    model_config: ClassVar[ConfigDict] = ConfigDict(populate_by_name=True)
 
     workspace: str
     peer: str
     direction: Direction = "about"
     level: Level | None = None
     session: str | None = None
-    start: datetime | None = Field(default=None, validation_alias="from")
-    before: datetime | None = None
     q: str | None = None
     epoch: str = ""
     cursor: str | None = None
@@ -78,7 +73,7 @@ def _peer_listing(query: ConclusionsQuery, filters: dict[str, object]) -> Listin
 
 
 def _honcho_filters(query: ConclusionsQuery) -> dict[str, object]:
-    found = created_between(query.start, query.before)
+    found = query.days.honcho_filter("created_at")
     if query.level is not None:
         found["level"] = query.level
     if query.session:
@@ -100,16 +95,14 @@ def _search(
 ) -> ConclusionsPage:
     key = (workspace, query.peer, query.direction)
     index = _indexes.get(key, query.epoch, partial(_build, workspace, query))
-    start = query.start and aware(query.start)
-    before = query.before and aware(query.before)
+    days = query.days
     matched = [
         entry.row
         for entry in index
         if text in entry.text
         and (query.level is None or entry.row["level"] == query.level)
         and (not query.session or entry.row["sessionId"] == query.session)
-        and (start is None or entry.made >= start)
-        and (before is None or entry.made < before)
+        and days.holds(entry.made)
     ]
     rows, next_cursor = page_of(matched, query.cursor)
     return ConclusionsPage(rows, next_cursor)

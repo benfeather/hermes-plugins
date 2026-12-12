@@ -3,20 +3,19 @@ and returns only the fields the page shows."""
 
 import os
 from concurrent.futures import ThreadPoolExecutor
-from datetime import datetime
 from functools import partial
-from typing import Annotated, ClassVar
+from typing import Annotated
 
 from fastapi import APIRouter, HTTPException, Query
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel, ConfigDict, Field
 
 from .conclusion import detail as conclusion_detail
 from .conclusions import ConclusionsQuery, conclusions
 from .config import Workspace, workspaces
+from .day_range import DayRangeQuery
 from .dreams import DreamsQuery, dreams
 from .dreams import detail as dream_detail
-from .honcho import PAGE_SIZE, Listing, created_between, list_all, list_page, segment
+from .honcho import PAGE_SIZE, Listing, list_all, list_page, segment
 from .message_search import MessageSearchQuery, search_messages
 from .profile import profile
 from .search import Search, find, scope_members
@@ -95,26 +94,22 @@ def list_scopes(workspace: str) -> JSONResponse:
     )
 
 
-class SessionsQuery(BaseModel):
+class SessionsQuery(DayRangeQuery):
     """`/sessions`'s query: the workspace and peer, the sidebar's filters, and the page's cursor.
 
     FastAPI reads a query model only as a route's sole query parameter, so it holds them all.
     """
 
-    model_config: ClassVar[ConfigDict] = ConfigDict(populate_by_name=True)
-
     workspace: str
     peer: str
     scope: str | None = None
-    start: datetime | None = Field(default=None, validation_alias="from")
-    before: datetime | None = None
     q: str | None = None
     epoch: str = ""
     cursor: str | None = None
 
 
 def _session_filters(scope: Workspace, filters: SessionsQuery) -> dict[str, object]:
-    found = created_between(filters.start, filters.before)
+    found = filters.days.honcho_filter("created_at")
     if filters.scope:
         found["id"] = {"in": sorted(scope_members(scope, filters.scope))}
     return found
@@ -131,8 +126,7 @@ def _search(scope: Workspace, query: SessionsQuery, text: str) -> JSONResponse:
         text=text,
         epoch=query.epoch,
         scope=query.scope,
-        start=query.start,
-        before=query.before,
+        days=query.days,
     )
     page = find(scope, search, titles, query.cursor)
     return _json(

@@ -13,8 +13,9 @@ from datetime import datetime
 from functools import partial
 
 from .config import Workspace
+from .day_range import DayRange
 from .honcho import Listing, list_all, segment
-from .indexes import EpochIndexes, aware, instant, page_of
+from .indexes import EpochIndexes, instant, page_of
 from .session import summaries
 
 SUMMARY_CALLS = 8
@@ -37,8 +38,7 @@ class Search:
     text: str
     epoch: str
     scope: str | None = None
-    start: datetime | None = None
-    before: datetime | None = None
+    days: DayRange = field(default_factory=DayRange)
 
 
 @dataclass(frozen=True)
@@ -121,8 +121,6 @@ def find(
         if scope
         else None
     )
-    start = search.start and aware(search.start)
-    before = search.before and aware(search.before)
     matched = [
         entry.found
         for entry in index.entries
@@ -131,8 +129,7 @@ def find(
             or text in titles.get(entry.found.id, "").casefold()
         )
         and (members is None or entry.found.id in members)
-        and (start is None or entry.start >= start)
-        and (before is None or entry.start < before)
+        and search.days.holds(entry.start)
     ]
     sessions, next_cursor = page_of(matched, cursor)
     return FoundPage(sessions=sessions, next_cursor=next_cursor)

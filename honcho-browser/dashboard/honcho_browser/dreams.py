@@ -10,33 +10,29 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from datetime import datetime
 from functools import partial
-from typing import ClassVar, cast
+from typing import cast
 
 from fastapi import HTTPException
-from pydantic import BaseModel, ConfigDict, Field
 
 from .conclusion import MAX_CALLS
 from .conclusions import Direction
 from .config import Workspace
+from .day_range import DayRangeQuery
 from .honcho import Listing, find, list_all, list_page, segment
-from .indexes import EpochIndexes, aware, instant, page_of
+from .indexes import EpochIndexes, instant, page_of
 
 LIST_PATH = "/dreams/list"
 _PEER_FIELD: dict[Direction, str] = {"about": "observed_id", "made": "observer_id"}
 
 
-class DreamsQuery(BaseModel):
+class DreamsQuery(DayRangeQuery):
     """`/dreams`'s query: the workspace and peer, the sidebar's filters, and the page's cursor."""
-
-    model_config: ClassVar[ConfigDict] = ConfigDict(populate_by_name=True)
 
     workspace: str
     peer: str
     direction: Direction = "about"
     # Honcho's dream type, as `omni` or `card_refresh`
     type: str | None = None
-    start: datetime | None = Field(default=None, validation_alias="from")
-    before: datetime | None = None
     q: str | None = None
     epoch: str = ""
     cursor: str | None = None
@@ -79,15 +75,6 @@ def _listing(query: DreamsQuery, filters: dict[str, object]) -> Listing:
         body["filters"] = filters
     # Honcho lists runs newest first, whatever the flag says
     return Listing(LIST_PATH, body, reverse=None)
-
-
-def _started_between(query: DreamsQuery) -> dict[str, object]:
-    started: dict[str, str] = {}
-    if query.start is not None:
-        started["gte"] = query.start.isoformat()
-    if query.before is not None:
-        started["lt"] = query.before.isoformat()
-    return {"started_at": started} if started else {}
 
 
 def _build(workspace: Workspace, query: DreamsQuery) -> list[_Entry]:
@@ -134,14 +121,12 @@ def _search(workspace: Workspace, query: DreamsQuery) -> DreamsPage:
         query.epoch,
         partial(_build, workspace, query),
     )
-    start = query.start and aware(query.start)
-    before = query.before and aware(query.before)
+    days = query.days
     candidates = [
         entry.row
         for entry in index
         if (query.type is None or entry.row["type"] == query.type)
-        and (start is None or entry.started >= start)
-        and (before is None or entry.started < before)
+        and days.holds(entry.started)
     ]
     text = (query.q or "").strip().casefold()
     if text:
@@ -168,7 +153,9 @@ def dreams(workspace: Workspace, query: DreamsQuery) -> DreamsPage:
     query's filters, and by text its created and removed conclusions hold, ignoring case."""
     if query.type is not None or (query.q or "").strip():
         return _search(workspace, query)
-    page = list_page(workspace, _listing(query, _started_between(query)), query.cursor)
+    page = list_page(
+        workspace, _listing(query, query.days.honcho_filter("started_at")), query.cursor
+    )
     return DreamsPage([_row(item) for item in page.items], page.next_cursor)
 
 
