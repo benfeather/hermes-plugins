@@ -13,9 +13,15 @@ export const memoryStyles = `
 .honcho-browser-picker-trigger{min-width:9rem;max-width:16rem}
 .honcho-browser-body{flex:1;min-height:0;overflow:auto}
 .honcho-browser-split{display:grid;grid-template-columns:minmax(16rem,22rem) minmax(0,1fr);height:100%;min-height:0}
-.honcho-browser-sidebar{display:flex;flex-direction:column;gap:.5rem;min-height:0;overflow:auto;padding:.75rem .5rem;border-right:1px solid var(--portal-stroke-divider,var(--ui-stroke-secondary))}
+.honcho-browser-sidebar{display:flex;flex-direction:column;gap:.5rem;min-height:0;overflow:auto;padding:.75rem .5rem;border-right:1px solid var(--ui-stroke-secondary)}
 .honcho-browser-detail{min-width:0;overflow:auto;padding:1rem 1.5rem}
 .honcho-browser-filters{display:flex;flex-direction:column;gap:.5rem;padding:0 .25rem .25rem}
+.honcho-browser-search{display:flex;align-items:center;gap:.25rem}
+.honcho-browser-search>input{flex:1;min-width:0}
+.honcho-browser-filter-toggle{position:relative;flex:none}
+.honcho-browser-filter-dot{position:absolute;top:.25rem;right:.25rem;width:.375rem;height:.375rem;border-radius:50%;background:var(--portal-text-brand,var(--ui-accent))}
+.honcho-browser-filter-panel{display:flex;flex-direction:column;gap:.5rem}
+.honcho-browser-filter-panel[hidden]{display:none}
 .honcho-browser-dates{display:grid;grid-template-columns:1fr 1fr;gap:.5rem}
 .honcho-browser-rows{display:flex;flex-direction:column;gap:1px;margin:0;padding:0;list-style:none}
 .honcho-browser-rows[aria-busy=true]>li>button{opacity:.6;transition:opacity var(--portal-motion-base,.2s)}

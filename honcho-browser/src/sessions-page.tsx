@@ -127,7 +127,9 @@ export function SessionsPage({
   const list = usePages(backend.store, backend.sessions, path)
   return (
     <div className="honcho-browser-split">
-      <aside className="honcho-browser-sidebar">
+      {/* A nav, not an aside: the Webapp zeroes the side borders of every aside in its layout,
+          which would take the divider with them */}
+      <nav aria-label="Sessions sidebar" className="honcho-browser-sidebar">
         <SessionFilters
           view={view}
           scopes={scopes !== undefined && 'data' in scopes ? scopes.data : []}
@@ -140,7 +142,7 @@ export function SessionsPage({
           view={view}
           change={change}
         />
-      </aside>
+      </nav>
       <section aria-label="Session" className="honcho-browser-detail">
         {view.session === undefined || workspace === undefined ? (
           <EmptyState title="No session selected" description="Pick a session to read it." />

@@ -86,7 +86,7 @@ function useMemoryLocation() {
 }
 
 // honcho-browser/src/memory-page.tsx
-import { Button as Button3, Codicon, EmptyState as EmptyState3 } from "@hermes/plugin-sdk";
+import { Button as Button4, Codicon as Codicon2, EmptyState as EmptyState3 } from "@hermes/plugin-sdk";
 
 // honcho-browser/src/api.ts
 function field(data, name) {
@@ -516,7 +516,7 @@ function useScope(backend, location, go) {
 }
 
 // honcho-browser/src/sessions-page.tsx
-import { Button as Button2, EmptyState as EmptyState2 } from "@hermes/plugin-sdk";
+import { Button as Button3, EmptyState as EmptyState2 } from "@hermes/plugin-sdk";
 
 // honcho-browser/src/session-detail.tsx
 import { Button, EmptyState, Skeleton } from "@hermes/plugin-sdk";
@@ -702,17 +702,41 @@ function SessionDetailView({
 }
 
 // honcho-browser/src/session-filters.tsx
-import { Input } from "@hermes/plugin-sdk";
+import { Button as Button2, Codicon, Input } from "@hermes/plugin-sdk";
+import { useId } from "react";
+
+// honcho-browser/src/stored-flag.ts
+import { useState as useState3 } from "react";
+function stored(key) {
+  try {
+    return window.localStorage.getItem(key) === "true";
+  } catch {
+    return false;
+  }
+}
+function store(key, value) {
+  try {
+    window.localStorage.setItem(key, String(value));
+  } catch {}
+}
+function useStoredFlag(key) {
+  const [value, setValue] = useState3(() => stored(key));
+  const set = (next) => {
+    setValue(next);
+    store(key, next);
+  };
+  return [value, set];
+}
+
+// honcho-browser/src/session-filters.tsx
 import { jsx as jsx4, jsxs as jsxs3 } from "react/jsx-runtime";
 var ALL_SCOPES = "*";
-function SessionFilters({ view, scopes, change }) {
-  const set = (name, value) => {
-    change({ ...view, [name]: value || undefined }, "replace");
-  };
+var PANEL_OPEN = "honcho-browser:filters-open";
+function FilterPanel({ id, open, view, scopes, set }) {
   return /* @__PURE__ */ jsxs3("div", {
-    role: "search",
-    "aria-label": "Session filters",
-    className: "honcho-browser-filters",
+    id,
+    hidden: !open,
+    className: "honcho-browser-filter-panel",
     children: [
       /* @__PURE__ */ jsx4(Picker, {
         label: "Scope",
@@ -747,15 +771,64 @@ function SessionFilters({ view, scopes, change }) {
             }
           })
         ]
+      })
+    ]
+  });
+}
+function SessionFilters(props) {
+  const { view, change } = props;
+  const panelId = useId();
+  const [open, setOpen] = useStoredFlag(PANEL_OPEN);
+  const set = (name, value) => {
+    change({ ...view, [name]: value || undefined }, "replace");
+  };
+  const hiddenFilters = !open && Boolean(view.scope ?? view.from ?? view.to);
+  return /* @__PURE__ */ jsxs3("div", {
+    role: "search",
+    "aria-label": "Session filters",
+    className: "honcho-browser-filters",
+    children: [
+      /* @__PURE__ */ jsxs3("div", {
+        className: "honcho-browser-search",
+        children: [
+          /* @__PURE__ */ jsx4(Input, {
+            type: "search",
+            "aria-label": "Search sessions",
+            placeholder: "Title or summary contains…",
+            value: view.q ?? "",
+            onChange: (event) => {
+              set("q", event.currentTarget.value);
+            }
+          }),
+          /* @__PURE__ */ jsxs3(Button2, {
+            variant: "ghost",
+            size: "sm",
+            "aria-label": hiddenFilters ? "Filters (some set)" : "Filters",
+            title: "Filters",
+            "aria-expanded": open,
+            "aria-controls": panelId,
+            className: "honcho-browser-filter-toggle",
+            onClick: () => {
+              setOpen(!open);
+            },
+            children: [
+              /* @__PURE__ */ jsx4(Codicon, {
+                name: "filter",
+                "aria-hidden": "true"
+              }),
+              hiddenFilters ? /* @__PURE__ */ jsx4("span", {
+                "aria-hidden": "true",
+                className: "honcho-browser-filter-dot"
+              }) : undefined
+            ]
+          })
+        ]
       }),
-      /* @__PURE__ */ jsx4(Input, {
-        type: "search",
-        "aria-label": "Search sessions",
-        placeholder: "Title or summary contains…",
-        value: view.q ?? "",
-        onChange: (event) => {
-          set("q", event.currentTarget.value);
-        }
+      /* @__PURE__ */ jsx4(FilterPanel, {
+        ...props,
+        id: panelId,
+        open,
+        set
       })
     ]
   });
@@ -900,7 +973,7 @@ function SessionList({ backend, workspace, list, view, change }) {
       list.items?.length === 0 ? /* @__PURE__ */ jsx6(EmptyState2, {
         title: filtered(view) ? "No sessions match these filters" : "No sessions yet"
       }) : undefined,
-      list.loadMore === undefined ? undefined : /* @__PURE__ */ jsx6(Button2, {
+      list.loadMore === undefined ? undefined : /* @__PURE__ */ jsx6(Button3, {
         variant: "ghost",
         size: "sm",
         className: "honcho-browser-more",
@@ -938,7 +1011,8 @@ function SessionsPage({
   return /* @__PURE__ */ jsxs5("div", {
     className: "honcho-browser-split",
     children: [
-      /* @__PURE__ */ jsxs5("aside", {
+      /* @__PURE__ */ jsxs5("nav", {
+        "aria-label": "Sessions sidebar",
         className: "honcho-browser-sidebar",
         children: [
           /* @__PURE__ */ jsx6(SessionFilters, {
@@ -1022,13 +1096,13 @@ function MemoryPage({ rest }) {
               /* @__PURE__ */ jsx7(ScopeBar, {
                 ...scope.bar
               }),
-              /* @__PURE__ */ jsx7(Button3, {
+              /* @__PURE__ */ jsx7(Button4, {
                 variant: "ghost",
                 size: "sm",
                 "aria-label": "Refresh",
                 title: "Refresh",
                 onClick: backend.store.refresh,
-                children: /* @__PURE__ */ jsx7(Codicon, {
+                children: /* @__PURE__ */ jsx7(Codicon2, {
                   name: "refresh",
                   "aria-hidden": "true"
                 })
@@ -1064,9 +1138,15 @@ var memoryStyles = `
 .honcho-browser-picker-trigger{min-width:9rem;max-width:16rem}
 .honcho-browser-body{flex:1;min-height:0;overflow:auto}
 .honcho-browser-split{display:grid;grid-template-columns:minmax(16rem,22rem) minmax(0,1fr);height:100%;min-height:0}
-.honcho-browser-sidebar{display:flex;flex-direction:column;gap:.5rem;min-height:0;overflow:auto;padding:.75rem .5rem;border-right:1px solid var(--portal-stroke-divider,var(--ui-stroke-secondary))}
+.honcho-browser-sidebar{display:flex;flex-direction:column;gap:.5rem;min-height:0;overflow:auto;padding:.75rem .5rem;border-right:1px solid var(--ui-stroke-secondary)}
 .honcho-browser-detail{min-width:0;overflow:auto;padding:1rem 1.5rem}
 .honcho-browser-filters{display:flex;flex-direction:column;gap:.5rem;padding:0 .25rem .25rem}
+.honcho-browser-search{display:flex;align-items:center;gap:.25rem}
+.honcho-browser-search>input{flex:1;min-width:0}
+.honcho-browser-filter-toggle{position:relative;flex:none}
+.honcho-browser-filter-dot{position:absolute;top:.25rem;right:.25rem;width:.375rem;height:.375rem;border-radius:50%;background:var(--portal-text-brand,var(--ui-accent))}
+.honcho-browser-filter-panel{display:flex;flex-direction:column;gap:.5rem}
+.honcho-browser-filter-panel[hidden]{display:none}
 .honcho-browser-dates{display:grid;grid-template-columns:1fr 1fr;gap:.5rem}
 .honcho-browser-rows{display:flex;flex-direction:column;gap:1px;margin:0;padding:0;list-style:none}
 .honcho-browser-rows[aria-busy=true]>li>button{opacity:.6;transition:opacity var(--portal-motion-base,.2s)}

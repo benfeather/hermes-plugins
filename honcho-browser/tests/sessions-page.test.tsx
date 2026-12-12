@@ -45,6 +45,10 @@ const listed = (ids: readonly string[]): Promise<void> =>
   waitFor(() => {
     expect(rows()).toStrictEqual(ids)
   })
+const filterToggle = (): HTMLElement => screen.getByRole('button', { name: /^Filters/u })
+async function showFilters(user: ReturnType<typeof userEvent.setup>): Promise<void> {
+  if (filterToggle().getAttribute('aria-expanded') === 'false') await user.click(filterToggle())
+}
 const sessionIds = (sessions: readonly FakeSession[]): string[] => sessions.map(({ id }) => id)
 const sessionRequests = (backend: FakeBackend): string[] =>
   backend.requests.filter((path) => path.startsWith('/sessions'))
@@ -86,6 +90,7 @@ describe('the Sessions sidebar', () => {
     const user = userEvent.setup()
     const backend = open()
     await listed(sessionIds([lisbon, plugins, garden]))
+    await showFilters(user)
     const { promise: held, resolve } = Promise.withResolvers<void>()
     backend.delays.set('/sessions?workspace=w1&peer=sam&scope=sam-laptop', held)
     const scope = screen.getByRole('group', { name: 'Scope' })
@@ -104,6 +109,7 @@ describe('the Sessions sidebar', () => {
     const user = userEvent.setup()
     open()
     await listed(sessionIds([lisbon, plugins, garden]))
+    await showFilters(user)
     await user.type(screen.getByLabelText('From'), '2026-09-01')
     await listed(sessionIds([lisbon, plugins]))
     await user.type(screen.getByLabelText('To'), '2026-09-30')
@@ -140,6 +146,7 @@ describe('the Sessions sidebar', () => {
     await listed(sessionIds([lisbon, plugins, garden]))
     const entries = window.history.length
     await user.type(screen.getByLabelText('Search sessions'), 'trip')
+    await showFilters(user)
     await user.type(screen.getByLabelText('From'), '2026-10-01')
     await listed([lisbon.id])
     expect(window.location.hash).toContain('q=trip')
@@ -222,6 +229,7 @@ describe('the Sessions sidebar', () => {
     const user = userEvent.setup()
     const backend = open()
     await listed(sessionIds([lisbon, plugins, garden]))
+    await showFilters(user)
     const laptop = '/sessions?workspace=w1&peer=sam&scope=sam-laptop'
     const { promise: held, resolve } = Promise.withResolvers<void>()
     backend.delays.set(laptop, held)
@@ -259,6 +267,76 @@ describe('the Sessions sidebar', () => {
     backend.failures.set('/sessions', 'Honcho answered 500.')
     render(<MemoryPage rest={backend.rest} />)
     expect((await screen.findByRole('alert')).textContent).toBe('Honcho answered 500.')
+  })
+})
+
+describe('the filter toggle', () => {
+  const panel = (): HTMLElement => {
+    const id = filterToggle().getAttribute('aria-controls') ?? ''
+    const element = document.getElementById(id)
+    if (element === null) throw new Error(`no panel #${id}`)
+    return element
+  }
+
+  it('hides scope and dates until it is opened, and hides them again when closed', async () => {
+    const user = userEvent.setup()
+    open()
+    await listed(sessionIds([lisbon, plugins, garden]))
+    expect(screen.getByRole('searchbox', { name: 'Search sessions' })).toBeInstanceOf(HTMLElement)
+    expect(filterToggle().getAttribute('aria-expanded')).toBe('false')
+    expect(screen.queryByRole('group', { name: 'Scope' })).toBeNull()
+    expect(panel().hidden).toBe(true)
+    await user.click(filterToggle())
+    expect(filterToggle().getAttribute('aria-expanded')).toBe('true')
+    expect(within(panel()).getByRole('group', { name: 'Scope' })).toBeInstanceOf(HTMLElement)
+    expect(within(panel()).getByLabelText('From')).toBeInstanceOf(HTMLElement)
+    expect(within(panel()).getByLabelText('To')).toBeInstanceOf(HTMLElement)
+    await user.click(filterToggle())
+    expect(screen.queryByRole('group', { name: 'Scope' })).toBeNull()
+  })
+
+  it('says filters are active while closed over a set scope, and keeps them applied', async () => {
+    const user = userEvent.setup()
+    open()
+    await listed(sessionIds([lisbon, plugins, garden]))
+    const idle = filterToggle().getAttribute('aria-label')
+    await showFilters(user)
+    const scope = screen.getByRole('group', { name: 'Scope' })
+    await user.click(await within(scope).findByRole('option', { name: 'sam-laptop' }))
+    await user.click(filterToggle())
+    await listed([lisbon.id])
+    expect(filterToggle().getAttribute('aria-label')).not.toBe(idle)
+    await user.click(filterToggle())
+    await user.click(within(scope).getByRole('option', { name: 'All scopes' }))
+    await user.click(filterToggle())
+    await listed(sessionIds([lisbon, plugins, garden]))
+    expect(filterToggle().getAttribute('aria-label')).toBe(idle)
+  })
+
+  it('says filters are active when a date range comes from the URL', async () => {
+    open('#/memory?from=2026-09-01')
+    await listed(sessionIds([lisbon, plugins]))
+    const active = filterToggle().getAttribute('aria-label')
+    cleanup()
+    open('#/memory?tab=sessions')
+    await listed(sessionIds([lisbon, plugins, garden]))
+    expect(filterToggle().getAttribute('aria-label')).not.toBe(active)
+  })
+
+  it('stays open across tabs and sessions', async () => {
+    const user = userEvent.setup()
+    open()
+    await listed(sessionIds([lisbon, plugins, garden]))
+    await user.click(filterToggle())
+    await user.click(within(list()).getByRole('button', { name: /Lisbon trip/u }))
+    expect(filterToggle().getAttribute('aria-expanded')).toBe('true')
+    await user.click(screen.getByRole('tab', { name: 'Dreams' }))
+    await user.click(screen.getByRole('tab', { name: 'Sessions' }))
+    expect(filterToggle().getAttribute('aria-expanded')).toBe('true')
+    await user.click(filterToggle())
+    await user.click(screen.getByRole('tab', { name: 'Dreams' }))
+    await user.click(screen.getByRole('tab', { name: 'Sessions' }))
+    expect(filterToggle().getAttribute('aria-expanded')).toBe('false')
   })
 })
 

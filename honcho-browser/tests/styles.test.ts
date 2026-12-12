@@ -23,3 +23,8 @@ it.each(components)('styles every class %s names', (file) => {
     )
   }
 })
+
+// The Webapp zeroes the side borders of every `aside` in its layout, which hides the dividers
+it.each(components)('%s draws no divider on an aside', (file) => {
+  expect(readFileSync(new URL(file, source), 'utf8')).not.toMatch(/<aside[\s>]/u)
+})
