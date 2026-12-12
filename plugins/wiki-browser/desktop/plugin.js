@@ -756,25 +756,17 @@ function downloadMarkdown(path, markdown) {
     URL.revokeObjectURL(url);
   }, revokeDelayMs);
 }
-function NoteStatus({ note }) {
-  if (note !== undefined && "error" in note)
-    return /* @__PURE__ */ jsx11(ErrorMessage, {
-      children: note.error
-    });
-  return /* @__PURE__ */ jsx11("p", {
-    role: "status",
-    children: "Loading note…"
-  });
-}
 function NoteView({ note, selected, files, openNote }) {
   if (selected === undefined) {
     return /* @__PURE__ */ jsx11(EmptyState2, {
       title: "There are no committed Markdown files in this vault yet."
     });
   }
-  if (note === undefined || "error" in note)
-    return /* @__PURE__ */ jsx11(NoteStatus, {
-      note
+  if (note === undefined)
+    return null;
+  if ("error" in note)
+    return /* @__PURE__ */ jsx11(ErrorMessage, {
+      children: note.error
     });
   return /* @__PURE__ */ jsxs7(Fragment4, {
     children: [

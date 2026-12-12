@@ -26,11 +26,6 @@ export interface NoteViewProps {
   readonly openNote: (path: string) => void
 }
 
-function NoteStatus({ note }: Pick<NoteViewProps, 'note'>): ReactNode {
-  if (note !== undefined && 'error' in note) return <ErrorMessage>{note.error}</ErrorMessage>
-  return <p role="status">Loading note…</p>
-}
-
 /**
  * The selected note, with its path and a download button above it.
  * @param props - The note's response, its path, the vault's files and the callback that opens a note.
@@ -40,7 +35,8 @@ export function NoteView({ note, selected, files, openNote }: NoteViewProps): Re
   if (selected === undefined) {
     return <EmptyState title="There are no committed Markdown files in this vault yet." />
   }
-  if (note === undefined || 'error' in note) return <NoteStatus note={note} />
+  if (note === undefined) return null
+  if ('error' in note) return <ErrorMessage>{note.error}</ErrorMessage>
   return (
     <>
       <div className="wiki-browser-note-bar">
