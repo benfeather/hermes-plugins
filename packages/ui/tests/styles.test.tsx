@@ -1,8 +1,17 @@
 // @vitest-environment happy-dom
 import { render } from '@testing-library/react'
+import type { ReactNode } from 'react'
 import { expect, it } from 'vitest'
 
-import { Markdown, uiStyles } from '@hermes-plugins/ui'
+import {
+  DetailPlaceholder,
+  Markdown,
+  PageTabs,
+  RowList,
+  SidebarLayout,
+  TopBar,
+  uiStyles,
+} from '@hermes-plugins/ui'
 
 const note = [
   '# Title',
@@ -19,10 +28,31 @@ function selectors(css: string): string[] {
   return rules.flatMap((rule) => (rule instanceof CSSStyleRule ? [rule.selectorText] : []))
 }
 
+const tabs = [{ id: 'one', label: 'One' }] as const
+
+function Everything(): ReactNode {
+  return (
+    <>
+      <TopBar start={<PageTabs label="Pages" tabs={tabs} value="one" onChange={() => {}} />} />
+      <SidebarLayout sidebar="Rows" detail="Detail">
+        <RowList
+          label="Rows"
+          list={{ items: undefined, loading: true, error: 'failed', loadMore: () => {} }}
+          emptyTitle="None"
+        >
+          {undefined}
+        </RowList>
+        <DetailPlaceholder error={undefined} />
+      </SidebarLayout>
+      <Markdown>{note}</Markdown>
+    </>
+  )
+}
+
 function renderUnder(rootClass: string): HTMLElement {
   const { container } = render(
     <div className={rootClass}>
-      <Markdown>{note}</Markdown>
+      <Everything />
     </div>,
   )
   return container
@@ -39,9 +69,20 @@ it('styles the library components under the root it is given', () => {
 it("leaves elements outside that root alone, another root's copy among them", () => {
   renderUnder('a')
   renderUnder('b')
-  render(<Markdown>{note}</Markdown>)
+  render(<Everything />)
   const leaks = selectors(uiStyles('.a')).filter((selector) =>
     [...document.querySelectorAll(selector)].some((element) => element.closest('.a') === null),
   )
   expect(leaks).toEqual([])
+})
+
+// The Webapp styles its own page tabs, so the library's tab rules only fill in where its are missing
+it("yields to the Webapp's own page tab rules", () => {
+  const style = document.createElement('style')
+  style.textContent = `.portal-page-tabs-list{gap:7px}\n${uiStyles('.a')}`
+  document.head.append(style)
+  renderUnder('a')
+  const list = document.querySelector('.portal-page-tabs-list')
+  expect(list && getComputedStyle(list).gap).toBe('7px')
+  style.remove()
 })
