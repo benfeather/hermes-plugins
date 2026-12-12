@@ -50,6 +50,7 @@ button.honcho-browser-row:hover{background:var(--portal-surface-row-hover,var(--
 .honcho-browser-markdown>*>:first-child{margin-top:0}
 .honcho-browser-markdown :is(h1,h2,h3,h4,h5,h6){margin:1rem 0 .375rem;color:var(--portal-text-primary,var(--ui-text-primary));font-size:var(--portal-type-body-size,.875rem);font-weight:var(--portal-weight-semibold,600);line-height:1.4}
 .honcho-browser-markdown :is(p,ul,ol){margin:0 0 .5rem}
+.honcho-browser-markdown p{white-space:pre-line}
 .honcho-browser-markdown :is(ul,ol){padding-inline-start:1.25rem}
 .honcho-browser-markdown ul{list-style:disc}
 .honcho-browser-markdown ol{list-style:decimal}
