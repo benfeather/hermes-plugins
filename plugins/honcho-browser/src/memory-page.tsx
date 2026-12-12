@@ -1,5 +1,4 @@
-import { Button, Codicon } from '@hermes/plugin-sdk'
-import { PageTabs, TopBar } from '@hermes-plugins/ui'
+import { PageTabs, RefreshButton, TopBar } from '@hermes-plugins/ui'
 import type { PageTab } from '@hermes-plugins/ui'
 import type { ReactNode } from 'react'
 
@@ -52,15 +51,7 @@ export function MemoryPage({ rest }: MemoryPageProps): ReactNode {
         }
       >
         <ScopeBar {...state.bar} />
-        <Button
-          variant="ghost"
-          size="sm"
-          aria-label="Refresh"
-          title="Refresh"
-          onClick={backend.store.refresh}
-        >
-          <Codicon name="refresh" aria-hidden="true" />
-        </Button>
+        <RefreshButton refresh={backend.store.refresh} />
       </TopBar>
       <section
         role="tabpanel"

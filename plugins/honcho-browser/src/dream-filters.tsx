@@ -1,6 +1,7 @@
+import { DateRange, FilterBar, FilterPicker } from '@hermes-plugins/ui'
 import type { ReactNode } from 'react'
 
-import { DateRange, DirectionPicker, FilterBar, FilterPicker } from './filter-bar.tsx'
+import { DirectionPicker, FILTERS_OPEN } from './filter-pickers.tsx'
 import type { DreamsView, HistoryMode } from './location.ts'
 
 const TYPES = ['omni', 'card_refresh'] as const
@@ -54,6 +55,7 @@ export function DreamFilters({ view, peer = '', change }: DreamFiltersProps): Re
         set('q', q)
       }}
       active={panelFiltered(view)}
+      panelKey={FILTERS_OPEN}
     >
       <DirectionPicker
         direction={view.direction}

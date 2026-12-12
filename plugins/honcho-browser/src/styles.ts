@@ -7,18 +7,7 @@ export const memoryStyles = `
 ${uiStyles('.honcho-browser')}
 .honcho-browser{display:flex;flex-direction:column;height:100%;min-height:0;color:var(--portal-text-primary,var(--ui-text-primary));font-size:var(--portal-type-body-size,.875rem)}
 .honcho-browser-scope{display:flex;flex-wrap:wrap;align-items:center;gap:.75rem}
-.honcho-browser-picker{display:flex;align-items:center;gap:.5rem}
-.honcho-browser-picker-label{color:var(--portal-text-tertiary,var(--ui-text-tertiary));font-size:var(--portal-type-meta-size,.75rem)}
-.honcho-browser-picker-trigger{min-width:9rem;max-width:16rem}
 .honcho-browser-body{flex:1;min-height:0;overflow:auto}
-.honcho-browser-filters{display:flex;flex-direction:column;gap:.5rem;padding:0 .25rem .25rem}
-.honcho-browser-search{display:flex;align-items:center;gap:.25rem}
-.honcho-browser-search>input{flex:1;min-width:0}
-.honcho-browser-filter-toggle{position:relative;flex:none}
-.honcho-browser-filter-dot{position:absolute;top:.25rem;right:.25rem;width:.375rem;height:.375rem;border-radius:50%;background:var(--portal-text-brand,var(--ui-accent))}
-.honcho-browser-filter-panel{display:flex;flex-direction:column;gap:.5rem}
-.honcho-browser-filter-panel[hidden]{display:none}
-.honcho-browser-dates{display:grid;grid-template-columns:1fr 1fr;gap:.5rem}
 .honcho-browser-row-head{display:flex;align-items:baseline;gap:.5rem;min-width:0}
 .honcho-browser-row-title{min-width:0;overflow:hidden;font-weight:var(--portal-weight-semibold,600);text-overflow:ellipsis;white-space:nowrap}
 .honcho-browser .honcho-browser-row-meta{overflow-wrap:anywhere;color:var(--portal-text-tertiary,var(--ui-text-tertiary));font-size:var(--portal-type-meta-size,.75rem)}
@@ -50,7 +39,7 @@ ${uiStyles('.honcho-browser')}
 .honcho-browser .honcho-browser-premises{margin-left:1rem;padding-left:.5rem;border-left:1px solid var(--portal-stroke-divider,var(--ui-stroke-secondary))}
 .honcho-browser-search-page{display:flex;flex-direction:column;gap:.75rem;padding:.75rem 1rem}
 .honcho-browser-search-bar{display:flex;align-items:flex-start;gap:.5rem}
-.honcho-browser-search-bar>.honcho-browser-filters{flex:1;max-width:48rem;padding:0}
+.honcho-browser .honcho-browser-search-bar>.ui-filter-bar{flex:1;max-width:48rem;padding:0}
 .honcho-browser-search-bar>button[aria-pressed=true]{background:var(--portal-surface-selected,var(--ui-row-active-background))}
 .honcho-browser-searching{margin:0;padding:1rem 0;color:var(--portal-text-tertiary,var(--ui-text-tertiary))}
 .honcho-browser-results{width:100%;border-collapse:collapse}

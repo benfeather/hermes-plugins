@@ -1,9 +1,9 @@
+import { DateRange, FilterBar, FilterPicker, Picker } from '@hermes-plugins/ui'
+import type { Choice } from '@hermes-plugins/ui'
 import type { ReactNode } from 'react'
 
-import { DateRange, FilterBar, FilterPicker, ScopeFilter } from './filter-bar.tsx'
+import { FILTERS_OPEN, ScopeFilter } from './filter-pickers.tsx'
 import type { SearchView } from './location.ts'
-import { Picker } from './scope-bar.tsx'
-import type { Choice } from './scope-bar.tsx'
 
 const LIMITS = ['10', '25', '50', '100'] as const
 /** The result count a search asks for when none is picked. */
@@ -51,6 +51,7 @@ export function SearchFilters({
       search={type}
       submit={submit}
       active={Boolean(view.session ?? view.scope ?? view.from ?? view.to ?? view.limit)}
+      panelKey={FILTERS_OPEN}
     >
       <FilterPicker
         label="Session"

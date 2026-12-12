@@ -1,5 +1,9 @@
+import { dateRangeRules } from './date-range-rules.ts'
+import { filterBarRules } from './filter-bar-rules.ts'
+import { iconButtonRules } from './icon-button-rules.ts'
 import { markdownRules } from './markdown-rules.ts'
 import { pageTabsRules } from './page-tabs-rules.ts'
+import { pickerRules } from './picker-rules.ts'
 import { rowListRules } from './row-list-rules.ts'
 import { sidebarLayoutRules } from './sidebar-layout-rules.ts'
 import { statesRules } from './states-rules.ts'
@@ -11,8 +15,12 @@ export type StyleRule = readonly [selector: string, declarations: string, weight
 
 // One group per component module, in name order
 const ruleGroups: readonly (readonly StyleRule[])[] = [
+  dateRangeRules,
+  filterBarRules,
+  iconButtonRules,
   markdownRules,
   pageTabsRules,
+  pickerRules,
   rowListRules,
   sidebarLayoutRules,
   statesRules,
