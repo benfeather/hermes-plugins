@@ -6,7 +6,7 @@
   "type": "module",
   "scripts": {
     "build": "scripts/build.sh",
-    "check": "bun run fmt && bun run lint && bun run typecheck && bun run test && bun run build:check && bun run fallow && bun run python",
+    "check": "bun run fmt && bun run lint && bun run typecheck && bun run test && bun run build:check && bun run bundle:check && bun run fallow && bun run python",
     "fallow": "scripts/fallow-audit.sh",
     "fmt": "oxfmt --check",
     "fmt:fix": "oxfmt",
@@ -16,7 +16,8 @@
     "python": "scripts/python-check.sh",
     "test": "vitest run --coverage",
     "typecheck": "tsc --noEmit && tsc --noEmit -p honcho-browser",
-    "build:check": "scripts/build.sh --check"
+    "build:check": "scripts/build.sh --check",
+    "bundle:check": "scripts/bundle-size.sh"
   },
   "devDependencies": {
     "@eslint-community/eslint-plugin-eslint-comments": "^4.8.1",
