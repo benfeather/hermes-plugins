@@ -145,7 +145,11 @@ export interface ConclusionRow {
  * @throws {TypeError} When a conclusion lacks a field its row shows.
  */
 export function parseConclusions(data: unknown): Page<ConclusionRow> {
-  return page(data, 'conclusions', (entry) => ({
+  return page(data, 'conclusions', conclusionRow)
+}
+
+function conclusionRow(entry: unknown): ConclusionRow {
+  return {
     id: text(entry, 'id', 'conclusion'),
     content: text(entry, 'content', 'conclusion'),
     level: text(entry, 'level', 'conclusion'),
@@ -153,7 +157,68 @@ export function parseConclusions(data: unknown): Page<ConclusionRow> {
     observed: text(entry, 'observed', 'conclusion'),
     sessionId: optionalText(field(entry, 'sessionId')),
     createdAt: text(entry, 'createdAt', 'conclusion'),
-  }))
+  }
+}
+
+/** A conclusion another was derived from, or undefined `found` when Honcho no longer has it. */
+export interface Premise {
+  readonly id: string
+  readonly found: { readonly content: string; readonly level: string } | undefined
+}
+
+/** A message a conclusion cites, in its session, or undefined `found` when Honcho no longer has it. */
+export interface CitedMessage {
+  readonly id: string
+  readonly sessionId: string
+  readonly found: Omit<MessageRow, 'id'> | undefined
+}
+
+/** A conclusion's detail: the conclusion, its premises, and the messages it and its premises cite. */
+export interface ConclusionDetail {
+  readonly conclusion: ConclusionRow & {
+    /** How many times Honcho has drawn it independently. */
+    readonly timesDerived: number
+  }
+  readonly premises: readonly Premise[]
+  readonly messages: readonly CitedMessage[]
+}
+
+function premise(entry: unknown): Premise {
+  const content = field(entry, 'content')
+  return {
+    id: text(entry, 'id', 'premise'),
+    found:
+      content === null
+        ? undefined
+        : { content: text(entry, 'content', 'premise'), level: text(entry, 'level', 'premise') },
+  }
+}
+
+function citedMessage(entry: unknown): CitedMessage {
+  const content = field(entry, 'content')
+  return {
+    id: text(entry, 'id', 'message'),
+    sessionId: text(entry, 'sessionId', 'message'),
+    found: content === null ? undefined : message(entry),
+  }
+}
+
+/**
+ * Reads `/conclusion`'s response.
+ * @param data - The response's parsed JSON.
+ * @returns The conclusion, its premises and the messages they cite, each one missing as unavailable.
+ * @throws {TypeError} When the conclusion, a premise or a message is malformed.
+ */
+export function parseConclusionDetail(data: unknown): ConclusionDetail {
+  const conclusion = field(data, 'conclusion')
+  const timesDerived = field(conclusion, 'timesDerived')
+  if (typeof timesDerived !== 'number')
+    throw new TypeError('The backend sent a malformed conclusion.')
+  return {
+    conclusion: { ...conclusionRow(conclusion), timesDerived },
+    premises: list(data, 'premises').map((entry) => premise(entry)),
+    messages: list(data, 'messages').map((entry) => citedMessage(entry)),
+  }
 }
 
 /** A message of a session, as the session's detail shows it. */

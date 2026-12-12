@@ -49,6 +49,7 @@ button.honcho-browser-row:hover{background:var(--portal-surface-row-hover,var(--
 .honcho-browser-messages{display:flex;flex-direction:column;gap:.25rem}
 .honcho-browser-message{display:flex;flex-direction:column;gap:.25rem;padding:.5rem .625rem;border-radius:var(--portal-radius-control,.375rem)}
 .honcho-browser-message[aria-current=true]{background:var(--portal-surface-selected,var(--ui-row-active-background))}
+.honcho-browser-open{align-self:flex-start}
 .honcho-browser-status{margin:0;padding:1rem 0;color:var(--portal-text-danger,var(--ui-red))}
 :where(.honcho-browser) :where(.portal-page-tabs){display:flex;border-bottom:1px solid var(--portal-stroke-divider,var(--ui-stroke-secondary))}
 :where(.honcho-browser) :where(.portal-page-tabs-list){display:flex;gap:1.5rem}

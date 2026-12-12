@@ -55,6 +55,15 @@ function TabBody({ backend, scope, location, go }: TabBodyProps): ReactNode {
         change={(conclusions, mode) => {
           go({ ...location, workspace: scope.workspace, peer: scope.peer, conclusions }, mode)
         }}
+        openSession={(session, message) => {
+          go({
+            ...location,
+            workspace: scope.workspace,
+            peer: scope.peer,
+            tab: 'sessions',
+            sessions: { session, message },
+          })
+        }}
       />
     )
   }

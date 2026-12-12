@@ -1,8 +1,8 @@
-import { EmptyState } from '@hermes/plugin-sdk'
 import type { ReactNode } from 'react'
 
 import type { SessionRow } from './api.ts'
 import type { Backend } from './backend.ts'
+import { ConclusionPane } from './conclusion-detail.tsx'
 import { ConclusionFilters } from './conclusion-filters.tsx'
 import { ConclusionList } from './conclusion-rows.tsx'
 import type { ConclusionsView, HistoryMode } from './location.ts'
@@ -18,6 +18,8 @@ export interface ConclusionsPageProps {
   readonly peer: string | undefined
   readonly view: ConclusionsView
   readonly change: (view: ConclusionsView, mode?: HistoryMode) => void
+  /** Opens a session on the Sessions tab, with one of its messages highlighted. */
+  readonly openSession: (session: string, message: string) => void
 }
 
 const SESSION_START = new Intl.DateTimeFormat(undefined, {
@@ -62,6 +64,7 @@ export function ConclusionsPage({
   peer,
   view,
   change,
+  openSession,
 }: ConclusionsPageProps): ReactNode {
   const { store } = backend
   // The session picker's choices: every session of the peer, from the Sessions page's own list
@@ -81,11 +84,15 @@ export function ConclusionsPage({
         />
         <ConclusionList list={list} view={view} change={change} />
       </>
-      {view.conclusion === undefined ? (
-        <EmptyState title="No conclusion selected" description="Pick a conclusion to read it." />
-      ) : (
-        <EmptyState title={view.conclusion} description="A conclusion's detail is coming soon." />
-      )}
+      <ConclusionPane
+        backend={backend}
+        workspace={workspace}
+        conclusion={view.conclusion}
+        pick={(conclusion) => {
+          change({ ...view, conclusion })
+        }}
+        openSession={openSession}
+      />
     </Split>
   )
 }

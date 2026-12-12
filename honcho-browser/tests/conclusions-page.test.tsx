@@ -186,7 +186,11 @@ describe('the Conclusions sidebar', () => {
     await listed([lisbon.id])
     await user.click(rowButtons()[0] ?? list())
     expect(window.location.hash).toContain(`conclusion=${lisbon.id}`)
-    expect(screen.getByRole('region', { name: 'Conclusion' }).textContent).toContain(lisbon.id)
+    await waitFor(() => {
+      expect(screen.getByRole('region', { name: 'Conclusion' }).textContent).toContain(
+        lisbon.content,
+      )
+    })
     cleanup()
     window.history.replaceState(null, '', '/#/')
     render(<MemoryPage rest={backend.rest} />)

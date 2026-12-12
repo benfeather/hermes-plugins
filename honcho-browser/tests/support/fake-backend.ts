@@ -28,6 +28,11 @@ export interface FakeConclusion {
   readonly observed: string
   readonly sessionId?: string
   readonly createdAt: string
+  /** The IDs of the conclusions it was derived from. */
+  readonly premises?: readonly string[]
+  /** The IDs of the messages it cites, each in the session it names. */
+  readonly cites?: readonly string[]
+  readonly timesDerived?: number
 }
 
 /** One workspace of the fake backend: its entry, its peers' IDs and each peer's sessions. */
@@ -91,6 +96,18 @@ function sessionsOf(workspace: FakeWorkspace, query: URLSearchParams): unknown {
   }
 }
 
+function conclusionRow(conclusion: FakeConclusion): Record<string, unknown> {
+  return {
+    id: conclusion.id,
+    content: conclusion.content,
+    level: conclusion.level,
+    observer: conclusion.observer,
+    observed: conclusion.observed,
+    sessionId: conclusion.sessionId ?? null,
+    createdAt: conclusion.createdAt,
+  }
+}
+
 function conclusionsOf(workspace: FakeWorkspace, query: URLSearchParams): unknown {
   const { peer, direction, level, session, from, before, q } = Object.fromEntries(query)
   const found = (workspace.conclusions ?? []).filter(
@@ -104,15 +121,7 @@ function conclusionsOf(workspace: FakeWorkspace, query: URLSearchParams): unknow
   )
   const [shown, nextCursor] = page(found, query.get('cursor'))
   return {
-    conclusions: shown.map((conclusion) => ({
-      id: conclusion.id,
-      content: conclusion.content,
-      level: conclusion.level,
-      observer: conclusion.observer,
-      observed: conclusion.observed,
-      sessionId: conclusion.sessionId ?? null,
-      createdAt: conclusion.createdAt,
-    })),
+    conclusions: shown.map((conclusion) => conclusionRow(conclusion)),
     nextCursor,
   }
 }
@@ -146,6 +155,46 @@ function sessionOf(workspace: FakeWorkspace, query: URLSearchParams): unknown {
   }
 }
 
+// The messages a conclusion cites, each with the session it names, as `[session, message]` pairs
+function cited(conclusion: FakeConclusion | undefined): [string, string][] {
+  const { sessionId, cites = [] } = conclusion ?? {}
+  return sessionId === undefined ? [] : cites.map((id) => [sessionId, id])
+}
+
+function citedMessage(workspace: FakeWorkspace, [sessionId, id]: [string, string]): unknown {
+  const session = allSessions(workspace).find((found) => found.id === sessionId)
+  const sent = session?.messages?.find((found) => found.id === id)
+  return {
+    id,
+    sessionId,
+    peer: sent?.peer ?? null,
+    content: sent?.content ?? null,
+    createdAt: sent?.createdAt ?? null,
+  }
+}
+
+// A conclusion's detail, as the backend gives it: its premises, and the messages it and they cite
+function conclusionOf(workspace: FakeWorkspace, query: URLSearchParams): unknown {
+  const known = (id: string): FakeConclusion | undefined =>
+    workspace.conclusions?.find((found) => found.id === id)
+  const conclusion = known(query.get('id') ?? '')
+  if (conclusion === undefined) throw new Error('404: {"detail": "Honcho has no such conclusion."}')
+  const premises = (conclusion.premises ?? []).map((id) => ({ id, premise: known(id) }))
+  const messages = [conclusion, ...premises.map(({ premise }) => premise)].flatMap((found) =>
+    cited(found),
+  )
+  const unique = [...new Map(messages.map((pair) => [pair.join('/'), pair])).values()]
+  return {
+    conclusion: { ...conclusionRow(conclusion), timesDerived: conclusion.timesDerived ?? 1 },
+    premises: premises.map(({ id, premise }) => ({
+      id,
+      content: premise?.content ?? null,
+      level: premise?.level ?? null,
+    })),
+    messages: unique.map((pair) => citedMessage(workspace, pair)),
+  }
+}
+
 function answer(workspace: FakeWorkspace, url: URL): unknown {
   const query = url.searchParams
   if (url.pathname === '/peers') {
@@ -162,6 +211,7 @@ function answer(workspace: FakeWorkspace, url: URL): unknown {
   if (url.pathname === '/session') return sessionOf(workspace, query)
   if (url.pathname === '/summaries') return summariesOf(workspace, query)
   if (url.pathname === '/conclusions') return conclusionsOf(workspace, query)
+  if (url.pathname === '/conclusion') return conclusionOf(workspace, query)
   throw new Error(`No route for ${url.pathname}`)
 }
 
