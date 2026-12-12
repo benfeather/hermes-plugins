@@ -273,7 +273,7 @@ describe('the Sessions sidebar', () => {
 describe('the filter toggle', () => {
   const panel = (): HTMLElement => {
     const id = filterToggle().getAttribute('aria-controls') ?? ''
-    const element = document.getElementById(id)
+    const element = document.querySelector<HTMLElement>(`#${CSS.escape(id)}`)
     if (element === null) throw new Error(`no panel #${id}`)
     return element
   }
