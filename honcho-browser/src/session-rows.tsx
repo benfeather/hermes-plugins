@@ -8,7 +8,8 @@ import { dataOf } from './request.ts'
 import type { PagedList } from './request.ts'
 import { RowList } from './row-list.tsx'
 
-const SUMMARY_BATCH = 50
+/** How many sessions' summaries one request asks for, within the backend's `/summaries` limit. */
+export const SUMMARY_BATCH = 50
 const START = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' })
 
 function summaryPaths(workspace: string, sessions: readonly SessionRow[]): string[] {
