@@ -159,6 +159,21 @@ describe('the Search page', () => {
     expect(screen.queryByText(/Filters changed/u)).toBeNull()
   })
 
+  it('treats a * in the URL as a session ID, never as All sessions', async () => {
+    const user = userEvent.setup()
+    const backend = open('#/memory?tab=search&search.session=*')
+    await user.click(screen.getByRole('button', { name: /^Filters/u }))
+    expect((await option('Session', 'All sessions')).getAttribute('aria-selected')).toBe('false')
+    await user.type(searchBox(), 'sourdough{Enter}')
+    await waitFor(() => {
+      expect(searches(backend)).toHaveLength(1)
+    })
+    await user.click(await option('Session', 'All sessions'))
+    await user.type(searchBox(), '{Enter}')
+    await found(['m1', 'm3', 'm4'])
+    expect(searches(backend).at(-1)).not.toContain('session=')
+  })
+
   it('keeps the last results across a switch of tab, without searching again', async () => {
     const user = userEvent.setup()
     const backend = open()

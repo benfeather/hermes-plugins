@@ -3,6 +3,7 @@ import { useId } from 'react'
 import type { ReactNode } from 'react'
 
 import { Picker } from './scope-bar.tsx'
+import type { Choice } from './scope-bar.tsx'
 import { useStoredFlag } from './stored-flag.ts'
 
 const PANEL_OPEN = 'honcho-browser:filters-open'
@@ -146,6 +147,48 @@ export function DirectionPicker({ direction, about, made, pick }: DirectionPicke
       ]}
       pick={(picked) => {
         pick(picked === 'made' ? picked : '')
+      }}
+    />
+  )
+}
+
+/** A filter's picker: the picked value, or undefined for all; its choices; and what picking does. */
+export interface FilterPickerProps {
+  readonly label: string
+  readonly value: string | undefined
+  /** The label of the choice that sets no filter, as "All sessions". */
+  readonly allLabel: string
+  readonly choices: readonly Choice[]
+  readonly pick: (value: string | undefined) => void
+}
+
+// The select needs a string for every choice, so each value is tagged, and no value can pass for
+// the "all" choice
+const ALL_CHOICE = 'all'
+const tagged = (value: string): string => `=${value}`
+
+/**
+ * A picker for one filter, whose first choice sets none.
+ * @param props - The label, the picked value, the choices, and what picking one does.
+ * @returns The picker.
+ */
+export function FilterPicker({
+  label,
+  value,
+  allLabel,
+  choices,
+  pick,
+}: FilterPickerProps): ReactNode {
+  return (
+    <Picker
+      label={label}
+      value={value === undefined ? ALL_CHOICE : tagged(value)}
+      choices={[
+        { value: ALL_CHOICE, label: allLabel },
+        ...choices.map((choice) => ({ value: tagged(choice.value), label: choice.label })),
+      ]}
+      pick={(picked) => {
+        pick(picked === ALL_CHOICE ? undefined : picked.slice(1))
       }}
     />
   )

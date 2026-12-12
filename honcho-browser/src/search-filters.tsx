@@ -1,11 +1,10 @@
 import type { ReactNode } from 'react'
 
-import { DateRange, FilterBar } from './filter-bar.tsx'
+import { DateRange, FilterBar, FilterPicker } from './filter-bar.tsx'
 import type { SearchView } from './location.ts'
 import { Picker } from './scope-bar.tsx'
 import type { Choice } from './scope-bar.tsx'
 
-const ALL = '*'
 const LIMITS = ['10', '25', '50', '100'] as const
 /** The result count a search asks for when none is picked. */
 export const DEFAULT_LIMIT = '25'
@@ -41,7 +40,7 @@ export function SearchFilters({
   submit,
 }: SearchFiltersProps): ReactNode {
   const set = (name: Filter, value: string): void => {
-    filter({ ...view, [name]: value === ALL ? undefined : value || undefined })
+    filter({ ...view, [name]: value || undefined })
   }
   return (
     <FilterBar
@@ -53,23 +52,22 @@ export function SearchFilters({
       submit={submit}
       active={Boolean(view.session ?? view.scope ?? view.from ?? view.to ?? view.limit)}
     >
-      <Picker
+      <FilterPicker
         label="Session"
-        value={view.session ?? ALL}
-        choices={[{ value: ALL, label: 'All sessions' }, ...sessions]}
+        value={view.session}
+        allLabel="All sessions"
+        choices={sessions}
         pick={(session) => {
-          set('session', session)
+          set('session', session ?? '')
         }}
       />
-      <Picker
+      <FilterPicker
         label="Scope"
-        value={view.scope ?? ALL}
-        choices={[
-          { value: ALL, label: 'All scopes' },
-          ...scopes.map((scope) => ({ value: scope, label: scope })),
-        ]}
+        value={view.scope}
+        allLabel="All scopes"
+        choices={scopes.map((scope) => ({ value: scope, label: scope }))}
         pick={(scope) => {
-          set('scope', scope)
+          set('scope', scope ?? '')
         }}
       />
       <DateRange from={view.from} to={view.to} set={set} />

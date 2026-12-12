@@ -1,10 +1,8 @@
 import type { ReactNode } from 'react'
 
-import { DateRange, DirectionPicker, FilterBar } from './filter-bar.tsx'
+import { DateRange, DirectionPicker, FilterBar, FilterPicker } from './filter-bar.tsx'
 import type { DreamsView, HistoryMode } from './location.ts'
-import { Picker } from './scope-bar.tsx'
 
-const ALL = '*'
 const TYPES = ['omni', 'card_refresh'] as const
 
 /**
@@ -42,7 +40,7 @@ export function panelFiltered(view: DreamsView): boolean {
  */
 export function DreamFilters({ view, peer = '', change }: DreamFiltersProps): ReactNode {
   const set = (name: Filter, value: string): void => {
-    change({ ...view, [name]: value === ALL ? undefined : value || undefined }, 'replace')
+    change({ ...view, [name]: value || undefined }, 'replace')
   }
   // A type from a link may be one Honcho has added since, so the picker offers it too
   const types = [...new Set([...TYPES, ...(view.type === undefined ? [] : [view.type])])]
@@ -65,15 +63,13 @@ export function DreamFilters({ view, peer = '', change }: DreamFiltersProps): Re
           set('direction', direction)
         }}
       />
-      <Picker
+      <FilterPicker
         label="Type"
-        value={view.type ?? ALL}
-        choices={[
-          { value: ALL, label: 'All types' },
-          ...types.map((type) => ({ value: type, label: typeLabel(type) })),
-        ]}
+        value={view.type}
+        allLabel="All types"
+        choices={types.map((type) => ({ value: type, label: typeLabel(type) }))}
         pick={(type) => {
-          set('type', type)
+          set('type', type ?? '')
         }}
       />
       <DateRange from={view.from} to={view.to} set={set} />

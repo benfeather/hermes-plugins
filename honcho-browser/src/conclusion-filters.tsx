@@ -1,11 +1,9 @@
 import type { ReactNode } from 'react'
 
-import { DateRange, DirectionPicker, FilterBar } from './filter-bar.tsx'
+import { DateRange, DirectionPicker, FilterBar, FilterPicker } from './filter-bar.tsx'
 import type { ConclusionsView, HistoryMode } from './location.ts'
-import { Picker } from './scope-bar.tsx'
 import type { Choice } from './scope-bar.tsx'
 
-const ALL = '*'
 const LEVELS = ['explicit', 'deductive', 'inductive', 'contradiction'] as const
 
 /** The Conclusions sidebar's filters, the peer's sessions to offer, and what changing one does. */
@@ -41,7 +39,7 @@ export function ConclusionFilters({
   change,
 }: ConclusionFiltersProps): ReactNode {
   const set = (name: Filter, value: string): void => {
-    change({ ...view, [name]: value === ALL ? undefined : value || undefined }, 'replace')
+    change({ ...view, [name]: value || undefined }, 'replace')
   }
   return (
     <FilterBar
@@ -62,23 +60,22 @@ export function ConclusionFilters({
           set('direction', direction)
         }}
       />
-      <Picker
+      <FilterPicker
         label="Level"
-        value={view.level ?? ALL}
-        choices={[
-          { value: ALL, label: 'All levels' },
-          ...LEVELS.map((level) => ({ value: level, label: level })),
-        ]}
+        value={view.level}
+        allLabel="All levels"
+        choices={LEVELS.map((level) => ({ value: level, label: level }))}
         pick={(level) => {
-          set('level', level)
+          set('level', level ?? '')
         }}
       />
-      <Picker
+      <FilterPicker
         label="Session"
-        value={view.session ?? ALL}
-        choices={[{ value: ALL, label: 'All sessions' }, ...sessions]}
+        value={view.session}
+        allLabel="All sessions"
+        choices={sessions}
         pick={(session) => {
-          set('session', session)
+          set('session', session ?? '')
         }}
       />
       <DateRange from={view.from} to={view.to} set={set} />

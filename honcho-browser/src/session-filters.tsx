@@ -1,10 +1,7 @@
 import type { ReactNode } from 'react'
 
-import { DateRange, FilterBar } from './filter-bar.tsx'
+import { DateRange, FilterBar, FilterPicker } from './filter-bar.tsx'
 import type { HistoryMode, SessionsView } from './location.ts'
-import { Picker } from './scope-bar.tsx'
-
-const ALL_SCOPES = '*'
 
 /** The Sessions sidebar's filters, the scopes to offer, and what changing one does. */
 export interface SessionFiltersProps {
@@ -36,15 +33,13 @@ export function SessionFilters({ view, scopes, change }: SessionFiltersProps): R
       }}
       active={Boolean(view.scope ?? view.from ?? view.to)}
     >
-      <Picker
+      <FilterPicker
         label="Scope"
-        value={view.scope ?? ALL_SCOPES}
-        choices={[
-          { value: ALL_SCOPES, label: 'All scopes' },
-          ...scopes.map((scope) => ({ value: scope, label: scope })),
-        ]}
+        value={view.scope}
+        allLabel="All scopes"
+        choices={scopes.map((scope) => ({ value: scope, label: scope }))}
         pick={(scope) => {
-          set('scope', scope === ALL_SCOPES ? '' : scope)
+          set('scope', scope ?? '')
         }}
       />
       <DateRange from={view.from} to={view.to} set={set} />
