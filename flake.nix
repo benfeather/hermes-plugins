@@ -71,7 +71,9 @@
               nativeBuildInputs = [ pkgs.git ] ++ pythonTools pkgs;
             }
             ''
-              cp -r --no-preserve=mode ${self} src
+              # Keeps the scripts' executable bits, which ruff checks against their shebangs
+              cp -r ${self} src
+              chmod -R u+w src
               bash src/scripts/python-check.sh
               touch $out
             '';
