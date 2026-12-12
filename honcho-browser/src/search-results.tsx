@@ -3,8 +3,7 @@ import type { ReactNode } from 'react'
 
 import type { SearchResult } from './api.ts'
 import type { Submitted } from './backend.ts'
-
-const SENT = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' })
+import { DATE_TIME } from './dates.ts'
 
 interface SearchResultsProps {
   readonly results: readonly SearchResult[]
@@ -64,7 +63,7 @@ function SearchResults({ results, marked, loading, openSession }: SearchResultsP
               }}
             >
               <td className="honcho-browser-results-date">
-                {SENT.format(new Date(result.createdAt))}
+                {DATE_TIME.format(new Date(result.createdAt))}
               </td>
               <td>{result.peer}</td>
               <td className="honcho-browser-results-session">{result.title ?? result.sessionId}</td>

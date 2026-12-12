@@ -5,8 +5,7 @@ import { panelFiltered, typeLabel } from './dream-filters.tsx'
 import type { DreamsView, HistoryMode } from './location.ts'
 import type { PagedList } from './request.ts'
 import { RowList } from './row-list.tsx'
-
-const STARTED = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' })
+import { DATE_TIME } from './dates.ts'
 
 interface DreamRowsProps {
   readonly dreams: readonly DreamRow[]
@@ -32,7 +31,7 @@ function DreamRows({ dreams, selected, pick }: DreamRowsProps): ReactNode {
             {dream.observer} → {dream.observed}
           </span>
           <span className="honcho-browser-row-date">
-            {STARTED.format(new Date(dream.startedAt))}
+            {DATE_TIME.format(new Date(dream.startedAt))}
           </span>
         </span>
         <span className="honcho-browser-row-meta">

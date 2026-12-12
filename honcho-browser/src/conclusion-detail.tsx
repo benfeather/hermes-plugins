@@ -6,6 +6,7 @@ import type { Backend } from './backend.ts'
 import { DetailPlaceholder } from './detail-status.tsx'
 import { useLastReady } from './last-ready.ts'
 import { dataOf, errorOf, useResource } from './request.ts'
+import { DATE_TIME } from './dates.ts'
 
 /** The conclusion to show, and where its links lead. */
 export interface ConclusionDetailProps {
@@ -18,7 +19,6 @@ export interface ConclusionDetailProps {
   readonly openSession: (session: string, message: string) => void
 }
 
-const MADE = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' })
 const UNAVAILABLE = 'Unavailable: Honcho no longer has it.'
 
 function Premises({
@@ -80,7 +80,7 @@ function Source({
     <article className="honcho-browser-message">
       <header className="honcho-browser-row-meta">
         <span className="honcho-browser-row-title">{found.peer}</span>{' '}
-        <time dateTime={found.createdAt}>{MADE.format(new Date(found.createdAt))}</time>
+        <time dateTime={found.createdAt}>{DATE_TIME.format(new Date(found.createdAt))}</time>
       </header>
       <p className="honcho-browser-text">{found.content}</p>
       <Button
@@ -147,7 +147,7 @@ function ConclusionDetailView({
             {shown.observer} → {shown.observed}
           </span>
           <time className="honcho-browser-row-date" dateTime={shown.createdAt}>
-            {MADE.format(new Date(shown.createdAt))}
+            {DATE_TIME.format(new Date(shown.createdAt))}
           </time>
         </p>
         <h2 className="honcho-browser-title honcho-browser-text">{shown.content}</h2>

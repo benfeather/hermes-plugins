@@ -5,8 +5,7 @@ import { panelFiltered } from './conclusion-filters.tsx'
 import type { ConclusionsView, HistoryMode } from './location.ts'
 import type { PagedList } from './request.ts'
 import { RowList } from './row-list.tsx'
-
-const MADE = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' })
+import { DATE } from './dates.ts'
 
 interface ConclusionRowsProps {
   readonly conclusions: readonly ConclusionRow[]
@@ -34,7 +33,7 @@ function ConclusionRows({ conclusions, selected, pick }: ConclusionRowsProps): R
             {conclusion.observer} → {conclusion.observed}
           </span>
           <span className="honcho-browser-row-date">
-            {MADE.format(new Date(conclusion.createdAt))}
+            {DATE.format(new Date(conclusion.createdAt))}
           </span>
         </span>
         <span className="honcho-browser-row-content">{conclusion.content}</span>

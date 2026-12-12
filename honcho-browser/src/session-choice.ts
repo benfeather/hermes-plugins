@@ -1,10 +1,6 @@
 import type { SessionRow } from './api.ts'
 import type { Choice } from './scope-bar.tsx'
-
-const SESSION_START = new Intl.DateTimeFormat(undefined, {
-  dateStyle: 'medium',
-  timeStyle: 'short',
-})
+import { DATE_TIME } from './dates.ts'
 
 /**
  * A session as a session picker offers it: by its Hermes title, or else by when it started.
@@ -13,5 +9,5 @@ const SESSION_START = new Intl.DateTimeFormat(undefined, {
  */
 export const sessionChoice = ({ id, title, createdAt }: SessionRow): Choice => ({
   value: id,
-  label: title ?? SESSION_START.format(new Date(createdAt)),
+  label: title ?? DATE_TIME.format(new Date(createdAt)),
 })

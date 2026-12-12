@@ -6,6 +6,7 @@ import type { MessageRow, SessionDetail, SessionPage } from './api.ts'
 import type { Backend } from './backend.ts'
 import { usePages } from './request.ts'
 import type { PagedList } from './request.ts'
+import { DATE_TIME } from './dates.ts'
 
 /** The session to show, and the message to highlight in it. */
 export interface SessionDetailProps {
@@ -17,7 +18,6 @@ export interface SessionDetailProps {
 }
 
 const PLACEHOLDER_MESSAGES = 4
-const SENT = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' })
 
 function Placeholders(): ReactNode {
   return Array.from({ length: PLACEHOLDER_MESSAGES }, (_, index) => (
@@ -76,7 +76,7 @@ function Message({ message, highlighted }: MessageProps): ReactNode {
     >
       <header className="honcho-browser-row-meta">
         <span className="honcho-browser-row-title">{message.peer}</span>{' '}
-        <time dateTime={message.createdAt}>{SENT.format(new Date(message.createdAt))}</time>
+        <time dateTime={message.createdAt}>{DATE_TIME.format(new Date(message.createdAt))}</time>
       </header>
       <p className="honcho-browser-text">{message.content}</p>
     </article>
@@ -155,7 +155,7 @@ export function SessionDetailView({
     <div className="honcho-browser-session" aria-busy={!list.current}>
       {detail === undefined ? undefined : (
         <>
-          <h2 className="honcho-browser-title">{SENT.format(new Date(detail.createdAt))}</h2>
+          <h2 className="honcho-browser-title">{DATE_TIME.format(new Date(detail.createdAt))}</h2>
           <p className="honcho-browser-row-meta">{detail.id}</p>
           <Summaries detail={detail} />
           <Members members={detail.members} />

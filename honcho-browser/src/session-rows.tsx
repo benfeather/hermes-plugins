@@ -7,10 +7,10 @@ import type { HistoryMode, SessionsView } from './location.ts'
 import { dataOf } from './request.ts'
 import type { PagedList } from './request.ts'
 import { RowList } from './row-list.tsx'
+import { DATE_TIME } from './dates.ts'
 
 /** How many sessions' summaries one request asks for, within the backend's `/summaries` limit. */
 export const SUMMARY_BATCH = 50
-const START = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' })
 
 function summaryPaths(workspace: string, sessions: readonly SessionRow[]): string[] {
   const paths: string[] = []
@@ -61,7 +61,7 @@ interface RowProps {
 }
 
 function Row({ session, summary, selected, pick }: RowProps): ReactNode {
-  const start = START.format(new Date(session.createdAt))
+  const start = DATE_TIME.format(new Date(session.createdAt))
   return (
     <li>
       <button

@@ -7,6 +7,7 @@ import { DetailPlaceholder } from './detail-status.tsx'
 import { useLastReady } from './last-ready.ts'
 import { typeLabel } from './dream-filters.tsx'
 import { dataOf, errorOf, useResource } from './request.ts'
+import { DATE_TIME } from './dates.ts'
 
 /** Where a run's links lead. */
 export interface DreamLinks {
@@ -22,7 +23,6 @@ interface DreamDetailProps extends DreamLinks {
   readonly dream: string
 }
 
-const WHEN = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' })
 const UNAVAILABLE = 'Unavailable: Honcho no longer has it.'
 
 function Badges({ level, status }: { level: string | undefined; status: string }): ReactNode {
@@ -160,7 +160,7 @@ function Header({ dream }: { readonly dream: DreamDetail['dream'] }): ReactNode 
           {dream.observer} → {dream.observed}
         </span>
         <time className="honcho-browser-row-date" dateTime={dream.startedAt}>
-          {WHEN.format(new Date(dream.startedAt))}
+          {DATE_TIME.format(new Date(dream.startedAt))}
         </time>
       </p>
       <p className="honcho-browser-row-meta">
