@@ -582,6 +582,11 @@ function useResource(store, resource, path) {
   useRequest(store, resource, path && !(cached?.fresh ?? false) ? path : undefined);
   return cached?.response;
 }
+function useDetail(store, resource, path) {
+  const response = useResource(store, resource, path);
+  const data = dataOf(response);
+  return { detail: useLastReady(data, data !== undefined), error: errorOf(response) };
+}
 function pagePath(base, cursor) {
   return cursor === undefined ? base : `${base}&${new URLSearchParams({ cursor })}`;
 }
@@ -861,10 +866,7 @@ function ConclusionDetailView({
   openSession
 }) {
   const path = `/conclusion?${new URLSearchParams({ workspace, id: conclusion })}`;
-  const response = useResource(backend.store, backend.conclusion, path);
-  const data = dataOf(response);
-  const detail = useLastReady(data, data !== undefined);
-  const error = errorOf(response);
+  const { detail, error } = useDetail(backend.store, backend.conclusion, path);
   if (error !== undefined || detail === undefined)
     return /* @__PURE__ */ jsx4(DetailPlaceholder, {
       error
@@ -1098,6 +1100,19 @@ function FilterPicker({
     pick: (picked) => {
       pick(picked === ALL_CHOICE ? undefined : picked.slice(1));
     }
+  });
+}
+function ScopeFilter({
+  scope,
+  scopes,
+  pick
+}) {
+  return /* @__PURE__ */ jsx5(FilterPicker, {
+    label: "Scope",
+    value: scope,
+    allLabel: "All scopes",
+    choices: scopes.map((name) => ({ value: name, label: name })),
+    pick
   });
 }
 
@@ -1638,10 +1653,7 @@ function Header({ dream }) {
 }
 function DreamDetailView({ backend, workspace, dream, ...links }) {
   const path = `/dream?${new URLSearchParams({ workspace, id: dream })}`;
-  const response = useResource(backend.store, backend.dream, path);
-  const data = dataOf(response);
-  const detail = useLastReady(data, data !== undefined);
-  const error = errorOf(response);
+  const { detail, error } = useDetail(backend.store, backend.dream, path);
   if (error !== undefined || detail === undefined)
     return /* @__PURE__ */ jsx13(DetailPlaceholder, {
       error
@@ -1914,11 +1926,9 @@ function SearchFilters({
           set("session", session ?? "");
         }
       }),
-      /* @__PURE__ */ jsx17(FilterPicker, {
-        label: "Scope",
-        value: view.scope,
-        allLabel: "All scopes",
-        choices: scopes.map((scope) => ({ value: scope, label: scope })),
+      /* @__PURE__ */ jsx17(ScopeFilter, {
+        scope: view.scope,
+        scopes,
         pick: (scope) => {
           set("scope", scope ?? "");
         }
@@ -2107,6 +2117,18 @@ function lastSearch(backend, { workspace, peer }) {
     return;
   return { sent, q: params.get("q") ?? "" };
 }
+function searchState(backend, scope, view) {
+  const search = scope === undefined ? undefined : lastSearch(backend, scope);
+  return {
+    search,
+    filtersChanged: scope !== undefined && search !== undefined && searchPath(scope, view, search.q) !== search.sent.path,
+    submit: () => {
+      const q = view.q?.trim() ?? "";
+      if (scope !== undefined && q)
+        backend.search.submit(searchPath(scope, view, q));
+    }
+  };
+}
 function SearchPage({
   backend,
   scope,
@@ -2119,13 +2141,7 @@ function SearchPage({
   const [highlight, setHighlight] = useStoredFlag(HIGHLIGHT);
   const sessions = usePages(store, backend.sessions, scope === undefined ? "" : `/sessions?${query({ ...scope })}`, true);
   const scopes = useResource(store, backend.scopes, scope === undefined ? "" : `/scopes?${query({ workspace: scope.workspace })}`);
-  const search = scope === undefined ? undefined : lastSearch(backend, scope);
-  const filtersChanged = scope !== undefined && search !== undefined && searchPath(scope, view, search.q) !== search.sent.path;
-  const submit = (next) => {
-    const q = next.q?.trim() ?? "";
-    if (scope !== undefined && q)
-      backend.search.submit(searchPath(scope, next, q));
-  };
+  const { search, filtersChanged, submit } = searchState(backend, scope, view);
   return /* @__PURE__ */ jsxs17("div", {
     className: "honcho-browser-search-page",
     children: [
@@ -2135,16 +2151,14 @@ function SearchPage({
           /* @__PURE__ */ jsx19(SearchFilters, {
             view,
             sessions: (sessions.items ?? []).map((session) => sessionChoice(session)),
-            scopes: scopes !== undefined && "data" in scopes ? scopes.data : [],
+            scopes: dataOf(scopes) ?? [],
             type: (q) => {
               change({ ...view, q: q || undefined }, "replace");
             },
             filter: (next) => {
               change(next, "replace");
             },
-            submit: () => {
-              submit(view);
-            }
+            submit
           }),
           /* @__PURE__ */ jsx19(HighlightToggle, {
             on: highlight,
@@ -2367,11 +2381,9 @@ function SessionFilters({ view, scopes, change }) {
     },
     active: Boolean(view.scope ?? view.from ?? view.to),
     children: [
-      /* @__PURE__ */ jsx21(FilterPicker, {
-        label: "Scope",
-        value: view.scope,
-        allLabel: "All scopes",
-        choices: scopes.map((scope) => ({ value: scope, label: scope })),
+      /* @__PURE__ */ jsx21(ScopeFilter, {
+        scope: view.scope,
+        scopes,
         pick: (scope) => {
           set("scope", scope ?? "");
         }
