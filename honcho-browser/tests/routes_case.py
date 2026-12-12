@@ -31,6 +31,8 @@ ALLOWLIST = [
     ("POST", re.compile(r"/v3/workspaces/[^/]+/conclusions/list")),
     ("GET", re.compile(r"/v3/workspaces/[^/]+/conclusions/[^/]+")),
     ("GET", re.compile(r"/v3/workspaces/[^/]+/sessions/[^/]+/messages/[^/]+")),
+    ("POST", re.compile(r"/v3/workspaces/[^/]+/dreams/list")),
+    ("GET", re.compile(r"/v3/workspaces/[^/]+/dreams/[^/]+")),
 ]
 PEERS = "/v3/workspaces/shared/peers/list"
 SAM_SESSIONS = "/v3/workspaces/shared/peers/sam/sessions"

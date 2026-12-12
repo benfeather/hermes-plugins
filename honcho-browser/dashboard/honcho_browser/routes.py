@@ -14,6 +14,8 @@ from pydantic import BaseModel, ConfigDict, Field
 from .conclusion import detail as conclusion_detail
 from .conclusions import ConclusionsQuery, conclusions
 from .config import Workspace, workspaces
+from .dreams import DreamsQuery, dreams
+from .dreams import detail as dream_detail
 from .honcho import PAGE_SIZE, Listing, created_between, list_all, list_page, segment
 from .search import Search, find, scope_members
 from .session import detail, messages_page, summaries
@@ -205,3 +207,16 @@ def list_conclusions(query: Annotated[ConclusionsQuery, Query()]) -> JSONRespons
 def show_conclusion(workspace: str, id: str) -> JSONResponse:
     """A conclusion with its premises and the messages it and its premises cite."""
     return _json(conclusion_detail(_workspace(workspace), id))
+
+
+@router.get("/dreams")
+def list_dreams(query: Annotated[DreamsQuery, Query()]) -> JSONResponse:
+    """One page of the peer's dream runs, newest first, narrowed by the sidebar's filters."""
+    page = dreams(_workspace(query.workspace), query)
+    return _json({"dreams": page.dreams, "nextCursor": page.next_cursor})
+
+
+@router.get("/dream")
+def show_dream(workspace: str, id: str) -> JSONResponse:
+    """A dream run with the conclusions it created, their premises, and those it removed."""
+    return _json(dream_detail(_workspace(workspace), id))

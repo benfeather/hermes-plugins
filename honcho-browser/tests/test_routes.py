@@ -7,6 +7,7 @@ from fake_honcho import Answer, Reply, Request
 from fastapi.routing import APIRoute
 from honcho_browser import routes
 from honcho_browser.conclusions import ConclusionsQuery
+from honcho_browser.dreams import DreamsQuery
 from honcho_browser.routes import SessionsQuery
 from routes_case import (
     ALLOWLIST,
@@ -324,7 +325,37 @@ class RoutesTest(RoutesCase):
                 routes.list_conclusions(conclusions.model_copy(update={"q": "s"})),
             ),
             "/conclusion": lambda: routes.show_conclusion(key, "derived"),
+            "/dreams": lambda: (
+                routes.list_dreams(dreams),
+                routes.list_dreams(
+                    dreams.model_copy(update={"q": "s", "type": "omni"})
+                ),
+            ),
+            "/dream": lambda: routes.show_dream(key, "d1"),
         }
+        dreams = DreamsQuery(
+            workspace=key,
+            peer="sam",
+            direction="made",
+            start=datetime(2026, 1, 1, tzinfo=UTC),
+            before=datetime(2027, 1, 1, tzinfo=UTC),
+        )
+        self.honcho.answers[("POST", "/v3/workspaces/shared/dreams/list")] = (
+            200,
+            {
+                "items": [
+                    {
+                        "id": "d1",
+                        "dream_type": "omni",
+                        "started_at": "2026-12-01T03:20:00Z",
+                    }
+                ]
+            },
+        )
+        self.honcho.answers[("GET", "/v3/workspaces/shared/dreams/d1")] = (
+            200,
+            {"id": "d1", "created": [], "removed": []},
+        )
         made = {"created_at": "2026-12-05T01:50:40Z", "observer_id": "hermes"}
         self.honcho.answers[("GET", "/v3/workspaces/shared/conclusions/derived")] = (
             200,
