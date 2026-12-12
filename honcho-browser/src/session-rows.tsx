@@ -47,7 +47,7 @@ function useSummaries(
 }
 
 /** The rows of the Sessions sidebar, and what picking one does. */
-export interface SessionRowsProps {
+interface SessionRowsProps {
   readonly backend: Backend
   readonly workspace: string | undefined
   readonly sessions: readonly SessionRow[]
@@ -95,7 +95,7 @@ function Row({ session, summary, selected, pick }: RowProps): ReactNode {
  * @param props - The sessions, the selected one, and what picking one does.
  * @returns The rows.
  */
-export function SessionRows({
+function SessionRows({
   backend,
   workspace,
   sessions,
