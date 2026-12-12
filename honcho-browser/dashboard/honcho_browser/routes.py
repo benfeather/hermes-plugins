@@ -11,8 +11,9 @@ from fastapi import APIRouter, HTTPException, Query
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field
 
+from .conclusions import ConclusionsQuery, conclusions
 from .config import Workspace, workspaces
-from .honcho import PAGE_SIZE, Listing, list_all, list_page, segment
+from .honcho import PAGE_SIZE, Listing, created_between, list_all, list_page, segment
 from .search import Search, find, scope_members
 from .session import detail, messages_page, summaries
 from .titles import session_titles
@@ -112,12 +113,7 @@ class SessionsQuery(BaseModel):
 
 def _session_filters(scope: Workspace, filters: SessionsQuery) -> dict[str, object]:
     """Honcho's list filters for `filters`: a scope as the IDs of its member sessions."""
-    created: dict[str, str] = {}
-    if filters.start is not None:
-        created["gte"] = filters.start.isoformat()
-    if filters.before is not None:
-        created["lt"] = filters.before.isoformat()
-    found: dict[str, object] = {"created_at": created} if created else {}
+    found = created_between(filters.start, filters.before)
     if filters.scope:
         found["id"] = {"in": sorted(scope_members(scope, filters.scope))}
     return found
@@ -195,3 +191,10 @@ def show_session(workspace: str, id: str, cursor: str | None = None) -> JSONResp
     if cursor:
         return _json(messages_page(scope, id, cursor))
     return _json(detail(scope, id))
+
+
+@router.get("/conclusions")
+def list_conclusions(query: Annotated[ConclusionsQuery, Query()]) -> JSONResponse:
+    """One page of the peer's conclusions, newest first, narrowed by the sidebar's filters."""
+    page = conclusions(_workspace(query.workspace), query)
+    return _json({"conclusions": page.conclusions, "nextCursor": page.next_cursor})

@@ -6,6 +6,7 @@ from datetime import UTC, datetime
 from fake_honcho import Answer, Reply, Request
 from fastapi.routing import APIRoute
 from honcho_browser import routes
+from honcho_browser.conclusions import ConclusionsQuery
 from honcho_browser.routes import SessionsQuery
 from routes_case import (
     ALLOWLIST,
@@ -290,6 +291,19 @@ class RoutesTest(RoutesCase):
             before=datetime(2027, 1, 1, tzinfo=UTC),
             q="s",
         )
+        conclusions = ConclusionsQuery(
+            workspace=key,
+            peer="sam",
+            direction="made",
+            level="explicit",
+            session="lisbon",
+            start=datetime(2026, 1, 1, tzinfo=UTC),
+            before=datetime(2027, 1, 1, tzinfo=UTC),
+        )
+        self.honcho.answers[("POST", "/v3/workspaces/shared/conclusions/list")] = (
+            200,
+            {"items": [], "next_page": None},
+        )
         calls: dict[str, Callable[[], object]] = {
             "/workspaces": routes.list_workspaces,
             "/peers": lambda: routes.list_peers(key, cursor="cursor-2"),
@@ -304,6 +318,10 @@ class RoutesTest(RoutesCase):
             "/session": lambda: (
                 routes.show_session(key, "lisbon"),
                 routes.show_session(key, "lisbon", cursor="messages-2"),
+            ),
+            "/conclusions": lambda: (
+                routes.list_conclusions(conclusions),
+                routes.list_conclusions(conclusions.model_copy(update={"q": "s"})),
             ),
         }
         paths = {r.path for r in routes.router.routes if isinstance(r, APIRoute)}
