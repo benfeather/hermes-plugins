@@ -11,6 +11,7 @@ from fastapi import APIRouter, HTTPException, Query
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field
 
+from .conclusion import detail as conclusion_detail
 from .conclusions import ConclusionsQuery, conclusions
 from .config import Workspace, workspaces
 from .honcho import PAGE_SIZE, Listing, created_between, list_all, list_page, segment
@@ -198,3 +199,9 @@ def list_conclusions(query: Annotated[ConclusionsQuery, Query()]) -> JSONRespons
     """One page of the peer's conclusions, newest first, narrowed by the sidebar's filters."""
     page = conclusions(_workspace(query.workspace), query)
     return _json({"conclusions": page.conclusions, "nextCursor": page.next_cursor})
+
+
+@router.get("/conclusion")
+def show_conclusion(workspace: str, id: str) -> JSONResponse:
+    """A conclusion with its premises and the messages it and its premises cite."""
+    return _json(conclusion_detail(_workspace(workspace), id))

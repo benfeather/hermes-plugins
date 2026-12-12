@@ -323,7 +323,18 @@ class RoutesTest(RoutesCase):
                 routes.list_conclusions(conclusions),
                 routes.list_conclusions(conclusions.model_copy(update={"q": "s"})),
             ),
+            "/conclusion": lambda: routes.show_conclusion(key, "derived"),
         }
+        made = {"created_at": "2026-12-05T01:50:40Z", "observer_id": "hermes"}
+        self.honcho.answers[("GET", "/v3/workspaces/shared/conclusions/derived")] = (
+            200,
+            made | {"id": "derived", "level": "deductive", "source_ids": ["cited"]},
+        )
+        self.honcho.answers[("GET", "/v3/workspaces/shared/conclusions/cited")] = (
+            200,
+            made
+            | {"id": "cited", "session_id": "lisbon", "source_message_ids": ["m1"]},
+        )
         paths = {r.path for r in routes.router.routes if isinstance(r, APIRoute)}
         self.assertEqual(paths, set(calls), "every route is called below")
         with self.environment():

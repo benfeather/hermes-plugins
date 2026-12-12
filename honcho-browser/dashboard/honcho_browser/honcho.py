@@ -33,6 +33,10 @@ class Page:
     next_cursor: str | None
 
 
+class Missing(HTTPException):
+    """Honcho's 404: the record a path names is not there."""
+
+
 def _failure(error: OSError) -> HTTPException:
     """Honcho's failures, as the page reports them: never Honcho's own 401, which the Webapp would
     take as its own sign-in expiring."""
@@ -41,6 +45,8 @@ def _failure(error: OSError) -> HTTPException:
         error.close()
         if error.code == 401:
             return HTTPException(502, EXPIRED)
+        if error.code == 404:
+            return Missing(502, "Honcho answered 404.")
         return HTTPException(502, f"Honcho answered {error.code}.")
     return HTTPException(502, UNREACHABLE)
 
@@ -81,6 +87,14 @@ def _record(data: object) -> dict[str, object]:
 def get(workspace: Workspace, path: str) -> Mapping[str, object]:
     """Read the record Honcho's `GET <path>` returns (as a session's `/summaries`)."""
     return _record(_send(workspace, "GET", path, {}))
+
+
+def find(workspace: Workspace, path: str) -> Mapping[str, object] | None:
+    """Read the record Honcho's `GET <path>` returns, or None when Honcho has no such record."""
+    try:
+        return get(workspace, path)
+    except Missing:
+        return None
 
 
 @dataclass(frozen=True)
