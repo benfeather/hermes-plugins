@@ -332,6 +332,7 @@ class RoutesTest(RoutesCase):
                     peer="sam",
                     q="s",
                     scope="sam-laptop",
+                    limit=10,
                     start=datetime(2026, 1, 1, tzinfo=UTC),
                     before=datetime(2027, 1, 1, tzinfo=UTC),
                 )

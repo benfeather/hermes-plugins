@@ -50,6 +50,20 @@ button.honcho-browser-row:hover{background:var(--portal-surface-row-hover,var(--
 .honcho-browser-message{display:flex;flex-direction:column;gap:.25rem;padding:.5rem .625rem;border-radius:var(--portal-radius-control,.375rem)}
 .honcho-browser-message[aria-current=true]{background:var(--portal-surface-selected,var(--ui-row-active-background))}
 .honcho-browser-open{align-self:flex-start}
+.honcho-browser-search-page{display:flex;flex-direction:column;gap:.75rem;padding:.75rem 1rem}
+.honcho-browser-search-bar{display:flex;align-items:flex-start;gap:.5rem}
+.honcho-browser-search-bar>.honcho-browser-filters{flex:1;max-width:48rem;padding:0}
+.honcho-browser-search-bar>button[aria-pressed=true]{background:var(--portal-surface-selected,var(--ui-row-active-background))}
+.honcho-browser-searching{margin:0;padding:1rem 0;color:var(--portal-text-tertiary,var(--ui-text-tertiary))}
+.honcho-browser-results{width:100%;border-collapse:collapse}
+.honcho-browser-results[aria-busy=true]{opacity:.6;transition:opacity var(--portal-motion-base,.2s)}
+.honcho-browser-results th{padding:.375rem .625rem;border-bottom:1px solid var(--portal-stroke-divider,var(--ui-stroke-secondary));color:var(--portal-text-tertiary,var(--ui-text-tertiary));font-size:var(--portal-type-meta-size,.75rem);font-weight:var(--portal-weight-medium,500);text-align:left}
+.honcho-browser-results td{padding:.5rem .625rem;vertical-align:top}
+.honcho-browser-results tbody tr{cursor:pointer}
+.honcho-browser-results tbody tr:hover{background:var(--portal-surface-row-hover,var(--ui-row-hover-background))}
+.honcho-browser-results mark{border-radius:2px;background:var(--portal-surface-selected,var(--ui-row-active-background));color:inherit;font-weight:var(--portal-weight-semibold,600)}
+.honcho-browser-results-date{color:var(--portal-text-tertiary,var(--ui-text-tertiary));font-size:var(--portal-type-meta-size,.75rem);white-space:nowrap}
+.honcho-browser-results-session{max-width:16rem;overflow-wrap:anywhere}
 .honcho-browser-status{margin:0;padding:1rem 0;color:var(--portal-text-danger,var(--ui-red))}
 :where(.honcho-browser) :where(.portal-page-tabs){display:flex;border-bottom:1px solid var(--portal-stroke-divider,var(--ui-stroke-secondary))}
 :where(.honcho-browser) :where(.portal-page-tabs-list){display:flex;gap:1.5rem}

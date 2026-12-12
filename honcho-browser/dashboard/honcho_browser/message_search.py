@@ -5,7 +5,7 @@ sends it only when the user submits a query, and nothing here repeats or caches 
 """
 
 from datetime import datetime
-from typing import ClassVar, Literal
+from typing import ClassVar
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -13,10 +13,6 @@ from .config import Workspace
 from .honcho import created_between, post_records, segment
 from .search import scope_members
 from .titles import session_titles
-
-# The result counts the page offers
-Limit = Literal[10, 25, 50, 100]
-
 
 class MessageSearchQuery(BaseModel):
     """`/search`'s query: the workspace and peer, the text, and the Search page's filters."""
@@ -31,7 +27,8 @@ class MessageSearchQuery(BaseModel):
     # The first instant of the messages' sending and the instant after their last
     start: datetime | None = Field(default=None, validation_alias="from")
     before: datetime | None = None
-    limit: Limit = 25
+    # How many results to return, within Honcho's own bounds
+    limit: int = Field(ge=1, le=100)
 
 
 def _filters(

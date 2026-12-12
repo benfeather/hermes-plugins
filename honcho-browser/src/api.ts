@@ -279,3 +279,24 @@ function sessionDetail(data: unknown): SessionDetail | undefined {
 export function parseSessionPage(data: unknown): SessionPage {
   return { ...page(data, 'messages', message), detail: sessionDetail(data) }
 }
+
+/** A message a search found, as the Search page's table shows it. */
+export interface SearchResult extends MessageRow {
+  readonly sessionId: string
+  /** The title of its session's Hermes chat, or undefined when no profile has the chat. */
+  readonly title: string | undefined
+}
+
+/**
+ * Reads `/search`'s response.
+ * @param data - The response's parsed JSON.
+ * @returns The messages found, most relevant first.
+ * @throws {TypeError} When a message is malformed.
+ */
+export function parseSearchResults(data: unknown): readonly SearchResult[] {
+  return list(data, 'messages').map((entry) => {
+    const { id, peer, content, createdAt } = message(entry)
+    const sessionId = text(entry, 'sessionId', 'message')
+    return { id, peer, content, createdAt, sessionId, title: optionalText(field(entry, 'title')) }
+  })
+}

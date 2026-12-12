@@ -8,6 +8,7 @@ import type { Go, MemoryLocation } from './location.ts'
 import { ConclusionsPage } from './conclusions-page.tsx'
 import { PageTabs, TAB_LABELS } from './page-tabs.tsx'
 import { ScopeBar } from './scope-bar.tsx'
+import { SearchPage } from './search-page.tsx'
 import { useScope } from './scope.ts'
 import type { Scope } from './scope.ts'
 import { SessionsPage } from './sessions-page.tsx'
@@ -32,6 +33,10 @@ function TabBody({ backend, scope, location, go }: TabBodyProps): ReactNode {
       </p>
     )
   }
+  const { workspace, peer } = scope
+  const openSession = (session: string, message: string): void => {
+    go({ ...location, workspace, peer, tab: 'sessions', sessions: { session, message } })
+  }
   if (location.tab === 'sessions') {
     return (
       <SessionsPage
@@ -55,15 +60,21 @@ function TabBody({ backend, scope, location, go }: TabBodyProps): ReactNode {
         change={(conclusions, mode) => {
           go({ ...location, workspace: scope.workspace, peer: scope.peer, conclusions }, mode)
         }}
-        openSession={(session, message) => {
-          go({
-            ...location,
-            workspace: scope.workspace,
-            peer: scope.peer,
-            tab: 'sessions',
-            sessions: { session, message },
-          })
+        openSession={openSession}
+      />
+    )
+  }
+  if (location.tab === 'search') {
+    return (
+      <SearchPage
+        backend={backend}
+        workspace={scope.workspace}
+        peer={scope.peer}
+        view={location.search}
+        change={(search, mode) => {
+          go({ ...location, workspace: scope.workspace, peer: scope.peer, search }, mode)
         }}
+        openSession={openSession}
       />
     )
   }

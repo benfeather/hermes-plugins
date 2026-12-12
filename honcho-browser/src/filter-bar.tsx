@@ -15,6 +15,8 @@ export interface FilterBarProps {
   readonly placeholder: string
   readonly q: string | undefined
   readonly search: (q: string) => void
+  /** Called on Enter in the search box, for a search that runs only when submitted. */
+  readonly submit?: (() => void) | undefined
   /** Whether a filter in the panel is set, which the toggle shows while the panel is closed. */
   readonly active: boolean
   /** The panel's filters. */
@@ -34,6 +36,7 @@ export function FilterBar({
   placeholder,
   q,
   search,
+  submit,
   active,
   children,
 }: FilterBarProps): ReactNode {
@@ -50,6 +53,9 @@ export function FilterBar({
           value={q ?? ''}
           onChange={(event) => {
             search(event.currentTarget.value)
+          }}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter') submit?.()
           }}
         />
         <Button

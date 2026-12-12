@@ -1,6 +1,5 @@
 import type { ReactNode } from 'react'
 
-import type { SessionRow } from './api.ts'
 import type { Backend } from './backend.ts'
 import { ConclusionPane } from './conclusion-detail.tsx'
 import { ConclusionFilters } from './conclusion-filters.tsx'
@@ -8,6 +7,7 @@ import { ConclusionList } from './conclusion-rows.tsx'
 import type { ConclusionsView, HistoryMode } from './location.ts'
 import { dayRange, query, searchParams } from './paths.ts'
 import { usePages } from './request.ts'
+import { sessionChoice } from './session-choice.ts'
 import { Split } from './split.tsx'
 
 /** The Conclusions page's scope, view, and what changing the view does. */
@@ -21,11 +21,6 @@ export interface ConclusionsPageProps {
   /** Opens a session on the Sessions tab, with one of its messages highlighted. */
   readonly openSession: (session: string, message: string) => void
 }
-
-const SESSION_START = new Intl.DateTimeFormat(undefined, {
-  dateStyle: 'medium',
-  timeStyle: 'short',
-})
 
 function conclusionsPath(
   workspace: string | undefined,
@@ -46,11 +41,6 @@ function conclusionsPath(
   }
   return `/conclusions?${query(params)}`
 }
-
-const sessionChoice = ({ id, title, createdAt }: SessionRow): { value: string; label: string } => ({
-  value: id,
-  label: title ?? SESSION_START.format(new Date(createdAt)),
-})
 
 /**
  * The Conclusions page: the filters and the peer's conclusions in a sidebar, newest first, and the

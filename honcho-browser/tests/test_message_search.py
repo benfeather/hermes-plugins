@@ -35,7 +35,9 @@ class MessageSearchTest(RoutesCase):
     def search(self, **fields: object) -> dict[str, object]:
         """`/search` for sam in the configured workspace, with `fields`."""
         key = self.workspace_key()
-        query = MessageSearchQuery(workspace=key, peer="sam", q="sourdough")
+        query = MessageSearchQuery(
+            workspace=key, peer="sam", q="sourdough", limit=25
+        )
         with self.environment():
             return body(routes.find_messages(query.model_copy(update=fields)))
 
@@ -106,15 +108,22 @@ class MessageSearchTest(RoutesCase):
         self.assertEqual(self.search(scope="sam-laptop", session="bread")["messages"], [])
         self.assertNotIn(SAM_SEARCH, [r.path for r in self.honcho.requests])
 
-    def test_refuses_a_result_count_the_page_does_not_offer(self) -> None:
+    def test_reads_the_result_count_from_the_query_string_within_honchos_bounds(
+        self,
+    ) -> None:
+        fields = {"workspace": "", "peer": "sam", "q": "x"}
+        read = MessageSearchQuery.model_validate(fields | {"limit": "10"})
+        self.assertEqual(read.limit, 10)
         with self.assertRaises(ValueError):
-            _ = MessageSearchQuery(workspace="", peer="sam", q="x", limit=7)
+            _ = MessageSearchQuery.model_validate(fields | {"limit": "101"})
 
     def test_reports_a_malformed_honcho_answer(self) -> None:
         self.honcho.answers[("POST", SAM_SEARCH)] = (200, {"items": []})
         refusal = self.refused(
             lambda: routes.find_messages(
-                MessageSearchQuery(workspace=self.workspace_key(), peer="sam", q="x")
+                MessageSearchQuery(
+                    workspace=self.workspace_key(), peer="sam", q="x", limit=10
+                )
             )
         )
         self.assertEqual(refusal.status_code, 502)

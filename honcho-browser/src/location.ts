@@ -44,6 +44,22 @@ const CONCLUSIONS_VIEW = ['direction', 'level', 'session', 'from', 'to', 'q', 'c
 // The Conclusions view's parameters carry this prefix, so they never take the Sessions view's
 const CONCLUSIONS_PREFIX = 'conclusions.'
 
+/** The Search page's query text and filters, each undefined when unset. */
+export interface SearchView {
+  /** The text in the search box, which is searched only once submitted. */
+  readonly q?: string | undefined
+  readonly session?: string | undefined
+  readonly scope?: string | undefined
+  /** The first and last days the messages were sent, as `YYYY-MM-DD`. */
+  readonly from?: string | undefined
+  readonly to?: string | undefined
+  /** How many results to ask for: 10, 25, 50 or 100. */
+  readonly limit?: string | undefined
+}
+
+const SEARCH_VIEW = ['q', 'session', 'scope', 'from', 'to', 'limit'] as const
+const SEARCH_PREFIX = 'search.'
+
 /** What the page shows, as its URL holds it. A pick left out falls back to its default. */
 export interface MemoryLocation {
   readonly workspace: string | undefined
@@ -51,6 +67,7 @@ export interface MemoryLocation {
   readonly tab: Tab
   readonly sessions: SessionsView
   readonly conclusions: ConclusionsView
+  readonly search: SearchView
 }
 
 // Where the last view is kept, for a load whose URL holds none: the Webapp sends a reload of a
@@ -97,6 +114,7 @@ function parse(query: string): MemoryLocation {
     tab: TABS.find((tab) => tab === params.get('tab')) ?? 'sessions',
     sessions: viewOf(params, SESSIONS_VIEW, ''),
     conclusions: viewOf(params, CONCLUSIONS_VIEW, CONCLUSIONS_PREFIX),
+    search: viewOf(params, SEARCH_VIEW, SEARCH_PREFIX),
   }
 }
 
@@ -107,6 +125,7 @@ function viewQuery(location: MemoryLocation): string {
   params.set('tab', location.tab)
   setView(params, location.sessions, SESSIONS_VIEW, '')
   setView(params, location.conclusions, CONCLUSIONS_VIEW, CONCLUSIONS_PREFIX)
+  setView(params, location.search, SEARCH_VIEW, SEARCH_PREFIX)
   return params.toString()
 }
 
