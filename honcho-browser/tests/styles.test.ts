@@ -28,3 +28,9 @@ it.each(components)('styles every class %s names', (file) => {
 it.each(components)('%s draws no divider on an aside', (file) => {
   expect(readFileSync(new URL(file, source), 'utf8')).not.toMatch(/<aside[\s>]/u)
 })
+
+// Colours come from the Webapp's theme variables, so the page follows its light and dark themes
+it('names no colour of its own', () => {
+  expect(memoryStyles).not.toMatch(/#[\da-f]{3,8}\b/iu)
+  expect(memoryStyles).not.toMatch(/\b(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color)\(/iu)
+})
