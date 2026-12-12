@@ -27,17 +27,24 @@ class EpochIndexes[K: Hashable, V]:
             if held is None or building:
                 held = (epoch, Future[V]())
                 self._held[key] = held
-        future = held[1]
         if building:
-            try:
-                future.set_result(build())
-            except BaseException as error:
-                future.set_exception(error)
-                with self._lock:
-                    if self._held.get(key) is held:
-                        del self._held[key]
-                raise
-        return future.result()
+            self._settle(key, held, build)
+        return held[1].result()
+
+    def _settle(
+        self, key: K, held: tuple[str, Future[V]], build: Callable[[], V]
+    ) -> None:
+        """Fill `held` from `build`; when it fails, pass its error to the waiting callers and forget
+        `held`, so the next caller builds again."""
+        future = held[1]
+        try:
+            future.set_result(build())
+        except BaseException as error:
+            future.set_exception(error)
+            with self._lock:
+                if self._held.get(key) is held:
+                    del self._held[key]
+            raise
 
 
 def aware(value: datetime) -> datetime:
