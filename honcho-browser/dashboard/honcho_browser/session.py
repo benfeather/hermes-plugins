@@ -18,7 +18,7 @@ def messages_page(
     workspace: Workspace, session: str, cursor: str | None
 ) -> dict[str, object]:
     """One page of the session's messages, oldest first, and the next page's cursor."""
-    listing = Listing(f"/sessions/{segment(session)}/messages/list", newest_first=False)
+    listing = Listing(f"/sessions/{segment(session)}/messages/list", reverse=False)
     page = list_page(workspace, listing, cursor)
     return {
         "messages": [

@@ -76,9 +76,8 @@ def _row(item: Mapping[str, object]) -> dict[str, object]:
 
 
 def _peer_listing(query: ConclusionsQuery, filters: dict[str, object]) -> Listing:
-    return Listing(
-        LIST_PATH, {"filters": {_PEER_FIELD[query.direction]: query.peer} | filters}
-    )
+    peer = {_PEER_FIELD[query.direction]: query.peer}
+    return Listing(LIST_PATH, {"filters": peer | filters}, reverse=False)
 
 
 def _honcho_filters(query: ConclusionsQuery) -> dict[str, object]:

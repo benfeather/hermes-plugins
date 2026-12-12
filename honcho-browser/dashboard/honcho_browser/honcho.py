@@ -87,13 +87,15 @@ def get(workspace: Workspace, path: str) -> Mapping[str, object]:
 class Listing:
     """A Honcho list: the path that pages it, its body (a `POST` list's filters), and its order.
 
-    `method` is `GET` for the few lists Honcho reads that way, as a session's `/peers`.
+    `method` is `GET` for the few lists Honcho reads that way, as a session's `/peers`. `reverse`
+    is Honcho's own flag: most of its lists run oldest first, so by default they are read newest
+    first, but its conclusions already run newest first.
     """
 
     path: str
     body: Mapping[str, object] | None = None
     method: Literal["GET", "POST"] = "POST"
-    newest_first: bool = True
+    reverse: bool = True
 
 
 def list_page(workspace: Workspace, listing: Listing, cursor: str | None) -> Page:
@@ -101,7 +103,7 @@ def list_page(workspace: Workspace, listing: Listing, cursor: str | None) -> Pag
     query = {
         "size": str(PAGE_SIZE),
         "cursor": cursor or "",
-        "reverse": "true" if listing.newest_first else "false",
+        "reverse": "true" if listing.reverse else "false",
     }
     page = _record(
         _send(workspace, listing.method, listing.path, query, listing.body or {})

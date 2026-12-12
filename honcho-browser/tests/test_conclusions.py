@@ -67,7 +67,8 @@ def _held(made: Made, filters: dict[str, object]) -> bool:
 
 
 def honcho_list(concluded: Sequence[Made]) -> Callable[[Request], Reply]:
-    """Honcho's `conclusions/list`: what its filters hold, one item to the first page."""
+    """Honcho's `conclusions/list`: what its filters hold, newest first unless reversed, one item
+    to the first page."""
 
     def answer(request: Request) -> Reply:
         filters = cast(
@@ -88,6 +89,8 @@ def honcho_list(concluded: Sequence[Made]) -> Callable[[Request], Reply]:
             for c in concluded
             if _held(c, filters)
         ]
+        if request.query.get("reverse") == "true":
+            held.reverse()
         if request.query.get("cursor"):
             return 200, {"items": held[1:], "next_page": None}
         return 200, {"items": held[:1], "next_page": "more" if held[1:] else None}
@@ -141,7 +144,6 @@ class ConclusionsTest(RoutesCase):
         self.assertEqual(page["nextCursor"], "more")
         [request] = self.honcho.requests
         self.assertEqual(request.body, {"filters": {"observed_id": "sam"}})
-        self.assertEqual(request.query["reverse"], "true")
         self.assertEqual(request.query["size"], "50")
         self.assertEqual(self.found(), ["c4", "c2", "c1"])
 
