@@ -1,3 +1,4 @@
+import { useStoredFlag } from '@hermes-plugins/ui'
 import { useSyncExternalStore } from 'react'
 import type { ReactNode } from 'react'
 
@@ -9,7 +10,6 @@ import { sessionChoice } from './session-choice.ts'
 import { DEFAULT_LIMIT, SearchFilters } from './search-filters.tsx'
 import { HighlightToggle, SearchOutcome } from './search-results.tsx'
 import type { LastSearch } from './search-results.tsx'
-import { useStoredFlag } from './stored-flag.ts'
 
 const HIGHLIGHT = 'honcho-browser:search-highlight'
 

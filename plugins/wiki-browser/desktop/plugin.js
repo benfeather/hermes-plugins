@@ -54,6 +54,29 @@ function Markdown({ children, localLink = LinkText }) {
     children
   });
 }
+// packages/ui/src/date-range-rules.ts
+var dateRangeRules = [
+  [".ui-date-range", "display:grid;grid-template-columns:1fr 1fr;gap:.5rem"]
+];
+
+// packages/ui/src/filter-bar-rules.ts
+var filterBarRules = [
+  [".ui-filter-bar", "display:flex;flex-direction:column;gap:.5rem;padding:0 .25rem .25rem"],
+  [".ui-filter-bar-search", "display:flex;align-items:center;gap:.25rem"],
+  [".ui-filter-bar-search>input", "flex:1;min-width:0"],
+  [".ui-filter-panel", "display:flex;flex-direction:column;gap:.5rem"],
+  [".ui-filter-panel[hidden]", "display:none"]
+];
+
+// packages/ui/src/icon-button-rules.ts
+var iconButtonRules = [
+  [".ui-icon-button", "position:relative;flex:none"],
+  [
+    ".ui-filter-dot",
+    "position:absolute;top:.25rem;right:.25rem;width:.375rem;height:.375rem;border-radius:50%;background:var(--portal-text-brand,var(--ui-accent))"
+  ]
+];
+
 // packages/ui/src/markdown-rules.ts
 var brand = "var(--portal-text-brand,var(--ui-accent))";
 var markdownRules = [
@@ -67,12 +90,43 @@ var markdownRules = [
   ]
 ];
 
+// packages/ui/src/picker-rules.ts
+var pickerRules = [
+  [".ui-picker", "display:flex;align-items:center;gap:.5rem"],
+  [
+    ".ui-picker-label",
+    "color:var(--portal-text-tertiary,var(--ui-text-tertiary));font-size:var(--portal-type-meta-size,.75rem)"
+  ],
+  [".ui-picker-trigger", "min-width:9rem;max-width:16rem"]
+];
+
 // packages/ui/src/styles.ts
-var ruleGroups = [markdownRules];
+var ruleGroups = [
+  dateRangeRules,
+  filterBarRules,
+  iconButtonRules,
+  markdownRules,
+  pickerRules
+];
 function uiStyles(rootClass) {
   return ruleGroups.flat().map(([selector, declarations]) => `${rootClass} ${selector}{${declarations}}`).join(`
 `);
 }
+// packages/ui/src/date-range.tsx
+import { Input } from "@hermes/plugin-sdk";
+// packages/ui/src/filter-bar.tsx
+import { useId } from "react";
+
+// packages/ui/src/icon-button.tsx
+import { Button, Codicon } from "@hermes/plugin-sdk";
+
+// packages/ui/src/search-input.tsx
+import { Input as Input2 } from "@hermes/plugin-sdk";
+
+// packages/ui/src/stored-flag.ts
+import { useState } from "react";
+// packages/ui/src/picker.tsx
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@hermes/plugin-sdk";
 // plugins/wiki-browser/src/styles.ts
 var wikiStyles = `
 ${uiStyles(".wiki-browser")}
@@ -109,7 +163,7 @@ ${uiStyles(".wiki-browser")}
 `;
 
 // plugins/wiki-browser/src/wiki-page.tsx
-import { useState as useState3 } from "react";
+import { useState as useState4 } from "react";
 
 // plugins/wiki-browser/src/api.ts
 function isRecord(data) {
@@ -140,8 +194,8 @@ function parseNote(data) {
 }
 
 // plugins/wiki-browser/src/file-browser.tsx
-import { Input } from "@hermes/plugin-sdk";
-import { useState } from "react";
+import { Input as Input3 } from "@hermes/plugin-sdk";
+import { useState as useState2 } from "react";
 
 // plugins/wiki-browser/src/file-rows.ts
 function byFolderThenPath(a, b) {
@@ -176,14 +230,14 @@ function FileBrowser({
   folder,
   setFolder
 }) {
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useState2("");
   const searching = query.trim() !== "";
   const rows = fileRows(files, folder, query);
   return /* @__PURE__ */ jsxs("nav", {
     "aria-label": "Wiki files",
     className: "wiki-browser-files",
     children: [
-      /* @__PURE__ */ jsx2(Input, {
+      /* @__PURE__ */ jsx2(Input3, {
         type: "search",
         "aria-label": "Find a wiki file",
         placeholder: "Find a file…",
@@ -434,10 +488,10 @@ function NoteView({ note, selected, files, openNote }) {
 }
 
 // plugins/wiki-browser/src/setup-notice.tsx
-import { useId } from "react";
+import { useId as useId2 } from "react";
 import { jsx as jsx5, jsxs as jsxs3 } from "react/jsx-runtime";
 function SetupNotice({ setup }) {
-  const title = useId();
+  const title = useId2();
   return /* @__PURE__ */ jsxs3("section", {
     "aria-labelledby": title,
     className: "wiki-browser-setup",
@@ -479,12 +533,12 @@ function SetupNotice({ setup }) {
 }
 
 // plugins/wiki-browser/src/wiki-request.ts
-import { useEffect, useState as useState2 } from "react";
+import { useEffect, useState as useState3 } from "react";
 function errorMessage(error) {
   return error instanceof Error && error.message ? error.message : "The wiki could not be loaded.";
 }
 function useWikiRequest(rest, path, refresh, parse) {
-  const [settled, setSettled] = useState2();
+  const [settled, setSettled] = useState3();
   useEffect(() => {
     if (!path)
       return;
@@ -535,8 +589,8 @@ function ListingStatus({ listing }) {
   });
 }
 function useNavigation() {
-  const [selection, setSelection] = useState3();
-  const [folder, setFolder] = useState3("");
+  const [selection, setSelection] = useState4();
+  const [folder, setFolder] = useState4("");
   const openNote = (path) => {
     setSelection(path);
     setFolder(folderOf(path));
@@ -583,7 +637,7 @@ function Listing({ rest, listing, refresh, navigation }) {
   });
 }
 function WikiPage({ rest }) {
-  const [refresh, setRefresh] = useState3(0);
+  const [refresh, setRefresh] = useState4(0);
   const listing = useWikiRequest(rest, "/files", refresh, parseListing);
   const navigation = useNavigation();
   return /* @__PURE__ */ jsxs4("section", {

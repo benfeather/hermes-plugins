@@ -1,5 +1,6 @@
+import type { Choice } from '@hermes-plugins/ui'
+
 import type { SessionRow } from './api.ts'
-import type { Choice } from './scope-bar.tsx'
 import { DATE_TIME } from './dates.ts'
 
 /**

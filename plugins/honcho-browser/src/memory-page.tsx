@@ -1,4 +1,4 @@
-import { Button, Codicon } from '@hermes/plugin-sdk'
+import { RefreshButton } from '@hermes-plugins/ui'
 import type { ReactNode } from 'react'
 
 import { backendFor } from './backend.ts'
@@ -35,15 +35,7 @@ export function MemoryPage({ rest }: MemoryPageProps): ReactNode {
         />
         <div className="honcho-browser-actions">
           <ScopeBar {...state.bar} />
-          <Button
-            variant="ghost"
-            size="sm"
-            aria-label="Refresh"
-            title="Refresh"
-            onClick={backend.store.refresh}
-          >
-            <Codicon name="refresh" aria-hidden="true" />
-          </Button>
+          <RefreshButton refresh={backend.store.refresh} />
         </div>
       </header>
       <section
