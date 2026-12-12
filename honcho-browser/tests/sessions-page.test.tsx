@@ -117,7 +117,14 @@ describe('the Sessions sidebar', () => {
     await user.clear(screen.getByLabelText('To'))
     await user.type(screen.getByLabelText('Search sessions'), 'TOMATOES')
     await listed([garden.id])
-    expect(window.location.hash).toContain('q=TOMATOES')
+    expect(window.location.hash).toContain('sessions.q=TOMATOES')
+  })
+
+  it('still opens a link from before its filters were prefixed', async () => {
+    open('#/memory?scope=hermes-plugins&from=2026-09-01')
+    await waitFor(() => {
+      expect(rows()).toStrictEqual([plugins.id])
+    })
   })
 
   it("narrows the date range by the user's own days, not UTC's", async () => {
@@ -147,7 +154,7 @@ describe('the Sessions sidebar', () => {
     await showFilters(user)
     await user.type(screen.getByLabelText('From'), '2026-10-01')
     await listed([lisbon.id])
-    expect(window.location.hash).toContain('q=trip')
+    expect(window.location.hash).toContain('sessions.q=trip')
     expect(window.history.length).toBe(entries)
     await user.click(within(list()).getByRole('button', { name: /Lisbon trip/u }))
     expect(window.history.length).toBe(entries + 1)
@@ -170,10 +177,10 @@ describe('the Sessions sidebar', () => {
 
   it('keeps the filters and the selected session in the URL, so a reload reopens them', async () => {
     const user = userEvent.setup()
-    const backend = open('#/memory?scope=hermes-plugins&from=2026-09-01')
+    const backend = open('#/memory?sessions.scope=hermes-plugins&sessions.from=2026-09-01')
     await listed([plugins.id])
     await user.click(within(list()).getByRole('button', { name: /Plugin review/u }))
-    expect(window.location.hash).toContain(`session=${plugins.id}`)
+    expect(window.location.hash).toContain(`sessions.session=${plugins.id}`)
     cleanup()
     render(<MemoryPage rest={backend.rest} />)
     await listed([plugins.id])

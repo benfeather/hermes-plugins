@@ -23,6 +23,7 @@ export interface SessionsView {
 }
 
 const SESSIONS_VIEW = ['scope', 'from', 'to', 'q', 'session', 'message'] as const
+const SESSIONS_PREFIX = 'sessions.'
 
 /** The Conclusions page's filters and selected conclusion, each undefined when unset. */
 export interface ConclusionsView {
@@ -127,7 +128,11 @@ function parse(query: string): MemoryLocation {
     workspace: params.get('workspace') ?? undefined,
     peer: params.get('peer') ?? undefined,
     tab: TABS.find((tab) => tab === params.get('tab')) ?? 'sessions',
-    sessions: viewOf(params, SESSIONS_VIEW, ''),
+    // Links from before the prefix name the Sessions view's fields bare
+    sessions: {
+      ...viewOf(params, SESSIONS_VIEW, ''),
+      ...viewOf(params, SESSIONS_VIEW, SESSIONS_PREFIX),
+    },
     conclusions: viewOf(params, CONCLUSIONS_VIEW, CONCLUSIONS_PREFIX),
     dreams: viewOf(params, DREAMS_VIEW, DREAMS_PREFIX),
     search: viewOf(params, SEARCH_VIEW, SEARCH_PREFIX),
@@ -139,7 +144,7 @@ function viewQuery(location: MemoryLocation): string {
   if (location.workspace !== undefined) params.set('workspace', location.workspace)
   if (location.peer !== undefined) params.set('peer', location.peer)
   params.set('tab', location.tab)
-  setView(params, location.sessions, SESSIONS_VIEW, '')
+  setView(params, location.sessions, SESSIONS_VIEW, SESSIONS_PREFIX)
   setView(params, location.conclusions, CONCLUSIONS_VIEW, CONCLUSIONS_PREFIX)
   setView(params, location.dreams, DREAMS_VIEW, DREAMS_PREFIX)
   setView(params, location.search, SEARCH_VIEW, SEARCH_PREFIX)
