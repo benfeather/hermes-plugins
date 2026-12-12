@@ -1,9 +1,9 @@
 import { EmptyState, Skeleton, Streamdown } from '@hermes/plugin-sdk'
-import { useState } from 'react'
+import { useMemo } from 'react'
 import type { ReactNode } from 'react'
 
-import type { Profile } from './api.ts'
-import type { Backend, BackendResponse } from './backend.ts'
+import type { Backend } from './backend.ts'
+import { useLastReady } from './last-ready.ts'
 import { useResource } from './request.ts'
 
 /** The peer whose profile to show. */
@@ -13,19 +13,6 @@ export interface ProfilePageProps {
   readonly workspace: string | undefined
   /** The picked peer, or undefined until it is known. */
   readonly peer: string | undefined
-}
-
-interface Shown {
-  readonly path: string
-  readonly response: BackendResponse<Profile> | undefined
-}
-
-function useShown(path: string, wanted: BackendResponse<Profile> | undefined): Shown {
-  const [shown, setShown] = useState<Shown>({ path, response: wanted })
-  if (wanted !== undefined && (shown.path !== path || shown.response !== wanted)) {
-    setShown({ path, response: wanted })
-  }
-  return wanted === undefined ? shown : { path, response: wanted }
 }
 
 const noRehypePlugins: readonly unknown[] = []
@@ -103,7 +90,9 @@ export function ProfilePage({ backend, workspace, peer }: ProfilePageProps): Rea
     workspace === undefined || peer === undefined
       ? ''
       : `/profile?${new URLSearchParams({ workspace, peer })}`
-  const shown = useShown(path, useResource(backend.store, backend.profile, path))
+  const loaded = useResource(backend.store, backend.profile, path)
+  const current = useMemo(() => ({ path, response: loaded }), [path, loaded])
+  const shown = useLastReady(current, loaded !== undefined)
   const { response } = shown
   let content: ReactNode
   if (response === undefined) {

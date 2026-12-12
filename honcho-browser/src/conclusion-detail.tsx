@@ -3,7 +3,8 @@ import type { ReactNode } from 'react'
 
 import type { CitedMessage, Premise } from './api.ts'
 import type { Backend } from './backend.ts'
-import { DetailPlaceholder, useShown } from './detail-status.tsx'
+import { DetailPlaceholder } from './detail-status.tsx'
+import { useLastReady } from './last-ready.ts'
 import { dataOf, errorOf, useResource } from './request.ts'
 
 /** The conclusion to show, and where its links lead. */
@@ -130,7 +131,8 @@ function ConclusionDetailView({
 }: ConclusionDetailProps): ReactNode {
   const path = `/conclusion?${new URLSearchParams({ workspace, id: conclusion })}`
   const response = useResource(backend.store, backend.conclusion, path)
-  const detail = useShown(dataOf(response))
+  const data = dataOf(response)
+  const detail = useLastReady(data, data !== undefined)
   const error = errorOf(response)
   if (error !== undefined || detail === undefined) return <DetailPlaceholder error={error} />
   const shown = detail.conclusion

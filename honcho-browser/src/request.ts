@@ -2,13 +2,14 @@ import { useEffect, useState, useSyncExternalStore } from 'react'
 
 import type { Page } from './api.ts'
 import type { BackendResponse, Resource, Store } from './backend.ts'
+import { useLastReady } from './last-ready.ts'
 
-function useRequest<T>(store: Store, resource: Resource<T>, wanted: string | undefined): void {
+function useRequest<T>(store: Store, resource: Resource<T>, toFetch: string | undefined): void {
   useSyncExternalStore(store.subscribe, store.version)
   const generation = store.generation()
   useEffect(() => {
-    if (wanted !== undefined) resource.request(wanted, generation)
-  }, [resource, wanted, generation])
+    if (toFetch !== undefined) resource.request(toFetch, generation)
+  }, [resource, toFetch, generation])
 }
 
 /**
@@ -126,12 +127,6 @@ function usePageCount(base: string, all: boolean): readonly [number, () => void]
   return [all ? Infinity : count, more] as const
 }
 
-function useShownBase(base: string, started: boolean): string {
-  const [shown, setShown] = useState(base)
-  if (started && shown !== base) setShown(base)
-  return started ? base : shown
-}
-
 /**
  * Shows a cursor-paged list from the cache, fetching its pages as they are asked for. While a new
  * list loads, the last list shown stays, so nothing flashes blank.
@@ -149,7 +144,7 @@ export function usePages<P extends Page<unknown>>(
 ): PagedList<ItemOf<P>, P> {
   const [count, more] = usePageCount(base, all)
   const current = walk(resource, base, count)
-  const shownBase = useShownBase(base, current.started)
+  const shownBase = useLastReady(base, current.started)
   const shown = shownBase === base ? current : walk(resource, shownBase, 1)
   useRequest(store, resource, current.toFetch)
   return {

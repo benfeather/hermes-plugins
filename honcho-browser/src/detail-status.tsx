@@ -1,18 +1,5 @@
 import { Skeleton } from '@hermes/plugin-sdk'
-import { useState } from 'react'
 import type { ReactNode } from 'react'
-
-/**
- * The detail to show: the wanted one once it is in, and until then the last one shown, so a pane
- * keeps its content while the next selection loads.
- * @param wanted - The selected detail, or undefined while it loads.
- * @returns The detail to show, or undefined before any has loaded.
- */
-export function useShown<T>(wanted: T | undefined): T | undefined {
-  const [shown, setShown] = useState(wanted)
-  if (wanted !== undefined && wanted !== shown) setShown(wanted)
-  return wanted ?? shown
-}
 
 /**
  * A detail pane before it has a detail to show: the failed request's message, or placeholders.

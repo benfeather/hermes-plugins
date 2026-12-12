@@ -3,7 +3,8 @@ import type { ReactNode } from 'react'
 
 import type { DreamConclusion, DreamDetail, RemovedConclusion } from './api.ts'
 import type { Backend } from './backend.ts'
-import { DetailPlaceholder, useShown } from './detail-status.tsx'
+import { DetailPlaceholder } from './detail-status.tsx'
+import { useLastReady } from './last-ready.ts'
 import { typeLabel } from './dream-filters.tsx'
 import { dataOf, errorOf, useResource } from './request.ts'
 
@@ -174,7 +175,8 @@ function Header({ dream }: { readonly dream: DreamDetail['dream'] }): ReactNode 
 function DreamDetailView({ backend, workspace, dream, ...links }: DreamDetailProps): ReactNode {
   const path = `/dream?${new URLSearchParams({ workspace, id: dream })}`
   const response = useResource(backend.store, backend.dream, path)
-  const detail = useShown(dataOf(response))
+  const data = dataOf(response)
+  const detail = useLastReady(data, data !== undefined)
   const error = errorOf(response)
   if (error !== undefined || detail === undefined) return <DetailPlaceholder error={error} />
   return (
