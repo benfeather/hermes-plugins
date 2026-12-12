@@ -19,6 +19,9 @@ const STEPS: Readonly<Record<string, (index: number) => number>> = {
   End: () => TABS.length - 1,
 }
 
+// The steps keep the index in range, so the fallback is never taken
+const tabAt = (index: number): Tab => TABS[index] ?? TABS[0]
+
 /** The tab bar's selected tab, and what selecting another does. */
 export interface PageTabsProps {
   readonly value: Tab
@@ -36,11 +39,9 @@ export function PageTabs({ value, onChange }: PageTabsProps): ReactNode {
     const step = STEPS[event.key]
     if (step === undefined) return
     event.preventDefault()
-    const target = step(TABS.indexOf(value))
-    for (const next of TABS.slice(target, target + 1)) {
-      onChange(next)
-      event.currentTarget.querySelector<HTMLElement>(`[data-tab-id="${next}"]`)?.focus()
-    }
+    const next = tabAt(step(TABS.indexOf(value)))
+    onChange(next)
+    event.currentTarget.querySelector<HTMLElement>(`[data-tab-id="${next}"]`)?.focus()
   }
   return (
     <div className="portal-page-tabs" data-variant="underline">
