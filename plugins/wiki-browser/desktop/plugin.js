@@ -146,14 +146,6 @@ function ErrorMessage({ children }) {
     children
   });
 }
-function StatusMessage({ children, tone }) {
-  return /* @__PURE__ */ jsx4("p", {
-    role: "status",
-    className: "ui-status",
-    "data-tone": tone,
-    children
-  });
-}
 function PlaceholderLines() {
   return /* @__PURE__ */ jsxs2(Fragment, {
     children: [
@@ -164,6 +156,17 @@ function PlaceholderLines() {
         className: "ui-skeleton-meta"
       })
     ]
+  });
+}
+function DetailPlaceholder({ error }) {
+  if (error !== undefined)
+    return /* @__PURE__ */ jsx4(ErrorMessage, {
+      children: error
+    });
+  return /* @__PURE__ */ jsx4("div", {
+    "aria-busy": "true",
+    className: "ui-placeholder",
+    children: /* @__PURE__ */ jsx4(PlaceholderLines, {})
   });
 }
 
@@ -497,7 +500,7 @@ var wikiStyles = [
 `);
 
 // plugins/wiki-browser/src/wiki-page.tsx
-import { useState as useState4 } from "react";
+import { useState as useState5 } from "react";
 
 // plugins/wiki-browser/src/api.ts
 function isRecord(data) {
@@ -793,16 +796,47 @@ function NoteView({ note, selected, files, openNote }) {
   });
 }
 
+// plugins/wiki-browser/src/pending-vault.tsx
+import { useEffect, useState as useState3 } from "react";
+import { jsx as jsx11 } from "react/jsx-runtime";
+var PLACEHOLDER_DELAY_MS = 200;
+function useSlow() {
+  const [slow, setSlow] = useState3(false);
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setSlow(true);
+    }, PLACEHOLDER_DELAY_MS);
+    return () => {
+      clearTimeout(timer);
+    };
+  }, []);
+  return slow;
+}
+function PendingNote() {
+  return useSlow() ? /* @__PURE__ */ jsx11(DetailPlaceholder, {
+    error: undefined
+  }) : undefined;
+}
+function PendingFiles() {
+  const list = { items: undefined, loading: true, error: undefined, loadMore: undefined };
+  return useSlow() ? /* @__PURE__ */ jsx11(RowList, {
+    label: "Files",
+    list,
+    emptyTitle: "",
+    children: undefined
+  }) : undefined;
+}
+
 // plugins/wiki-browser/src/setup-notice.tsx
 import { useId as useId2 } from "react";
-import { jsx as jsx11, jsxs as jsxs8 } from "react/jsx-runtime";
+import { jsx as jsx12, jsxs as jsxs8 } from "react/jsx-runtime";
 function SetupNotice({ setup }) {
   const title = useId2();
   return /* @__PURE__ */ jsxs8("section", {
     "aria-labelledby": title,
     className: "wiki-browser-setup",
     children: [
-      /* @__PURE__ */ jsx11("h2", {
+      /* @__PURE__ */ jsx12("h2", {
         id: title,
         className: "wiki-browser-setup-title",
         children: setup.title
@@ -811,23 +845,23 @@ function SetupNotice({ setup }) {
         className: "wiki-browser-muted",
         children: [
           "Wiki path: ",
-          /* @__PURE__ */ jsx11("code", {
+          /* @__PURE__ */ jsx12("code", {
             className: "wiki-browser-setup-path",
             children: setup.path
           })
         ]
       }),
-      /* @__PURE__ */ jsx11("ol", {
+      /* @__PURE__ */ jsx12("ol", {
         className: "wiki-browser-setup-steps",
         children: setup.steps.map((step) => /* @__PURE__ */ jsxs8("li", {
           children: [
-            /* @__PURE__ */ jsx11("p", {
+            /* @__PURE__ */ jsx12("p", {
               className: "wiki-browser-setup-text",
               children: step.text
             }),
-            step.command === undefined ? undefined : /* @__PURE__ */ jsx11("pre", {
+            step.command === undefined ? undefined : /* @__PURE__ */ jsx12("pre", {
               className: "wiki-browser-setup-command",
-              children: /* @__PURE__ */ jsx11("code", {
+              children: /* @__PURE__ */ jsx12("code", {
                 children: step.command
               })
             })
@@ -839,13 +873,13 @@ function SetupNotice({ setup }) {
 }
 
 // plugins/wiki-browser/src/wiki-request.ts
-import { useEffect, useState as useState3 } from "react";
+import { useEffect as useEffect2, useState as useState4 } from "react";
 function errorMessage(error) {
   return error instanceof Error && error.message ? error.message : "The wiki could not be loaded.";
 }
 function useWikiRequest(rest, path, refresh, parse) {
-  const [settled, setSettled] = useState3();
-  useEffect(() => {
+  const [settled, setSettled] = useState4();
+  useEffect2(() => {
     if (!path)
       return;
     let current = true;
@@ -868,7 +902,7 @@ function useWikiRequest(rest, path, refresh, parse) {
 }
 
 // plugins/wiki-browser/src/wiki-page.tsx
-import { jsx as jsx12, jsxs as jsxs9 } from "react/jsx-runtime";
+import { jsx as jsx13, jsxs as jsxs9 } from "react/jsx-runtime";
 function folderOf(path) {
   return path.slice(0, path.lastIndexOf("/") + 1);
 }
@@ -880,18 +914,9 @@ function chooseNote(selection, files) {
 function notePath(selected) {
   return selected === undefined ? "" : `/file?${new URLSearchParams({ path: selected })}`;
 }
-function ListingStatus({ listing }) {
-  if (listing !== undefined && "error" in listing)
-    return /* @__PURE__ */ jsx12(ErrorMessage, {
-      children: listing.error
-    });
-  return /* @__PURE__ */ jsx12(StatusMessage, {
-    children: "Loading wiki…"
-  });
-}
 function useNavigation() {
-  const [selection, setSelection] = useState4();
-  const [folder, setFolder] = useState4("");
+  const [selection, setSelection] = useState5();
+  const [folder, setFolder] = useState5("");
   const openNote = (path) => {
     setSelection(path);
     setFolder(folderOf(path));
@@ -900,20 +925,21 @@ function useNavigation() {
 }
 function Vault({ rest, files, refresh, navigation }) {
   const { selection, folder, setFolder, openNote } = navigation;
-  const selected = chooseNote(selection, files);
+  const selected = files === undefined ? undefined : chooseNote(selection, files);
   const note = useWikiRequest(rest, notePath(selected), refresh, parseNote);
+  const noteLoading = files === undefined || note === undefined && selected !== undefined;
   return /* @__PURE__ */ jsxs9(SidebarLayout, {
     sidebar: "Wiki files",
     detail: "Wiki note",
     children: [
-      /* @__PURE__ */ jsx12(FileBrowser, {
+      files === undefined ? /* @__PURE__ */ jsx13(PendingFiles, {}) : /* @__PURE__ */ jsx13(FileBrowser, {
         files,
         selected,
         select: openNote,
         folder,
         setFolder
       }),
-      /* @__PURE__ */ jsx12(NoteView, {
+      noteLoading ? /* @__PURE__ */ jsx13(PendingNote, {}) : /* @__PURE__ */ jsx13(NoteView, {
         note,
         selected,
         files,
@@ -923,15 +949,23 @@ function Vault({ rest, files, refresh, navigation }) {
   });
 }
 function Listing({ rest, listing, refresh, navigation }) {
-  if (listing === undefined || "error" in listing)
-    return /* @__PURE__ */ jsx12(ListingStatus, {
-      listing
+  if (listing === undefined) {
+    return /* @__PURE__ */ jsx13(Vault, {
+      rest,
+      files: undefined,
+      refresh,
+      navigation
+    });
+  }
+  if ("error" in listing)
+    return /* @__PURE__ */ jsx13(ErrorMessage, {
+      children: listing.error
     });
   if ("setup" in listing.data)
-    return /* @__PURE__ */ jsx12(SetupNotice, {
+    return /* @__PURE__ */ jsx13(SetupNotice, {
       setup: listing.data.setup
     });
-  return /* @__PURE__ */ jsx12(Vault, {
+  return /* @__PURE__ */ jsx13(Vault, {
     rest,
     files: listing.data.files,
     refresh,
@@ -939,7 +973,7 @@ function Listing({ rest, listing, refresh, navigation }) {
   });
 }
 function WikiPage({ rest }) {
-  const [refresh, setRefresh] = useState4(0);
+  const [refresh, setRefresh] = useState5(0);
   const listing = useWikiRequest(rest, "/files", refresh, parseListing);
   const navigation = useNavigation();
   return /* @__PURE__ */ jsxs9("section", {
@@ -947,17 +981,17 @@ function WikiPage({ rest }) {
     className: "wiki-browser",
     "data-page-surface": "",
     children: [
-      /* @__PURE__ */ jsx12(TopBar, {
+      /* @__PURE__ */ jsx13(TopBar, {
         title: "Wiki",
-        children: /* @__PURE__ */ jsx12(RefreshButton, {
+        children: /* @__PURE__ */ jsx13(RefreshButton, {
           onRefresh: () => {
             setRefresh((value) => value + 1);
           }
         })
       }),
-      /* @__PURE__ */ jsx12("div", {
+      /* @__PURE__ */ jsx13("div", {
         className: "wiki-browser-body",
-        children: /* @__PURE__ */ jsx12(Listing, {
+        children: /* @__PURE__ */ jsx13(Listing, {
           rest,
           listing,
           refresh,
@@ -969,7 +1003,7 @@ function WikiPage({ rest }) {
 }
 
 // plugins/wiki-browser/src/plugin.tsx
-import { jsx as jsx13 } from "react/jsx-runtime";
+import { jsx as jsx14 } from "react/jsx-runtime";
 var path = "/wiki";
 var plugin = {
   id: "wiki-browser",
@@ -983,7 +1017,7 @@ var plugin = {
       style.remove();
     });
     ctx.registerMany([
-      { id: "page", area: ROUTES_AREA, data: { path }, render: () => /* @__PURE__ */ jsx13(WikiPage, {
+      { id: "page", area: ROUTES_AREA, data: { path }, render: () => /* @__PURE__ */ jsx14(WikiPage, {
         rest: ctx.rest
       }) },
       { id: "nav", area: SIDEBAR_NAV_AREA, data: { path, label: "Wiki", codicon: "book" } }
