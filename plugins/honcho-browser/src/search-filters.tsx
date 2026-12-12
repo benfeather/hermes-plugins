@@ -47,7 +47,6 @@ export function SearchFilters({
       label="Search filters"
       search={{
         label: 'Search messages',
-        placeholder: 'Search messages, then press Enter…',
         value: view.q,
         onChange: type,
         onSubmit: submit,

@@ -50,7 +50,6 @@ export function DreamFilters({ view, peer = '', change }: DreamFiltersProps): Re
       label="Dream run filters"
       search={{
         label: 'Search dream runs',
-        placeholder: 'A conclusion contains…',
         value: view.q,
         onChange: (q) => {
           set('q', q)

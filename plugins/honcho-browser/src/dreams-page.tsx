@@ -42,11 +42,12 @@ export function DreamsPage({
   const path = scope === undefined ? '' : dreamsPath(scope, view, backend.store.epoch())
   const list = usePages(backend.store, backend.dreams, path)
   return (
-    <SidebarLayout sidebar="Dreams sidebar" detail="Dream run">
-      <>
-        <DreamFilters view={view} peer={scope?.peer} change={change} />
-        <DreamList list={list} view={view} change={change} />
-      </>
+    <SidebarLayout
+      sidebar="Dreams sidebar"
+      detail="Dream run"
+      header={<DreamFilters view={view} peer={scope?.peer} change={change} />}
+    >
+      <DreamList list={list} view={view} change={change} />
       <DreamPane
         backend={backend}
         workspace={scope?.workspace}

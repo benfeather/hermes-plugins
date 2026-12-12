@@ -54,16 +54,19 @@ export function ConclusionsPage({
   const path = scope === undefined ? '' : conclusionsPath(scope, view, store.epoch())
   const list = usePages(store, backend.conclusions, path)
   return (
-    <SidebarLayout sidebar="Conclusions sidebar" detail="Conclusion">
-      <>
+    <SidebarLayout
+      sidebar="Conclusions sidebar"
+      detail="Conclusion"
+      header={
         <ConclusionFilters
           view={view}
           peer={scope?.peer}
           sessions={(sessions.items ?? []).map((session) => sessionChoice(session))}
           change={change}
         />
-        <ConclusionList list={list} view={view} change={change} />
-      </>
+      }
+    >
+      <ConclusionList list={list} view={view} change={change} />
       <ConclusionPane
         backend={backend}
         workspace={scope?.workspace}

@@ -11,8 +11,9 @@ function ContentColumn({ children }) {
 }
 // packages/ui/src/date-range.tsx
 import { Input } from "@hermes/plugin-sdk";
-// packages/ui/src/filter-bar.tsx
 import { useId } from "react";
+// packages/ui/src/filter-bar.tsx
+import { useId as useId3 } from "react";
 
 // packages/ui/src/icon-button.tsx
 import { Button, Codicon } from "@hermes/plugin-sdk";
@@ -54,26 +55,33 @@ function RefreshButton({ onRefresh }) {
 
 // packages/ui/src/search-input.tsx
 import { Input as Input2 } from "@hermes/plugin-sdk";
-import { jsx as jsx3 } from "react/jsx-runtime";
-function SearchInput({
-  label,
-  placeholder,
-  value,
-  onChange,
-  onSubmit
-}) {
-  return /* @__PURE__ */ jsx3(Input2, {
-    type: "search",
-    "aria-label": label,
-    placeholder,
-    value: value ?? "",
-    onChange: (event) => {
-      onChange(event.currentTarget.value);
-    },
-    onKeyDown: (event) => {
-      if (event.key === "Enter")
-        onSubmit?.();
-    }
+import { useId as useId2 } from "react";
+import { jsx as jsx3, jsxs as jsxs2, Fragment } from "react/jsx-runtime";
+var PLACEHOLDER = "search...";
+function SearchInput({ label, value, onChange, onSubmit }) {
+  const hintId = useId2();
+  return /* @__PURE__ */ jsxs2(Fragment, {
+    children: [
+      /* @__PURE__ */ jsx3(Input2, {
+        type: "search",
+        "aria-label": label,
+        "aria-describedby": onSubmit === undefined ? undefined : hintId,
+        placeholder: PLACEHOLDER,
+        value: value ?? "",
+        onChange: (event) => {
+          onChange(event.currentTarget.value);
+        },
+        onKeyDown: (event) => {
+          if (event.key === "Enter")
+            onSubmit?.();
+        }
+      }),
+      onSubmit === undefined ? undefined : /* @__PURE__ */ jsx3("span", {
+        id: hintId,
+        hidden: true,
+        children: "Press Enter to search."
+      })
+    ]
   });
 }
 
@@ -145,7 +153,7 @@ import { Button as Button2, EmptyState } from "@hermes/plugin-sdk";
 
 // packages/ui/src/states.tsx
 import { Skeleton } from "@hermes/plugin-sdk";
-import { jsx as jsx5, jsxs as jsxs2, Fragment } from "react/jsx-runtime";
+import { jsx as jsx5, jsxs as jsxs3, Fragment as Fragment2 } from "react/jsx-runtime";
 function ErrorMessage({ children }) {
   return /* @__PURE__ */ jsx5("p", {
     role: "alert",
@@ -155,7 +163,7 @@ function ErrorMessage({ children }) {
   });
 }
 function PlaceholderLines() {
-  return /* @__PURE__ */ jsxs2(Fragment, {
+  return /* @__PURE__ */ jsxs3(Fragment2, {
     children: [
       /* @__PURE__ */ jsx5(Skeleton, {
         className: "ui-skeleton-title"
@@ -179,7 +187,7 @@ function DetailPlaceholder({ error }) {
 }
 
 // packages/ui/src/row-list.tsx
-import { jsx as jsx6, jsxs as jsxs3, Fragment as Fragment2 } from "react/jsx-runtime";
+import { jsx as jsx6, jsxs as jsxs4, Fragment as Fragment3 } from "react/jsx-runtime";
 var PLACEHOLDER_ROWS = 8;
 function Placeholders() {
   return Array.from({ length: PLACEHOLDER_ROWS }, (_, index) => /* @__PURE__ */ jsx6("li", {
@@ -189,7 +197,7 @@ function Placeholders() {
   }, index));
 }
 function RowList({ label, list, emptyTitle, children }) {
-  return /* @__PURE__ */ jsxs3(Fragment2, {
+  return /* @__PURE__ */ jsxs4(Fragment3, {
     children: [
       list.error === undefined ? undefined : /* @__PURE__ */ jsx6(ErrorMessage, {
         children: list.error
@@ -215,15 +223,29 @@ function RowList({ label, list, emptyTitle, children }) {
   });
 }
 // packages/ui/src/sidebar-layout.tsx
-import { jsx as jsx7, jsxs as jsxs4 } from "react/jsx-runtime";
-function SidebarLayout({ sidebar, detail, children }) {
-  return /* @__PURE__ */ jsxs4("div", {
+import { jsx as jsx7, jsxs as jsxs5 } from "react/jsx-runtime";
+function SidebarLayout({
+  sidebar,
+  detail,
+  header,
+  children
+}) {
+  return /* @__PURE__ */ jsxs5("div", {
     className: "ui-sidebar-layout",
     children: [
-      /* @__PURE__ */ jsx7("nav", {
+      /* @__PURE__ */ jsxs5("nav", {
         "aria-label": sidebar,
         className: "ui-sidebar",
-        children: children[0]
+        children: [
+          header === undefined ? undefined : /* @__PURE__ */ jsx7("div", {
+            className: "ui-sidebar-header",
+            children: header
+          }),
+          /* @__PURE__ */ jsx7("div", {
+            className: "ui-sidebar-list",
+            children: children[0]
+          })
+        ]
       }),
       /* @__PURE__ */ jsx7("section", {
         "aria-label": detail,
@@ -237,15 +259,26 @@ function SidebarLayout({ sidebar, detail, children }) {
 }
 // packages/ui/src/date-range-rules.ts
 var dateRangeRules = [
-  [".ui-date-range", "display:grid;grid-template-columns:1fr 1fr;gap:.5rem"]
+  [
+    ".ui-date-range",
+    "display:grid;grid-template-columns:max-content minmax(0,1fr);gap:.5rem .75rem;align-items:center"
+  ]
 ];
 
 // packages/ui/src/filter-bar-rules.ts
 var filterBarRules = [
-  [".ui-filter-bar", "display:flex;flex-direction:column;gap:.5rem;padding:0 .25rem .25rem"],
+  [".ui-filter-bar", "display:flex;flex-direction:column;gap:.5rem"],
   [".ui-filter-bar-search", "display:flex;align-items:center;gap:.25rem"],
   [".ui-filter-bar-search>input", "flex:1;min-width:0"],
-  [".ui-filter-panel", "display:flex;flex-direction:column;gap:.5rem"],
+  [
+    ".ui-filter-panel",
+    "display:grid;grid-template-columns:max-content minmax(0,1fr);gap:.5rem .75rem;align-items:center"
+  ],
+  [
+    ".ui-filter-bar .ui-filter-panel>*",
+    "display:grid;grid-column:1/-1;grid-template-columns:subgrid;gap:inherit;align-items:center"
+  ],
+  [".ui-filter-panel :is(button,input)", "width:100%;min-width:0;max-width:none"],
   [".ui-filter-panel[hidden]", "display:none"]
 ];
 
@@ -351,7 +384,7 @@ var pageTabsRules = [
 // packages/ui/src/picker-rules.ts
 var pickerRules = [
   [".ui-picker", "display:flex;align-items:center;gap:.5rem"],
-  [".ui-picker-label", `color:${theme.tertiaryText};font-size:${theme.metaSize}`],
+  [".ui-field-label", `color:${theme.tertiaryText};font-size:${theme.metaSize}`],
   [".ui-picker-trigger", "min-width:9rem;max-width:16rem"]
 ];
 
@@ -377,7 +410,12 @@ var sidebarLayoutRules = [
   ],
   [
     ".ui-sidebar",
-    `display:flex;flex-direction:column;gap:.5rem;min-height:0;overflow:auto;padding:.75rem .5rem;border-right:${theme.dividerWidth} solid var(--ui-stroke-secondary)`
+    `display:flex;flex-direction:column;min-height:0;border-right:${theme.dividerWidth} solid var(--ui-stroke-secondary)`
+  ],
+  [".ui-sidebar-header", `flex:none;padding:.75rem .5rem;border-bottom:${theme.divider}`],
+  [
+    ".ui-sidebar-list",
+    "display:flex;flex-direction:column;flex:1;gap:.5rem;min-height:0;overflow:auto;padding:.5rem"
   ],
   [".ui-detail", "min-width:0;overflow:auto;padding:1rem 1.5rem"],
   [".ui-content-column", "max-width:48rem;margin:0 auto"]
@@ -403,8 +441,12 @@ var topBarRules = [
     ".ui-top-bar",
     `display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:0 1rem;min-height:calc(${controlHeight} + 2 * ${controlsPadding} + ${theme.dividerWidth});padding:0 1rem;border-bottom:${theme.divider}`
   ],
-  [".ui-top-bar-start", "display:flex;align-items:center;gap:1.5rem"],
-  [".ui-top-bar-title", "margin:0;white-space:nowrap"],
+  [".ui-top-bar-start", "display:flex;align-items:center;gap:1rem"],
+  [
+    ".ui-top-bar .ui-top-bar-start h1.ui-top-bar-title",
+    `margin:0;white-space:nowrap;font-family:var(--portal-font-body,inherit);font-size:${theme.bodySize};line-height:1.25rem;letter-spacing:0;font-weight:${theme.semiboldWeight};color:${theme.primaryText}`
+  ],
+  [".ui-top-bar-divider", `align-self:center;height:1.25rem;border-left:${theme.divider}`],
   [".ui-top-bar .portal-page-tabs", "border-bottom:0"],
   [
     ".ui-top-bar-controls",
@@ -438,19 +480,27 @@ function uiStyles(rootClass) {
   return scopeRules(rootClass, ruleGroups.flat());
 }
 // packages/ui/src/top-bar.tsx
-import { jsx as jsx8, jsxs as jsxs5 } from "react/jsx-runtime";
+import { jsx as jsx8, jsxs as jsxs6, Fragment as Fragment4 } from "react/jsx-runtime";
 function TopBar({ title, tabs, children }) {
-  return /* @__PURE__ */ jsxs5("header", {
+  return /* @__PURE__ */ jsxs6("header", {
     className: "ui-top-bar",
     children: [
-      /* @__PURE__ */ jsxs5("div", {
+      /* @__PURE__ */ jsxs6("div", {
         className: "ui-top-bar-start",
         children: [
           /* @__PURE__ */ jsx8("h1", {
             className: "ui-top-bar-title",
             children: title
           }),
-          tabs
+          tabs === undefined ? undefined : /* @__PURE__ */ jsxs6(Fragment4, {
+            children: [
+              /* @__PURE__ */ jsx8("span", {
+                "aria-hidden": "true",
+                className: "ui-top-bar-divider"
+              }),
+              tabs
+            ]
+          })
         ]
       }),
       /* @__PURE__ */ jsx8("div", {
@@ -510,7 +560,7 @@ var wikiStyles = [
 `);
 
 // plugins/wiki-browser/src/wiki-page.tsx
-import { useState as useState5 } from "react";
+import { useState as useState4 } from "react";
 
 // plugins/wiki-browser/src/api.ts
 function isRecord(data) {
@@ -540,9 +590,6 @@ function parseNote(data) {
   return markdown;
 }
 
-// plugins/wiki-browser/src/file-browser.tsx
-import { useState as useState2 } from "react";
-
 // plugins/wiki-browser/src/file-rows.ts
 function byFolderThenPath(a, b) {
   return Number(b.folder) - Number(a.folder) || a.path.localeCompare(b.path);
@@ -568,25 +615,26 @@ function parentFolder(folder) {
 }
 
 // plugins/wiki-browser/src/file-browser.tsx
-import { jsx as jsx9, jsxs as jsxs6, Fragment as Fragment3 } from "react/jsx-runtime";
+import { jsx as jsx9, jsxs as jsxs7, Fragment as Fragment5 } from "react/jsx-runtime";
+function FileSearch({ query, setQuery }) {
+  return /* @__PURE__ */ jsx9(SearchInput, {
+    label: "Find a wiki file",
+    value: query,
+    onChange: setQuery
+  });
+}
 function FileBrowser({
   files,
+  query,
   selected,
   select,
   folder,
   setFolder
 }) {
-  const [query, setQuery] = useState2("");
   const searching = query.trim() !== "";
   const rows = fileRows(files, folder, query);
-  return /* @__PURE__ */ jsxs6(Fragment3, {
+  return /* @__PURE__ */ jsxs7(Fragment5, {
     children: [
-      /* @__PURE__ */ jsx9(SearchInput, {
-        label: "Find a wiki file",
-        placeholder: "Find a file…",
-        value: query,
-        onChange: setQuery
-      }),
       !searching && folder && /* @__PURE__ */ jsx9("button", {
         type: "button",
         className: "ui-row",
@@ -744,7 +792,7 @@ function WikiMarkdown({
 }
 
 // plugins/wiki-browser/src/note-view.tsx
-import { jsx as jsx11, jsxs as jsxs7, Fragment as Fragment4 } from "react/jsx-runtime";
+import { jsx as jsx11, jsxs as jsxs8, Fragment as Fragment6 } from "react/jsx-runtime";
 var revokeDelayMs = 1000;
 function downloadMarkdown(path, markdown) {
   const url = URL.createObjectURL(new Blob([markdown], { type: "text/markdown;charset=utf-8" }));
@@ -768,9 +816,9 @@ function NoteView({ note, selected, files, openNote }) {
     return /* @__PURE__ */ jsx11(ErrorMessage, {
       children: note.error
     });
-  return /* @__PURE__ */ jsxs7(Fragment4, {
+  return /* @__PURE__ */ jsxs8(Fragment6, {
     children: [
-      /* @__PURE__ */ jsxs7("div", {
+      /* @__PURE__ */ jsxs8("div", {
         className: "wiki-browser-note-bar",
         children: [
           /* @__PURE__ */ jsx11("span", {
@@ -798,11 +846,11 @@ function NoteView({ note, selected, files, openNote }) {
 }
 
 // plugins/wiki-browser/src/pending-vault.tsx
-import { useEffect, useState as useState3 } from "react";
+import { useEffect, useState as useState2 } from "react";
 import { jsx as jsx12 } from "react/jsx-runtime";
 var PLACEHOLDER_DELAY_MS = 200;
 function useSlow() {
-  const [slow, setSlow] = useState3(false);
+  const [slow, setSlow] = useState2(false);
   useEffect(() => {
     const timer = setTimeout(() => {
       setSlow(true);
@@ -829,11 +877,11 @@ function PendingFiles() {
 }
 
 // plugins/wiki-browser/src/setup-notice.tsx
-import { useId as useId2 } from "react";
-import { jsx as jsx13, jsxs as jsxs8 } from "react/jsx-runtime";
+import { useId as useId4 } from "react";
+import { jsx as jsx13, jsxs as jsxs9 } from "react/jsx-runtime";
 function SetupNotice({ setup }) {
-  const title = useId2();
-  return /* @__PURE__ */ jsxs8("section", {
+  const title = useId4();
+  return /* @__PURE__ */ jsxs9("section", {
     "aria-labelledby": title,
     className: "wiki-browser-setup",
     children: [
@@ -842,7 +890,7 @@ function SetupNotice({ setup }) {
         className: "wiki-browser-setup-title",
         children: setup.title
       }),
-      /* @__PURE__ */ jsxs8("p", {
+      /* @__PURE__ */ jsxs9("p", {
         className: "wiki-browser-muted",
         children: [
           "Wiki path: ",
@@ -854,7 +902,7 @@ function SetupNotice({ setup }) {
       }),
       /* @__PURE__ */ jsx13("ol", {
         className: "wiki-browser-setup-steps",
-        children: setup.steps.map((step) => /* @__PURE__ */ jsxs8("li", {
+        children: setup.steps.map((step) => /* @__PURE__ */ jsxs9("li", {
           children: [
             /* @__PURE__ */ jsx13("p", {
               className: "wiki-browser-setup-text",
@@ -874,12 +922,12 @@ function SetupNotice({ setup }) {
 }
 
 // plugins/wiki-browser/src/wiki-request.ts
-import { useEffect as useEffect2, useState as useState4 } from "react";
+import { useEffect as useEffect2, useState as useState3 } from "react";
 function errorMessage(error) {
   return error instanceof Error && error.message ? error.message : "The wiki could not be loaded.";
 }
 function useWikiRequest(rest, path, refresh, parse) {
-  const [settled, setSettled] = useState4();
+  const [settled, setSettled] = useState3();
   useEffect2(() => {
     if (!path)
       return;
@@ -908,7 +956,7 @@ function useWikiRequest(rest, path, refresh, parse) {
 }
 
 // plugins/wiki-browser/src/wiki-page.tsx
-import { jsx as jsx14, jsxs as jsxs9 } from "react/jsx-runtime";
+import { jsx as jsx14, jsxs as jsxs10 } from "react/jsx-runtime";
 function folderOf(path) {
   return path.slice(0, path.lastIndexOf("/") + 1);
 }
@@ -921,8 +969,8 @@ function notePath(selected) {
   return selected === undefined ? "" : `/file?${new URLSearchParams({ path: selected })}`;
 }
 function useNavigation() {
-  const [selection, setSelection] = useState5();
-  const [folder, setFolder] = useState5("");
+  const [selection, setSelection] = useState4();
+  const [folder, setFolder] = useState4("");
   const openNote = (path) => {
     setSelection(path);
     setFolder(folderOf(path));
@@ -934,12 +982,18 @@ function Vault({ rest, files, refresh, navigation }) {
   const selected = files === undefined ? undefined : chooseNote(selection, files);
   const note = useWikiRequest(rest, notePath(selected), refresh, parseNote);
   const noteLoading = files === undefined || note === undefined && selected !== undefined;
-  return /* @__PURE__ */ jsxs9(SidebarLayout, {
+  const [query, setQuery] = useState4("");
+  return /* @__PURE__ */ jsxs10(SidebarLayout, {
     sidebar: "Wiki files",
     detail: "Wiki note",
+    header: /* @__PURE__ */ jsx14(FileSearch, {
+      query,
+      setQuery
+    }),
     children: [
       files === undefined ? /* @__PURE__ */ jsx14(PendingFiles, {}) : /* @__PURE__ */ jsx14(FileBrowser, {
         files,
+        query,
         selected,
         select: openNote,
         folder,
@@ -979,10 +1033,10 @@ function Listing({ rest, listing, refresh, navigation }) {
   });
 }
 function WikiPage({ rest }) {
-  const [refresh, setRefresh] = useState5(0);
+  const [refresh, setRefresh] = useState4(0);
   const listing = useWikiRequest(rest, "/files", refresh, parseListing);
   const navigation = useNavigation();
-  return /* @__PURE__ */ jsxs9("section", {
+  return /* @__PURE__ */ jsxs10("section", {
     "aria-label": "Wiki",
     className: "wiki-browser",
     "data-page-surface": "",

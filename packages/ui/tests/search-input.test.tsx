@@ -12,7 +12,6 @@ function Typed({ submit }: { readonly submit?: (q: string) => void }): ReactNode
   return (
     <SearchInput
       label="Search notes"
-      placeholder="Find…"
       value={q}
       onChange={setQ}
       onSubmit={
@@ -53,4 +52,17 @@ it('takes Enter without a submit', async () => {
   render(<Typed />)
   await user.type(screen.getByRole('searchbox'), 'cats{Enter}')
   expect(screen.getByRole<HTMLInputElement>('searchbox').value).toBe('cats')
+})
+
+it("reads Ben's placeholder, search...", () => {
+  render(<Typed />)
+  expect(screen.getByRole<HTMLInputElement>('searchbox').placeholder).toBe('search...')
+})
+
+it('describes Enter as what runs a search that waits for it, and only then', () => {
+  const { unmount } = render(<Typed submit={() => {}} />)
+  expect(screen.getByRole('searchbox', { description: /Enter/u })).toBeDefined()
+  unmount()
+  render(<Typed />)
+  expect(screen.queryByRole('searchbox', { description: /Enter/u })).toBeNull()
 })

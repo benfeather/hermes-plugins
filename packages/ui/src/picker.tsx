@@ -46,7 +46,7 @@ export function Picker(props: PickerProps): ReactNode {
   const { label, choices, unsetLabel } = props
   return (
     <div role="group" aria-label={label} className="ui-picker">
-      <span aria-hidden="true" className="ui-picker-label">
+      <span aria-hidden="true" className="ui-field-label">
         {label}
       </span>
       <Select

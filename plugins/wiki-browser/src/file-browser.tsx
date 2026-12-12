@@ -1,12 +1,28 @@
 import { RowList, SearchInput } from '@hermes-plugins/ui'
-import { useState } from 'react'
 import type { ReactNode } from 'react'
 
 import { fileRows, parentFolder } from './file-rows.ts'
 
+/** The file search's text, and what typing does. */
+export interface FileSearchProps {
+  readonly query: string
+  readonly setQuery: (query: string) => void
+}
+
+/**
+ * The search box that heads the file list, which shows every note matching it.
+ * @param props - The search's text, and what typing does.
+ * @returns The search box.
+ */
+export function FileSearch({ query, setQuery }: FileSearchProps): ReactNode {
+  return <SearchInput label="Find a wiki file" value={query} onChange={setQuery} />
+}
+
 /** What the file list shows, and how it changes the selection and the open folder. */
 export interface FileBrowserProps {
   readonly files: readonly string[]
+  /** The file search's text, which lists every matching note in place of the open folder. */
+  readonly query: string
   readonly selected: string | undefined
   readonly select: (path: string) => void
   readonly folder: string
@@ -14,28 +30,23 @@ export interface FileBrowserProps {
 }
 
 /**
- * The vault's file list: a folder at a time, or every note matching a search.
- * @param props - The vault's files, the selected note and open folder, and their setters.
+ * The vault's file list: a folder at a time, or every note matching the file search.
+ * @param props - The vault's files, the search, the selected note and open folder, and their
+ *   setters.
  * @returns The file list.
  */
 export function FileBrowser({
   files,
+  query,
   selected,
   select,
   folder,
   setFolder,
 }: FileBrowserProps): ReactNode {
-  const [query, setQuery] = useState('')
   const searching = query.trim() !== ''
   const rows = fileRows(files, folder, query)
   return (
     <>
-      <SearchInput
-        label="Find a wiki file"
-        placeholder="Find a file…"
-        value={query}
-        onChange={setQuery}
-      />
       {!searching && folder && (
         <button
           type="button"

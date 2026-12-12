@@ -28,7 +28,6 @@ export function SessionFilters({ view, scopes, change }: SessionFiltersProps): R
       label="Session filters"
       search={{
         label: 'Search sessions',
-        placeholder: 'Title or summary contains…',
         value: view.q,
         onChange: (q) => {
           set('q', q)

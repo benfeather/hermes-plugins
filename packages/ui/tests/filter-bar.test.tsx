@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event'
 import type { ReactNode } from 'react'
 import { beforeEach, expect, it } from 'vitest'
 
-import { FilterBar } from '@hermes-plugins/ui'
+import { FilterBar, uiStyles } from '@hermes-plugins/ui'
 
 beforeEach(() => {
   window.localStorage.clear()
@@ -22,7 +22,6 @@ function bar({ panelKey = 'test:filters', active = false, submit }: BarProps = {
       label="Note filters"
       search={{
         label: 'Search notes',
-        placeholder: 'Find…',
         value: 'cats',
         onChange: () => {},
         onSubmit: submit,
@@ -91,4 +90,10 @@ it('submits the search on Enter', async () => {
   )
   await user.type(screen.getByRole('searchbox'), '{Enter}')
   expect(submits).toBe(1)
+})
+
+it("lines its panel's rows up on one grid, labels in one column and controls in the other", () => {
+  const styles = uiStyles('.root')
+  expect(styles).toMatch(/\.ui-filter-panel\{[^}]*display:grid;[^}]*grid-template-columns:/u)
+  expect(styles).toMatch(/\.ui-filter-panel>\*\{[^}]*grid-template-columns:subgrid/u)
 })
