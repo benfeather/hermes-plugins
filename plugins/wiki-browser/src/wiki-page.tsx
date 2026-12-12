@@ -35,16 +35,24 @@ interface Navigation {
   readonly folder: string
   readonly setFolder: (folder: string) => void
   readonly openNote: (path: string) => void
+  /** Whether a note was opened since the list was last shown, which a narrow page shows alone. */
+  readonly noteOpen: boolean
+  readonly closeNote: () => void
 }
 
 function useNavigation(): Navigation {
   const [selection, setSelection] = useState<string>()
   const [folder, setFolder] = useState('')
+  const [noteOpen, setNoteOpen] = useState(false)
   const openNote = (path: string): void => {
     setSelection(path)
     setFolder(folderOf(path))
+    setNoteOpen(true)
   }
-  return { selection, folder, setFolder, openNote }
+  const closeNote = (): void => {
+    setNoteOpen(false)
+  }
+  return { selection, folder, setFolder, openNote, noteOpen, closeNote }
 }
 
 interface VaultProps extends WikiPageProps {
@@ -57,7 +65,7 @@ interface VaultProps extends WikiPageProps {
 // One layout from the first frame, its columns kept across the load: the listing and the note fill
 // them in, and the note's placeholders stay up from the listing through the note
 function Vault({ rest, files, refresh, navigation }: VaultProps): ReactNode {
-  const { selection, folder, setFolder, openNote } = navigation
+  const { selection, folder, setFolder, openNote, noteOpen, closeNote } = navigation
   const selected = files === undefined ? undefined : chooseNote(selection, files)
   const note = useWikiRequest(rest, notePath(selected), refresh, parseNote)
   const noteLoading = files === undefined || (note === undefined && selected !== undefined)
@@ -66,6 +74,7 @@ function Vault({ rest, files, refresh, navigation }: VaultProps): ReactNode {
     <SidebarLayout
       sidebar="Wiki files"
       detail="Wiki note"
+      closeDetail={noteOpen ? closeNote : undefined}
       header={<FileSearch query={query} setQuery={setQuery} />}
     >
       {files === undefined ? (

@@ -160,6 +160,18 @@ describe('the Sessions sidebar', () => {
     expect(window.history.length).toBe(entries + 1)
   })
 
+  it('goes back from a picked session to the list, keeping the filters', async () => {
+    const user = userEvent.setup()
+    open('#/memory?sessions.q=trip')
+    await listed([lisbon.id])
+    expect(screen.queryByRole('button', { name: 'Back' })).toBeNull()
+    await user.click(within(list()).getByRole('button', { name: /Lisbon trip/u }))
+    await user.click(screen.getByRole('button', { name: 'Back' }))
+    expect(window.location.hash).not.toContain('sessions.session=')
+    expect(window.location.hash).toContain('sessions.q=trip')
+    expect(within(list()).queryByRole('button', { current: true })).toBeNull()
+  })
+
   it('says when no session matches, and when the peer has none', async () => {
     const user = userEvent.setup()
     open()

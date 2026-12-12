@@ -146,6 +146,8 @@ function Markdown({ children, resolveLink = noResolver }) {
     })
   });
 }
+// packages/ui/src/page-tabs.tsx
+import { useLayoutEffect, useRef } from "react";
 // packages/ui/src/picker.tsx
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@hermes/plugin-sdk";
 // packages/ui/src/row-list.tsx
@@ -223,15 +225,18 @@ function RowList({ label, list, emptyTitle, children }) {
   });
 }
 // packages/ui/src/sidebar-layout.tsx
+import { Button as Button3, Codicon as Codicon2 } from "@hermes/plugin-sdk";
 import { jsx as jsx7, jsxs as jsxs5 } from "react/jsx-runtime";
 function SidebarLayout({
   sidebar,
   detail,
   header,
+  closeDetail,
   children
 }) {
   return /* @__PURE__ */ jsxs5("div", {
     className: "ui-sidebar-layout",
+    "data-detail-open": closeDetail === undefined ? undefined : "",
     children: [
       /* @__PURE__ */ jsxs5("nav", {
         "aria-label": sidebar,
@@ -246,6 +251,21 @@ function SidebarLayout({
             children: children[0]
           })
         ]
+      }),
+      closeDetail === undefined ? undefined : /* @__PURE__ */ jsx7("div", {
+        className: "ui-detail-back",
+        children: /* @__PURE__ */ jsxs5(Button3, {
+          variant: "ghost",
+          size: "sm",
+          onClick: closeDetail,
+          children: [
+            /* @__PURE__ */ jsx7(Codicon2, {
+              name: "chevron-left",
+              "aria-hidden": "true"
+            }),
+            "Back"
+          ]
+        })
       }),
       /* @__PURE__ */ jsx7("section", {
         "aria-label": detail,
@@ -299,6 +319,7 @@ var theme = {
   mediumWeight: "var(--portal-weight-medium,500)",
   semiboldWeight: "var(--portal-weight-semibold,600)",
   controlRadius: "var(--portal-radius-control,.375rem)",
+  touchTarget: "var(--portal-touch-target,2.75rem)",
   placeholderFade: "opacity:.6;transition:opacity var(--portal-motion-base,.2s)"
 };
 
@@ -309,6 +330,9 @@ var iconButtonRules = [
     ".ui-filter-dot",
     `position:absolute;top:.25rem;right:.25rem;width:.375rem;height:.375rem;border-radius:50%;background:${theme.brandText}`
   ]
+];
+var iconButtonTouchRules = [
+  [".ui-icon-button", `min-width:${theme.touchTarget};min-height:${theme.touchTarget}`]
 ];
 
 // packages/ui/src/markdown-rules.ts
@@ -381,6 +405,9 @@ var pageTabsRules = [
   [".portal-page-tab-label", "white-space:nowrap", "fallback"]
 ];
 
+// packages/ui/src/page-rules.ts
+var pageRules = [["&", "container:ui-page/inline-size"]];
+
 // packages/ui/src/picker-rules.ts
 var pickerRules = [
   [".ui-picker", "display:flex;align-items:center;gap:.5rem"],
@@ -418,7 +445,23 @@ var sidebarLayoutRules = [
     "display:flex;flex-direction:column;flex:1;gap:.5rem;min-height:0;overflow:auto;padding:.5rem"
   ],
   [".ui-detail", "min-width:0;overflow:auto;padding:1rem 1.5rem"],
+  [".ui-detail-back", "display:none"],
   [".ui-content-column", "max-width:48rem;margin:0 auto"]
+];
+var sidebarLayoutNarrowRules = [
+  [
+    ".ui-sidebar-layout",
+    "grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)"
+  ],
+  [".ui-sidebar-layout>:is(.ui-sidebar,.ui-detail)", "grid-area:2/1"],
+  [".ui-sidebar", "border-right:0"],
+  [".ui-detail", "padding:1rem"],
+  [".ui-sidebar-layout[data-detail-open] .ui-sidebar", "visibility:hidden"],
+  [".ui-sidebar-layout:not([data-detail-open]) .ui-detail", "visibility:hidden"],
+  [
+    ".ui-sidebar-layout[data-detail-open] .ui-detail-back",
+    `display:flex;grid-area:1/1;padding:.25rem .5rem;border-bottom:${theme.divider}`
+  ]
 ];
 
 // packages/ui/src/states-rules.ts
@@ -453,9 +496,17 @@ var topBarRules = [
     `display:flex;flex-wrap:wrap;align-items:center;gap:.5rem;padding-block:${controlsPadding}`
   ]
 ];
+var topBarNarrowRules = [
+  [".ui-top-bar-start", "min-width:0;max-width:100%"],
+  [".ui-top-bar .portal-page-tabs", "min-width:0;overflow-x:auto;scrollbar-width:none"],
+  [".ui-top-bar-controls", "min-width:0"]
+];
 
 // packages/ui/src/styles.ts
+var NARROW_PAGE = "@container ui-page (width < 48rem)";
+var COARSE_POINTER = "@media (hover:none),(pointer:coarse)";
 var ruleGroups = [
+  pageRules,
   dateRangeRules,
   filterBarRules,
   iconButtonRules,
@@ -467,17 +518,25 @@ var ruleGroups = [
   statesRules,
   topBarRules
 ];
-function scopeRules(rootClass, rules) {
-  return rules.map(([selector, declarations, weight]) => {
+var narrowGroups = [sidebarLayoutNarrowRules, topBarNarrowRules];
+var touchGroups = [iconButtonTouchRules];
+function scopeRules(rootClass, rules, condition) {
+  const css = rules.map(([selector, declarations, weight]) => {
     if (weight === "fallback")
       return `:where(${rootClass}) :where(${selector}){${declarations}}`;
     const scoped = selector.includes("&") ? selector.replaceAll("&", rootClass) : `${rootClass} ${selector}`;
     return `${scoped}{${declarations}}`;
   }).join(`
 `);
+  return condition === undefined ? css : `${condition}{${css}}`;
 }
 function uiStyles(rootClass) {
-  return scopeRules(rootClass, ruleGroups.flat());
+  return [
+    scopeRules(rootClass, ruleGroups.flat()),
+    scopeRules(rootClass, narrowGroups.flat(), NARROW_PAGE),
+    scopeRules(rootClass, touchGroups.flat(), COARSE_POINTER)
+  ].join(`
+`);
 }
 // packages/ui/src/top-bar.tsx
 import { jsx as jsx8, jsxs as jsxs6, Fragment as Fragment4 } from "react/jsx-runtime";
@@ -512,10 +571,10 @@ function TopBar({ title, tabs, children }) {
 }
 // plugins/wiki-browser/src/styles.ts
 var ROOT = ".wiki-browser";
-var pageRules = [
+var pageRules2 = [
   [
     "&",
-    `container-type:inline-size;display:flex;flex-direction:column;height:100%;min-height:0;font-size:${theme.bodySize};line-height:1.25rem`
+    `display:flex;flex-direction:column;height:100%;min-height:0;font-size:${theme.bodySize};line-height:1.25rem`
   ],
   [".wiki-browser-body", "display:flex;flex-direction:column;flex:1;min-height:0"],
   [".wiki-browser-body>.ui-status", "padding-inline:1rem"],
@@ -545,19 +604,8 @@ var pageRules = [
   ],
   [".wiki-browser-path", `color:${theme.tertiaryText};word-break:break-all`]
 ];
-var narrowRules = [
-  [
-    ".ui-sidebar-layout",
-    "grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)"
-  ],
-  [".ui-sidebar", `max-height:16rem;border-right:0;border-bottom:${theme.divider}`]
-];
-var wikiStyles = [
-  uiStyles(ROOT),
-  scopeRules(ROOT, pageRules),
-  `@container (max-width:48rem){${scopeRules(ROOT, narrowRules)}}`
-].join(`
-`);
+var wikiStyles = `${uiStyles(ROOT)}
+${scopeRules(ROOT, pageRules2)}`;
 
 // plugins/wiki-browser/src/wiki-page.tsx
 import { useState as useState4 } from "react";
@@ -667,7 +715,7 @@ function FileBrowser({
 }
 
 // plugins/wiki-browser/src/note-view.tsx
-import { Button as Button3, EmptyState as EmptyState2 } from "@hermes/plugin-sdk";
+import { Button as Button4, EmptyState as EmptyState2 } from "@hermes/plugin-sdk";
 
 // plugins/wiki-browser/src/wikilinks.ts
 var wikiPrefix = "#wiki:";
@@ -825,7 +873,7 @@ function NoteView({ note, selected, files, openNote }) {
             className: "wiki-browser-path",
             children: selected
           }),
-          /* @__PURE__ */ jsx11(Button3, {
+          /* @__PURE__ */ jsx11(Button4, {
             variant: "outline",
             size: "sm",
             onClick: () => {
@@ -971,14 +1019,19 @@ function notePath(selected) {
 function useNavigation() {
   const [selection, setSelection] = useState4();
   const [folder, setFolder] = useState4("");
+  const [noteOpen, setNoteOpen] = useState4(false);
   const openNote = (path) => {
     setSelection(path);
     setFolder(folderOf(path));
+    setNoteOpen(true);
   };
-  return { selection, folder, setFolder, openNote };
+  const closeNote = () => {
+    setNoteOpen(false);
+  };
+  return { selection, folder, setFolder, openNote, noteOpen, closeNote };
 }
 function Vault({ rest, files, refresh, navigation }) {
-  const { selection, folder, setFolder, openNote } = navigation;
+  const { selection, folder, setFolder, openNote, noteOpen, closeNote } = navigation;
   const selected = files === undefined ? undefined : chooseNote(selection, files);
   const note = useWikiRequest(rest, notePath(selected), refresh, parseNote);
   const noteLoading = files === undefined || note === undefined && selected !== undefined;
@@ -986,6 +1039,7 @@ function Vault({ rest, files, refresh, navigation }) {
   return /* @__PURE__ */ jsxs10(SidebarLayout, {
     sidebar: "Wiki files",
     detail: "Wiki note",
+    closeDetail: noteOpen ? closeNote : undefined,
     header: /* @__PURE__ */ jsx14(FileSearch, {
       query,
       setQuery

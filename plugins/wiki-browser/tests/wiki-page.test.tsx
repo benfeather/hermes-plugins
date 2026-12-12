@@ -88,6 +88,23 @@ describe(WikiPage, () => {
     expect(plan.getAttribute('aria-current')).toBe('true')
   })
 
+  // A narrow page shows the list first, then the note opened from it, with a way back
+  it('offers a way back to the list only once a note is opened, keeping that note', async () => {
+    const user = userEvent.setup()
+    render(<WikiPage rest={fakeWiki(vault).rest} />)
+    expect((await note()).textContent).toMatch(/^Welcome\./u)
+    expect(screen.queryByRole('button', { name: 'Back' })).toBeNull()
+    await user.click(await within(await files()).findByRole('button', { name: 'projects/' }))
+    expect(screen.queryByRole('button', { name: 'Back' })).toBeNull()
+    await user.click(within(await files()).getByRole('button', { name: 'Plan.md' }))
+    await user.click(screen.getByRole('button', { name: 'Back' }))
+    expect(screen.queryByRole('button', { name: 'Back' })).toBeNull()
+    expect((await note()).textContent).toMatch(/^The plan\./u)
+    expect(within(await files()).getByRole('button', { name: 'Plan.md' })).toBeInstanceOf(
+      HTMLElement,
+    )
+  })
+
   it('leaves the folder for its parent', async () => {
     const user = userEvent.setup()
     render(<WikiPage rest={fakeWiki(vault).rest} />)

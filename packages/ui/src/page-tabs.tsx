@@ -1,3 +1,4 @@
+import { useLayoutEffect, useRef } from 'react'
 import type { KeyboardEvent, ReactNode } from 'react'
 
 /** One page tab: its id and its label. */
@@ -21,9 +22,20 @@ const STEPS: Readonly<Record<string, (index: number, count: number) => number>> 
   End: (_, count) => count - 1,
 }
 
+// A narrow page scrolls its tabs sideways, so the selected one may sit outside the bar
+function revealSelected(bar: HTMLElement): void {
+  const tab = bar.querySelector('[aria-selected=true]')
+  if (tab === null) return
+  const shown = bar.getBoundingClientRect()
+  const { left, right } = tab.getBoundingClientRect()
+  if (left < shown.left) bar.scrollLeft -= shown.left - left
+  else if (right > shown.right) bar.scrollLeft += right - shown.right
+}
+
 /**
  * A page's tab bar, in the markup and classes of the Webapp's own page tabs, which its SDK does
- * not export. Arrow keys, Home and End move and select, as there.
+ * not export. Arrow keys, Home and End move and select, as there. When the tabs scroll, the
+ * selected one is scrolled into view.
  * @param props - The tabs, the selected one, and what selecting another does.
  * @returns The tab bar.
  */
@@ -33,6 +45,10 @@ export function PageTabs<T extends string>({
   value,
   onChange,
 }: PageTabsProps<T>): ReactNode {
+  const bar = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    if (bar.current !== null) revealSelected(bar.current)
+  }, [value])
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>): void => {
     const step = STEPS[event.key]
     const index = tabs.findIndex((tab) => tab.id === value)
@@ -43,7 +59,7 @@ export function PageTabs<T extends string>({
     event.currentTarget.querySelector<HTMLElement>(`[data-tab-id="${next.id}"]`)?.focus()
   }
   return (
-    <div className="portal-page-tabs" data-variant="underline">
+    <div ref={bar} className="portal-page-tabs" data-variant="underline">
       <div
         role="tablist"
         aria-label={label}

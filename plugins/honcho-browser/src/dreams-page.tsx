@@ -45,6 +45,13 @@ export function DreamsPage({
     <SidebarLayout
       sidebar="Dreams sidebar"
       detail="Dream run"
+      closeDetail={
+        view.dream === undefined
+          ? undefined
+          : () => {
+              change({ ...view, dream: undefined })
+            }
+      }
       header={<DreamFilters view={view} peer={scope?.peer} change={change} />}
     >
       <DreamList list={list} view={view} change={change} />

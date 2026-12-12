@@ -1,4 +1,4 @@
-import { scopeRules, theme, uiStyles } from '@hermes-plugins/ui'
+import { NARROW_PAGE, scopeRules, theme, uiStyles } from '@hermes-plugins/ui'
 import type { StyleRule } from '@hermes-plugins/ui'
 
 const ROOT = '.honcho-browser'
@@ -85,5 +85,37 @@ const pageRules: readonly StyleRule[] = [
   ['.honcho-browser-results-session', 'max-width:16rem;overflow-wrap:anywhere'],
 ]
 
+// A narrow page puts the scope's two pickers side by side under their labels across the bar, lets
+// a detail's head wrap, and stacks each search result as a card: its meta line over its message
+const narrowRules: readonly StyleRule[] = [
+  ['.ui-top-bar-controls', 'flex:1 1 100%;flex-wrap:nowrap;align-items:flex-end'],
+  [
+    '.honcho-browser-scope',
+    'display:grid;flex:1;min-width:0;grid-template-columns:repeat(2,minmax(0,1fr));gap:.5rem',
+  ],
+  ['.honcho-browser-scope .ui-picker', 'flex-direction:column;align-items:stretch;gap:.25rem'],
+  ['.honcho-browser-scope .ui-picker-trigger', 'min-width:0;max-width:none'],
+  ['.ui-detail .honcho-browser-row-head', 'flex-wrap:wrap'],
+  ['.honcho-browser-search-row .ui-filter-panel', 'max-width:none'],
+  ['.honcho-browser-results', 'display:block'],
+  ['.honcho-browser-results thead', 'display:none'],
+  ['.honcho-browser-results tbody', 'display:block'],
+  [
+    '.honcho-browser-results tr',
+    `display:flex;flex-wrap:wrap;gap:.125rem .5rem;padding:.5rem 0;border-bottom:${theme.divider}`,
+  ],
+  ['.honcho-browser-results td', 'padding:0'],
+  ['.honcho-browser-results td:nth-child(2)', meta],
+  [
+    '.honcho-browser-results .honcho-browser-results-session',
+    `flex:1;min-width:0;max-width:none;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;${meta}`,
+  ],
+  ['.honcho-browser-results .honcho-browser-text', 'flex:1 1 100%'],
+]
+
 /** The page's stylesheet: the library's, then the page's own rules, all scoped under its root. */
-export const memoryStyles = `${uiStyles(ROOT)}\n${scopeRules(ROOT, pageRules)}`
+export const memoryStyles = [
+  uiStyles(ROOT),
+  scopeRules(ROOT, pageRules),
+  scopeRules(ROOT, narrowRules, NARROW_PAGE),
+].join('\n')

@@ -57,6 +57,13 @@ export function ConclusionsPage({
     <SidebarLayout
       sidebar="Conclusions sidebar"
       detail="Conclusion"
+      closeDetail={
+        view.conclusion === undefined
+          ? undefined
+          : () => {
+              change({ ...view, conclusion: undefined })
+            }
+      }
       header={
         <ConclusionFilters
           view={view}

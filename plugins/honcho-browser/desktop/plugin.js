@@ -370,6 +370,7 @@ function Markdown({ children, resolveLink = noResolver }) {
   });
 }
 // packages/ui/src/page-tabs.tsx
+import { useLayoutEffect, useRef } from "react";
 import { jsx as jsx7 } from "react/jsx-runtime";
 var STEPS = {
   ArrowRight: (index, count) => (index + 1) % count,
@@ -377,12 +378,28 @@ var STEPS = {
   Home: () => 0,
   End: (_, count) => count - 1
 };
+function revealSelected(bar) {
+  const tab = bar.querySelector("[aria-selected=true]");
+  if (tab === null)
+    return;
+  const shown = bar.getBoundingClientRect();
+  const { left, right } = tab.getBoundingClientRect();
+  if (left < shown.left)
+    bar.scrollLeft -= shown.left - left;
+  else if (right > shown.right)
+    bar.scrollLeft += right - shown.right;
+}
 function PageTabs({
   label,
   tabs,
   value,
   onChange
 }) {
+  const bar = useRef(null);
+  useLayoutEffect(() => {
+    if (bar.current !== null)
+      revealSelected(bar.current);
+  }, [value]);
   const onKeyDown = (event) => {
     const step = STEPS[event.key];
     const index = tabs.findIndex((tab) => tab.id === value);
@@ -394,6 +411,7 @@ function PageTabs({
     event.currentTarget.querySelector(`[data-tab-id="${next.id}"]`)?.focus();
   };
   return /* @__PURE__ */ jsx7("div", {
+    ref: bar,
     className: "portal-page-tabs",
     "data-variant": "underline",
     children: /* @__PURE__ */ jsx7("div", {
@@ -565,15 +583,18 @@ function RowList({ label, list, emptyTitle, children }) {
   });
 }
 // packages/ui/src/sidebar-layout.tsx
+import { Button as Button3, Codicon as Codicon2 } from "@hermes/plugin-sdk";
 import { jsx as jsx11, jsxs as jsxs8 } from "react/jsx-runtime";
 function SidebarLayout({
   sidebar,
   detail,
   header,
+  closeDetail,
   children
 }) {
   return /* @__PURE__ */ jsxs8("div", {
     className: "ui-sidebar-layout",
+    "data-detail-open": closeDetail === undefined ? undefined : "",
     children: [
       /* @__PURE__ */ jsxs8("nav", {
         "aria-label": sidebar,
@@ -588,6 +609,21 @@ function SidebarLayout({
             children: children[0]
           })
         ]
+      }),
+      closeDetail === undefined ? undefined : /* @__PURE__ */ jsx11("div", {
+        className: "ui-detail-back",
+        children: /* @__PURE__ */ jsxs8(Button3, {
+          variant: "ghost",
+          size: "sm",
+          onClick: closeDetail,
+          children: [
+            /* @__PURE__ */ jsx11(Codicon2, {
+              name: "chevron-left",
+              "aria-hidden": "true"
+            }),
+            "Back"
+          ]
+        })
       }),
       /* @__PURE__ */ jsx11("section", {
         "aria-label": detail,
@@ -641,6 +677,7 @@ var theme = {
   mediumWeight: "var(--portal-weight-medium,500)",
   semiboldWeight: "var(--portal-weight-semibold,600)",
   controlRadius: "var(--portal-radius-control,.375rem)",
+  touchTarget: "var(--portal-touch-target,2.75rem)",
   placeholderFade: "opacity:.6;transition:opacity var(--portal-motion-base,.2s)"
 };
 
@@ -651,6 +688,9 @@ var iconButtonRules = [
     ".ui-filter-dot",
     `position:absolute;top:.25rem;right:.25rem;width:.375rem;height:.375rem;border-radius:50%;background:${theme.brandText}`
   ]
+];
+var iconButtonTouchRules = [
+  [".ui-icon-button", `min-width:${theme.touchTarget};min-height:${theme.touchTarget}`]
 ];
 
 // packages/ui/src/markdown-rules.ts
@@ -723,6 +763,9 @@ var pageTabsRules = [
   [".portal-page-tab-label", "white-space:nowrap", "fallback"]
 ];
 
+// packages/ui/src/page-rules.ts
+var pageRules = [["&", "container:ui-page/inline-size"]];
+
 // packages/ui/src/picker-rules.ts
 var pickerRules = [
   [".ui-picker", "display:flex;align-items:center;gap:.5rem"],
@@ -760,7 +803,23 @@ var sidebarLayoutRules = [
     "display:flex;flex-direction:column;flex:1;gap:.5rem;min-height:0;overflow:auto;padding:.5rem"
   ],
   [".ui-detail", "min-width:0;overflow:auto;padding:1rem 1.5rem"],
+  [".ui-detail-back", "display:none"],
   [".ui-content-column", "max-width:48rem;margin:0 auto"]
+];
+var sidebarLayoutNarrowRules = [
+  [
+    ".ui-sidebar-layout",
+    "grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)"
+  ],
+  [".ui-sidebar-layout>:is(.ui-sidebar,.ui-detail)", "grid-area:2/1"],
+  [".ui-sidebar", "border-right:0"],
+  [".ui-detail", "padding:1rem"],
+  [".ui-sidebar-layout[data-detail-open] .ui-sidebar", "visibility:hidden"],
+  [".ui-sidebar-layout:not([data-detail-open]) .ui-detail", "visibility:hidden"],
+  [
+    ".ui-sidebar-layout[data-detail-open] .ui-detail-back",
+    `display:flex;grid-area:1/1;padding:.25rem .5rem;border-bottom:${theme.divider}`
+  ]
 ];
 
 // packages/ui/src/states-rules.ts
@@ -795,9 +854,17 @@ var topBarRules = [
     `display:flex;flex-wrap:wrap;align-items:center;gap:.5rem;padding-block:${controlsPadding}`
   ]
 ];
+var topBarNarrowRules = [
+  [".ui-top-bar-start", "min-width:0;max-width:100%"],
+  [".ui-top-bar .portal-page-tabs", "min-width:0;overflow-x:auto;scrollbar-width:none"],
+  [".ui-top-bar-controls", "min-width:0"]
+];
 
 // packages/ui/src/styles.ts
+var NARROW_PAGE = "@container ui-page (width < 48rem)";
+var COARSE_POINTER = "@media (hover:none),(pointer:coarse)";
 var ruleGroups = [
+  pageRules,
   dateRangeRules,
   filterBarRules,
   iconButtonRules,
@@ -809,17 +876,25 @@ var ruleGroups = [
   statesRules,
   topBarRules
 ];
-function scopeRules(rootClass, rules) {
-  return rules.map(([selector, declarations, weight]) => {
+var narrowGroups = [sidebarLayoutNarrowRules, topBarNarrowRules];
+var touchGroups = [iconButtonTouchRules];
+function scopeRules(rootClass, rules, condition) {
+  const css = rules.map(([selector, declarations, weight]) => {
     if (weight === "fallback")
       return `:where(${rootClass}) :where(${selector}){${declarations}}`;
     const scoped = selector.includes("&") ? selector.replaceAll("&", rootClass) : `${rootClass} ${selector}`;
     return `${scoped}{${declarations}}`;
   }).join(`
 `);
+  return condition === undefined ? css : `${condition}{${css}}`;
 }
 function uiStyles(rootClass) {
-  return scopeRules(rootClass, ruleGroups.flat());
+  return [
+    scopeRules(rootClass, ruleGroups.flat()),
+    scopeRules(rootClass, narrowGroups.flat(), NARROW_PAGE),
+    scopeRules(rootClass, touchGroups.flat(), COARSE_POINTER)
+  ].join(`
+`);
 }
 // packages/ui/src/top-bar.tsx
 import { jsx as jsx12, jsxs as jsxs9, Fragment as Fragment4 } from "react/jsx-runtime";
@@ -1349,7 +1424,7 @@ function useScope(backend, location, go) {
 }
 
 // plugins/honcho-browser/src/conclusion-detail.tsx
-import { Button as Button3, EmptyState as EmptyState2 } from "@hermes/plugin-sdk";
+import { Button as Button4, EmptyState as EmptyState2 } from "@hermes/plugin-sdk";
 
 // plugins/honcho-browser/src/dates.ts
 var DATE_TIME = new Intl.DateTimeFormat(undefined, {
@@ -1448,7 +1523,7 @@ function Source({
         className: "honcho-browser-text",
         children: found.content
       }),
-      /* @__PURE__ */ jsx14(Button3, {
+      /* @__PURE__ */ jsx14(Button4, {
         variant: "link",
         size: "sm",
         className: "honcho-browser-open",
@@ -1796,6 +1871,9 @@ function ConclusionsPage({
   return /* @__PURE__ */ jsxs14(SidebarLayout, {
     sidebar: "Conclusions sidebar",
     detail: "Conclusion",
+    closeDetail: view.conclusion === undefined ? undefined : () => {
+      change({ ...view, conclusion: undefined });
+    },
     header: /* @__PURE__ */ jsx19(ConclusionFilters, {
       view,
       peer: scope?.peer,
@@ -1822,7 +1900,7 @@ function ConclusionsPage({
 }
 
 // plugins/honcho-browser/src/dream-detail.tsx
-import { Button as Button4, EmptyState as EmptyState3 } from "@hermes/plugin-sdk";
+import { Button as Button5, EmptyState as EmptyState3 } from "@hermes/plugin-sdk";
 
 // plugins/honcho-browser/src/dream-filters.tsx
 import { jsx as jsx20, jsxs as jsxs15 } from "react/jsx-runtime";
@@ -1931,7 +2009,7 @@ function Conclusion({
         className: "honcho-browser-text",
         children: content ?? UNAVAILABLE2
       }),
-      removedInRun === undefined ? undefined : /* @__PURE__ */ jsx21(Button4, {
+      removedInRun === undefined ? undefined : /* @__PURE__ */ jsx21(Button5, {
         variant: "link",
         size: "sm",
         className: "honcho-browser-open",
@@ -2008,7 +2086,7 @@ function Removed({
               className: "honcho-browser-text",
               children: content
             }),
-            replacedBy === undefined ? undefined : /* @__PURE__ */ jsx21(Button4, {
+            replacedBy === undefined ? undefined : /* @__PURE__ */ jsx21(Button5, {
               variant: "link",
               size: "sm",
               className: "honcho-browser-open",
@@ -2157,6 +2235,9 @@ function DreamsPage({
   return /* @__PURE__ */ jsxs18(SidebarLayout, {
     sidebar: "Dreams sidebar",
     detail: "Dream run",
+    closeDetail: view.dream === undefined ? undefined : () => {
+      change({ ...view, dream: undefined });
+    },
     header: /* @__PURE__ */ jsx23(DreamFilters, {
       view,
       peer: scope?.peer,
@@ -2321,7 +2402,7 @@ function SearchFilters({
 }
 
 // plugins/honcho-browser/src/search-results.tsx
-import { Button as Button5, Codicon as Codicon2, EmptyState as EmptyState5 } from "@hermes/plugin-sdk";
+import { Button as Button6, Codicon as Codicon3, EmptyState as EmptyState5 } from "@hermes/plugin-sdk";
 import { jsx as jsx26, jsxs as jsxs21 } from "react/jsx-runtime";
 function escaped(word) {
   return word.replaceAll(/[.*+?^${}()|[\]\\]/gu, String.raw`\$&`);
@@ -2450,7 +2531,7 @@ function HighlightToggle({
   on,
   set
 }) {
-  return /* @__PURE__ */ jsxs21(Button5, {
+  return /* @__PURE__ */ jsxs21(Button6, {
     variant: "ghost",
     size: "sm",
     "aria-pressed": on,
@@ -2459,7 +2540,7 @@ function HighlightToggle({
       set(!on);
     },
     children: [
-      /* @__PURE__ */ jsx26(Codicon2, {
+      /* @__PURE__ */ jsx26(Codicon3, {
         name: "symbol-color",
         "aria-hidden": "true"
       }),
@@ -2571,8 +2652,8 @@ function SearchPage({
 import { EmptyState as EmptyState7 } from "@hermes/plugin-sdk";
 
 // plugins/honcho-browser/src/session-detail.tsx
-import { Button as Button6, EmptyState as EmptyState6, Skeleton as Skeleton2 } from "@hermes/plugin-sdk";
-import { useEffect as useEffect3, useRef } from "react";
+import { Button as Button7, EmptyState as EmptyState6, Skeleton as Skeleton2 } from "@hermes/plugin-sdk";
+import { useEffect as useEffect3, useRef as useRef2 } from "react";
 import { jsx as jsx28, jsxs as jsxs23, Fragment as Fragment5 } from "react/jsx-runtime";
 var PLACEHOLDER_MESSAGES = 4;
 function Placeholders2() {
@@ -2660,7 +2741,7 @@ function Members({ members }) {
   });
 }
 function Message({ message, highlighted }) {
-  const shown = useRef(null);
+  const shown = useRef2(null);
   useEffect3(() => {
     if (highlighted)
       shown.current?.scrollIntoView({ block: "center" });
@@ -2720,7 +2801,7 @@ function Messages({
         message: row,
         highlighted: row.id === message
       }, row.id)),
-      list.loadMore === undefined ? undefined : /* @__PURE__ */ jsx28(Button6, {
+      list.loadMore === undefined ? undefined : /* @__PURE__ */ jsx28(Button7, {
         variant: "ghost",
         size: "sm",
         className: "ui-load-more",
@@ -2930,6 +3011,9 @@ function SessionsPage({ backend, scope, view, change }) {
   return /* @__PURE__ */ jsxs26(SidebarLayout, {
     sidebar: "Sessions sidebar",
     detail: "Session",
+    closeDetail: view.session === undefined ? undefined : () => {
+      change({ ...view, session: undefined, message: undefined });
+    },
     header: /* @__PURE__ */ jsx31(SessionFilters, {
       view,
       scopes: scopes !== undefined && "data" in scopes ? scopes.data : [],
@@ -3110,7 +3194,7 @@ function MemoryPage({ rest }) {
 var ROOT = ".honcho-browser";
 var meta = `color:${theme.tertiaryText};font-size:${theme.metaSize}`;
 var twoLines = "display:-webkit-box;overflow:hidden;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2";
-var pageRules = [
+var pageRules2 = [
   [
     "&",
     `display:flex;flex-direction:column;height:100%;min-height:0;color:${theme.primaryText};font-size:${theme.bodySize}`
@@ -3186,8 +3270,37 @@ var pageRules = [
   [".honcho-browser-results-date", `${meta};white-space:nowrap`],
   [".honcho-browser-results-session", "max-width:16rem;overflow-wrap:anywhere"]
 ];
-var memoryStyles = `${uiStyles(ROOT)}
-${scopeRules(ROOT, pageRules)}`;
+var narrowRules = [
+  [".ui-top-bar-controls", "flex:1 1 100%;flex-wrap:nowrap;align-items:flex-end"],
+  [
+    ".honcho-browser-scope",
+    "display:grid;flex:1;min-width:0;grid-template-columns:repeat(2,minmax(0,1fr));gap:.5rem"
+  ],
+  [".honcho-browser-scope .ui-picker", "flex-direction:column;align-items:stretch;gap:.25rem"],
+  [".honcho-browser-scope .ui-picker-trigger", "min-width:0;max-width:none"],
+  [".ui-detail .honcho-browser-row-head", "flex-wrap:wrap"],
+  [".honcho-browser-search-row .ui-filter-panel", "max-width:none"],
+  [".honcho-browser-results", "display:block"],
+  [".honcho-browser-results thead", "display:none"],
+  [".honcho-browser-results tbody", "display:block"],
+  [
+    ".honcho-browser-results tr",
+    `display:flex;flex-wrap:wrap;gap:.125rem .5rem;padding:.5rem 0;border-bottom:${theme.divider}`
+  ],
+  [".honcho-browser-results td", "padding:0"],
+  [".honcho-browser-results td:nth-child(2)", meta],
+  [
+    ".honcho-browser-results .honcho-browser-results-session",
+    `flex:1;min-width:0;max-width:none;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;${meta}`
+  ],
+  [".honcho-browser-results .honcho-browser-text", "flex:1 1 100%"]
+];
+var memoryStyles = [
+  uiStyles(ROOT),
+  scopeRules(ROOT, pageRules2),
+  scopeRules(ROOT, narrowRules, NARROW_PAGE)
+].join(`
+`);
 
 // plugins/honcho-browser/src/plugin.tsx
 import { jsx as jsx34 } from "react/jsx-runtime";

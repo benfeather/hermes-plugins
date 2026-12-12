@@ -44,6 +44,13 @@ export function SessionsPage({ backend, scope, view, change }: SessionsPageProps
     <SidebarLayout
       sidebar="Sessions sidebar"
       detail="Session"
+      closeDetail={
+        view.session === undefined
+          ? undefined
+          : () => {
+              change({ ...view, session: undefined, message: undefined })
+            }
+      }
       header={
         <SessionFilters
           view={view}

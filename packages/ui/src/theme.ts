@@ -19,6 +19,8 @@ export const theme = {
   mediumWeight: 'var(--portal-weight-medium,500)',
   semiboldWeight: 'var(--portal-weight-semibold,600)',
   controlRadius: 'var(--portal-radius-control,.375rem)',
+  /** The least height and width of a control a finger presses: 44px. */
+  touchTarget: 'var(--portal-touch-target,2.75rem)',
   /** The declarations that dim content while what replaces it loads. */
   placeholderFade: 'opacity:.6;transition:opacity var(--portal-motion-base,.2s)',
 } as const

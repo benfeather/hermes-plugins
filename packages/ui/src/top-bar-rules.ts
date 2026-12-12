@@ -29,3 +29,11 @@ export const topBarRules: readonly StyleRule[] = [
     `display:flex;flex-wrap:wrap;align-items:center;gap:.5rem;padding-block:${controlsPadding}`,
   ],
 ]
+
+/** A narrow page's top bar: the title and tabs shrink to the bar's width, and the tabs scroll
+ * sideways under a finger rather than push the page wider. */
+export const topBarNarrowRules: readonly StyleRule[] = [
+  ['.ui-top-bar-start', 'min-width:0;max-width:100%'],
+  ['.ui-top-bar .portal-page-tabs', 'min-width:0;overflow-x:auto;scrollbar-width:none'],
+  ['.ui-top-bar-controls', 'min-width:0'],
+]

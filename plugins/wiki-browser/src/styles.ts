@@ -6,7 +6,7 @@ const ROOT = '.wiki-browser'
 const pageRules: readonly StyleRule[] = [
   [
     '&',
-    `container-type:inline-size;display:flex;flex-direction:column;height:100%;min-height:0;font-size:${theme.bodySize};line-height:1.25rem`,
+    `display:flex;flex-direction:column;height:100%;min-height:0;font-size:${theme.bodySize};line-height:1.25rem`,
   ],
   ['.wiki-browser-body', 'display:flex;flex-direction:column;flex:1;min-height:0'],
   ['.wiki-browser-body>.ui-status', 'padding-inline:1rem'],
@@ -37,19 +37,6 @@ const pageRules: readonly StyleRule[] = [
   ['.wiki-browser-path', `color:${theme.tertiaryText};word-break:break-all`],
 ]
 
-// A narrow page stacks the file list over the note
-const narrowRules: readonly StyleRule[] = [
-  [
-    '.ui-sidebar-layout',
-    'grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)',
-  ],
-  ['.ui-sidebar', `max-height:16rem;border-right:0;border-bottom:${theme.divider}`],
-]
-
 /** The page's stylesheet: the library's, then the page's own rules, all scoped under its root. The
  * Webapp's compiled CSS holds only the utility classes its own source uses. */
-export const wikiStyles = [
-  uiStyles(ROOT),
-  scopeRules(ROOT, pageRules),
-  `@container (max-width:48rem){${scopeRules(ROOT, narrowRules)}}`,
-].join('\n')
+export const wikiStyles = `${uiStyles(ROOT)}\n${scopeRules(ROOT, pageRules)}`
