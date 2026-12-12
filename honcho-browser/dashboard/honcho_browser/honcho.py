@@ -97,6 +97,16 @@ def find(workspace: Workspace, path: str) -> Mapping[str, object] | None:
         return None
 
 
+def post_records(
+    workspace: Workspace, path: str, body: Mapping[str, object]
+) -> list[Mapping[str, object]]:
+    """Read the records Honcho's `POST <path>` answers as a bare list (as a peer's `/search`)."""
+    data = _send(workspace, "POST", path, {}, body)
+    if not isinstance(data, list):
+        raise HTTPException(502, MALFORMED)
+    return [_record(item) for item in cast("list[object]", data)]
+
+
 @dataclass(frozen=True)
 class Listing:
     """A Honcho list: the path that pages it, its body (a `POST` list's filters), and its order.

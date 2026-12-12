@@ -15,6 +15,7 @@ from .conclusion import detail as conclusion_detail
 from .conclusions import ConclusionsQuery, conclusions
 from .config import Workspace, workspaces
 from .honcho import PAGE_SIZE, Listing, created_between, list_all, list_page, segment
+from .message_search import MessageSearchQuery, search_messages
 from .search import Search, find, scope_members
 from .session import detail, messages_page, summaries
 from .titles import session_titles
@@ -205,3 +206,9 @@ def list_conclusions(query: Annotated[ConclusionsQuery, Query()]) -> JSONRespons
 def show_conclusion(workspace: str, id: str) -> JSONResponse:
     """A conclusion with its premises and the messages it and its premises cite."""
     return _json(conclusion_detail(_workspace(workspace), id))
+
+
+@router.get("/search")
+def find_messages(query: Annotated[MessageSearchQuery, Query()]) -> JSONResponse:
+    """The peer's messages that best match a submitted query, within the Search page's filters."""
+    return _json({"messages": search_messages(_workspace(query.workspace), query)})
