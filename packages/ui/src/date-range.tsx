@@ -1,4 +1,5 @@
 import { Input } from '@hermes/plugin-sdk'
+import { useId } from 'react'
 import type { ReactNode } from 'react'
 
 /** A range of days, as `YYYY-MM-DD`, and what changing either end does. */
@@ -10,25 +11,32 @@ export interface DateRangeProps {
 }
 
 /**
- * The From and To day pickers of a filter panel, each bounded by the other.
+ * The From and To day pickers of a filter panel, each a labelled row bounded by the other.
  * @param props - The range, and what changing either end does.
  * @returns The pickers.
  */
 export function DateRange({ from, to, onChange }: DateRangeProps): ReactNode {
+  const id = useId()
   return (
     <div className="ui-date-range">
+      <label htmlFor={`${id}from`} className="ui-field-label">
+        From
+      </label>
       <Input
+        id={`${id}from`}
         type="date"
-        aria-label="From"
         value={from ?? ''}
         max={to}
         onChange={(event) => {
           onChange('from', event.currentTarget.value)
         }}
       />
+      <label htmlFor={`${id}to`} className="ui-field-label">
+        To
+      </label>
       <Input
+        id={`${id}to`}
         type="date"
-        aria-label="To"
         value={to ?? ''}
         min={from}
         onChange={(event) => {

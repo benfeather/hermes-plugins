@@ -55,6 +55,24 @@ describe('SidebarLayout', () => {
     expect(screen.getByRole('region', { name: 'Note' }).textContent).toBe('note')
     expect(document.querySelector('aside')).toBeNull()
   })
+
+  it('heads the sidebar with a header that stays put while the list under it scrolls', () => {
+    render(
+      <SidebarLayout sidebar="Files" detail="Note" header={<input aria-label="Find" />}>
+        <p>list</p>
+        <p>note</p>
+      </SidebarLayout>,
+    )
+    const sidebar = screen.getByRole('navigation', { name: 'Files' })
+    const find = screen.getByRole('textbox', { name: 'Find' })
+    const list = screen.getByText('list')
+    expect(sidebar.contains(find)).toBe(true)
+    expect(find.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING).not.toBe(0)
+    const scroller = list.closest('.ui-sidebar-list')
+    expect(scroller?.contains(find)).toBe(false)
+    expect(uiStyles('.root')).toMatch(/\.ui-sidebar-list\{[^}]*overflow:auto/u)
+    expect(uiStyles('.root')).not.toMatch(/\.ui-sidebar\{[^}]*overflow:auto/u)
+  })
 })
 
 describe('DetailPlaceholder', () => {

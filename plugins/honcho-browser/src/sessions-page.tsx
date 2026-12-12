@@ -41,21 +41,24 @@ export function SessionsPage({ backend, scope, view, change }: SessionsPageProps
   const path = scope === undefined ? '' : sessionsPath(scope, view, backend.store.epoch())
   const list = usePages(backend.store, backend.sessions, path)
   return (
-    <SidebarLayout sidebar="Sessions sidebar" detail="Session">
-      <>
+    <SidebarLayout
+      sidebar="Sessions sidebar"
+      detail="Session"
+      header={
         <SessionFilters
           view={view}
           scopes={scopes !== undefined && 'data' in scopes ? scopes.data : []}
           change={change}
         />
-        <SessionList
-          backend={backend}
-          workspace={workspace}
-          list={list}
-          view={view}
-          change={change}
-        />
-      </>
+      }
+    >
+      <SessionList
+        backend={backend}
+        workspace={workspace}
+        list={list}
+        view={view}
+        change={change}
+      />
       {view.session === undefined || workspace === undefined ? (
         <EmptyState title="No session selected" description="Pick a session to read it." />
       ) : (

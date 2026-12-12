@@ -55,12 +55,18 @@ const pageRules: readonly StyleRule[] = [
   ['.honcho-browser-message[aria-current=true]', `background:${theme.selectedSurface}`],
   ['.honcho-browser-open', 'align-self:flex-start'],
   ['.honcho-browser-premises', `margin-left:1rem;padding-left:.5rem;border-left:${theme.divider}`],
+  ['.honcho-browser-search-page', 'display:flex;flex-direction:column;height:100%;min-height:0'],
   [
-    '.honcho-browser-search-page',
-    'display:flex;flex-direction:column;gap:.75rem;padding:.75rem 1rem',
+    '.honcho-browser-search-bar',
+    `display:flex;flex:none;align-items:flex-start;gap:.5rem;padding:.75rem 1rem;border-bottom:${theme.divider}`,
   ],
-  ['.honcho-browser-search-bar', 'display:flex;align-items:flex-start;gap:.5rem'],
-  ['.honcho-browser-search-bar>.ui-filter-bar', 'flex:1;max-width:48rem;padding:0'],
+  [
+    '.honcho-browser-search-results',
+    'display:flex;flex-direction:column;flex:1;gap:.75rem;min-height:0;overflow:auto;padding:.75rem 1rem',
+  ],
+  ['.honcho-browser-search-bar>.ui-filter-bar', 'flex:1;max-width:48rem'],
+  // The panel keeps a sidebar's width, as on the other tabs, under the wider search box
+  ['.honcho-browser-search-bar .ui-filter-panel', 'max-width:22rem'],
   ['.honcho-browser-search-bar>button[aria-pressed=true]', `background:${theme.selectedSurface}`],
   ['.honcho-browser-searching', `margin:0;padding:1rem 0;color:${theme.tertiaryText}`],
   ['.honcho-browser-results', 'width:100%;border-collapse:collapse'],

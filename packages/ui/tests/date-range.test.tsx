@@ -51,3 +51,9 @@ it('bounds each end by the other', () => {
   expect(day('From').max).toBe('2026-03-04')
   expect(day('To').min).toBe('2026-01-02')
 })
+
+it('labels each end with visible text, as a filter panel row', () => {
+  render(<Dates />)
+  expect([...(day('From').labels ?? [])].map((label) => label.textContent)).toEqual(['From'])
+  expect([...(day('To').labels ?? [])].map((label) => label.textContent)).toEqual(['To'])
+})

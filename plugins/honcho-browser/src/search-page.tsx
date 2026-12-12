@@ -62,7 +62,7 @@ function searchState(backend: Backend, scope: Scope | undefined, view: SearchVie
 }
 
 /**
- * The Search page: a query box with its filters, and a table of the peer's messages that best
+ * The Search page: a query box with its filters, which stay put above a scrolling table of the peer's messages that best
  * match the last query submitted. Typing or filtering searches nothing: Honcho's search costs an
  * embedding per call, so it runs only on Enter.
  * @param props - The scope, the view, and what changing the view or opening a result does.
@@ -107,10 +107,12 @@ export function SearchPage({
         />
         <HighlightToggle on={highlight} set={setHighlight} />
       </div>
-      {filtersChanged && (
-        <StatusMessage tone="danger">Filters changed: press Enter to search again.</StatusMessage>
-      )}
-      <SearchOutcome search={search} highlight={highlight} openSession={openSession} />
+      <div className="honcho-browser-search-results">
+        {filtersChanged && (
+          <StatusMessage tone="danger">Filters changed: press Enter to search again.</StatusMessage>
+        )}
+        <SearchOutcome search={search} highlight={highlight} openSession={openSession} />
+      </div>
     </div>
   )
 }

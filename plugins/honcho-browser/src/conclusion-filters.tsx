@@ -47,7 +47,6 @@ export function ConclusionFilters({
       label="Conclusion filters"
       search={{
         label: 'Search conclusions',
-        placeholder: 'Conclusion contains…',
         value: view.q,
         onChange: (q) => {
           set('q', q)

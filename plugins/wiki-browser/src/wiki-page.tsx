@@ -10,7 +10,7 @@ import type { ReactNode } from 'react'
 
 import { parseListing, parseNote } from './api.ts'
 import type { WikiListing } from './api.ts'
-import { FileBrowser } from './file-browser.tsx'
+import { FileBrowser, FileSearch } from './file-browser.tsx'
 import { NoteView } from './note-view.tsx'
 import { SetupNotice } from './setup-notice.tsx'
 import { useWikiRequest } from './wiki-request.ts'
@@ -68,10 +68,16 @@ function Vault({ rest, files, refresh, navigation }: VaultProps): ReactNode {
   const { selection, folder, setFolder, openNote } = navigation
   const selected = chooseNote(selection, files)
   const note = useWikiRequest(rest, notePath(selected), refresh, parseNote)
+  const [query, setQuery] = useState('')
   return (
-    <SidebarLayout sidebar="Wiki files" detail="Wiki note">
+    <SidebarLayout
+      sidebar="Wiki files"
+      detail="Wiki note"
+      header={<FileSearch query={query} setQuery={setQuery} />}
+    >
       <FileBrowser
         files={files}
+        query={query}
         selected={selected}
         select={openNote}
         folder={folder}
