@@ -13,8 +13,8 @@ from .conclusion import detail as conclusion_detail
 from .conclusions import ConclusionsQuery, conclusions
 from .config import Workspace, workspaces
 from .day_range import DayRangeQuery
+from .dream import detail as dream_detail
 from .dreams import DreamsQuery, dreams
-from .dreams import detail as dream_detail
 from .honcho import segment
 from .listing import PAGE_SIZE, Listing, list_all, list_page
 from .message_search import MessageSearchQuery, search_messages

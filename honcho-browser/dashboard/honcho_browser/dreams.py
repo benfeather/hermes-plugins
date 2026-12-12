@@ -1,25 +1,19 @@
-"""A peer's dream runs, as the Dreams sidebar lists them, and one run's detail.
+"""A peer's dream runs, as the Dreams sidebar lists them.
 
 Honcho's `dreams/list` filters by peer and start, but not by type or text. So a type or text filter
 reads every run of the peer in its direction into an index the backend keeps until the page's next
 refresh, and a text filter reads each candidate run's detail once for the conclusions' content.
 """
 
-from collections.abc import Mapping
-from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from datetime import datetime
 from functools import partial
 
-from fastapi import HTTPException
-
-from .conclusion import MAX_CALLS
 from .conclusions import Direction
 from .config import Workspace
 from .day_range import DayRangeQuery
-from .honcho import find, segment
+from .dream import holding, row
 from .indexes import EpochIndexes, instant, page_of
-from .json_shapes import as_object, as_records
 from .listing import Listing, list_all, list_page
 
 LIST_PATH = "/dreams/list"
@@ -54,20 +48,6 @@ class _Entry:
 
 
 _runs = EpochIndexes[tuple[Workspace, str, Direction], list[_Entry]]()
-_texts = EpochIndexes[tuple[Workspace, str], str]()
-
-
-def _row(item: Mapping[str, object]) -> dict[str, object]:
-    return {
-        "id": item.get("id"),
-        "type": item.get("dream_type"),
-        "observer": item.get("observer_id"),
-        "observed": item.get("observed_id"),
-        "status": item.get("status"),
-        "startedAt": item.get("started_at"),
-        "created": item.get("created_count"),
-        "removed": item.get("removed_count"),
-    }
 
 
 def _listing(query: DreamsQuery, filters: dict[str, object]) -> Listing:
@@ -83,27 +63,8 @@ def _build(workspace: Workspace, query: DreamsQuery) -> list[_Entry]:
     for item in list_all(workspace, _listing(query, {})):
         started = item.get("started_at")
         if isinstance(started, str):
-            entries.append(_Entry(_row(item), instant(started)))
+            entries.append(_Entry(row(item), instant(started)))
     return entries
-
-
-def _run(workspace: Workspace, id: str) -> Mapping[str, object]:
-    found = find(workspace, f"/dreams/{segment(id)}")
-    if found is None:
-        raise HTTPException(404, "Honcho has no such dream run.")
-    return found
-
-
-def _created_conclusion(change: Mapping[str, object]) -> Mapping[str, object]:
-    return as_object(change.get("conclusion")) or {}
-
-
-def _text(workspace: Workspace, id: str) -> str:
-    run = _run(workspace, id)
-    conclusions = [_created_conclusion(c) for c in as_records(run.get("created"))]
-    conclusions += as_records(run.get("removed"))
-    contents = (c.get("content") for c in conclusions)
-    return "\n".join(c for c in contents if isinstance(c, str)).casefold()
 
 
 def _search(workspace: Workspace, query: DreamsQuery) -> DreamsPage:
@@ -121,22 +82,9 @@ def _search(workspace: Workspace, query: DreamsQuery) -> DreamsPage:
     ]
     text = (query.q or "").strip().casefold()
     if text:
-        candidates = _holding(workspace, query.epoch, candidates, text)
+        candidates = holding(workspace, query.epoch, candidates, text)
     rows, next_cursor = page_of(candidates, query.cursor)
     return DreamsPage(rows, next_cursor)
-
-
-def _holding(
-    workspace: Workspace, epoch: str, rows: list[dict[str, object]], text: str
-) -> list[dict[str, object]]:
-
-    def content(row: dict[str, object]) -> str:
-        id = str(row["id"])
-        return _texts.get((workspace, id), epoch, partial(_text, workspace, id))
-
-    with ThreadPoolExecutor(MAX_CALLS) as pool:
-        contents = list(pool.map(content, rows))
-    return [row for row, held in zip(rows, contents, strict=True) if text in held]
 
 
 def dreams(workspace: Workspace, query: DreamsQuery) -> DreamsPage:
@@ -147,39 +95,4 @@ def dreams(workspace: Workspace, query: DreamsQuery) -> DreamsPage:
     page = list_page(
         workspace, _listing(query, query.days.honcho_filter("started_at")), query.cursor
     )
-    return DreamsPage([_row(item) for item in page.items], page.next_cursor)
-
-
-def _ref(found: Mapping[str, object]) -> dict[str, object]:
-    return {
-        "id": found.get("id"),
-        "content": found.get("content"),
-        "level": found.get("level"),
-        "status": found.get("status"),
-        "removedInRun": found.get("removed_in_run"),
-    }
-
-
-def detail(workspace: Workspace, id: str) -> dict[str, object]:
-    """The run, the conclusions it created with their premises, and the ones it removed."""
-    run = _run(workspace, id)
-    return {
-        "dream": _row(run)
-        | {"trigger": run.get("trigger_reason"), "finishedAt": run.get("finished_at")},
-        "created": [
-            {
-                "conclusion": _ref(_created_conclusion(change)),
-                "premises": [_ref(p) for p in as_records(change.get("sources"))],
-            }
-            for change in as_records(run.get("created"))
-        ],
-        "removed": [
-            {
-                "id": removed.get("id"),
-                "content": removed.get("content"),
-                "level": removed.get("level"),
-                "replacedBy": removed.get("replaced_by"),
-            }
-            for removed in as_records(run.get("removed"))
-        ],
-    }
+    return DreamsPage([row(item) for item in page.items], page.next_cursor)
