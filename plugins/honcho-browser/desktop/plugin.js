@@ -660,7 +660,12 @@ var statesRules = [
 var topBarRules = [
   [
     ".ui-top-bar",
-    "display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:0 1rem;padding:0 1rem;border-bottom:1px solid var(--portal-stroke-divider,var(--ui-stroke-secondary))"
+    "display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:0 1rem;min-height:3.5rem;padding:0 1rem;border-bottom:1px solid var(--portal-stroke-divider,var(--ui-stroke-secondary))"
+  ],
+  [".ui-top-bar-start", "display:flex;align-items:center;gap:1.5rem"],
+  [
+    ".ui-top-bar-title",
+    "margin:0;color:var(--portal-text-primary,var(--ui-text-primary));font-size:var(--portal-type-body-size,inherit);font-weight:var(--portal-weight-semibold,600);white-space:nowrap"
   ],
   [".ui-top-bar .portal-page-tabs", "border-bottom:0"],
   [
@@ -688,11 +693,20 @@ function uiStyles(rootClass) {
 }
 // packages/ui/src/top-bar.tsx
 import { jsx as jsx11, jsxs as jsxs8 } from "react/jsx-runtime";
-function TopBar({ start, children }) {
+function TopBar({ title, tabs, children }) {
   return /* @__PURE__ */ jsxs8("header", {
     className: "ui-top-bar",
     children: [
-      start,
+      /* @__PURE__ */ jsxs8("div", {
+        className: "ui-top-bar-start",
+        children: [
+          /* @__PURE__ */ jsx11("h1", {
+            className: "ui-top-bar-title",
+            children: title
+          }),
+          tabs
+        ]
+      }),
       /* @__PURE__ */ jsx11("div", {
         className: "ui-top-bar-controls",
         children
@@ -2889,7 +2903,8 @@ function MemoryPage({ rest }) {
     "data-page-surface": "",
     children: [
       /* @__PURE__ */ jsxs26(TopBar, {
-        start: /* @__PURE__ */ jsx32(PageTabs, {
+        title: "Memory",
+        tabs: /* @__PURE__ */ jsx32(PageTabs, {
           label: "Memory pages",
           tabs: PAGE_TABS,
           value: location.tab,
