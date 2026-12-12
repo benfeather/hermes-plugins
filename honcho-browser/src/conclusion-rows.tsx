@@ -2,45 +2,10 @@ import type { ReactNode } from 'react'
 
 import type { ConclusionRow } from './api.ts'
 import { panelFiltered } from './conclusion-filters.tsx'
-import type { ConclusionsView, HistoryMode } from './location.ts'
-import type { PagedList } from './request.ts'
-import { RowList } from './row-list.tsx'
 import { DATE } from './dates.ts'
-
-interface ConclusionRowsProps {
-  readonly conclusions: readonly ConclusionRow[]
-  readonly selected: string | undefined
-  readonly pick: (conclusion: string) => void
-}
-
-function ConclusionRows({ conclusions, selected, pick }: ConclusionRowsProps): ReactNode {
-  return conclusions.map((conclusion) => (
-    <li key={conclusion.id}>
-      <button
-        type="button"
-        className="honcho-browser-row"
-        aria-current={conclusion.id === selected || undefined}
-        data-conclusion={conclusion.id}
-        onClick={() => {
-          pick(conclusion.id)
-        }}
-      >
-        <span className="honcho-browser-row-head">
-          <span className="honcho-browser-badge" data-level={conclusion.level}>
-            {conclusion.level}
-          </span>
-          <span className="honcho-browser-row-meta">
-            {conclusion.observer} → {conclusion.observed}
-          </span>
-          <span className="honcho-browser-row-date">
-            {DATE.format(new Date(conclusion.createdAt))}
-          </span>
-        </span>
-        <span className="honcho-browser-row-content">{conclusion.content}</span>
-      </button>
-    </li>
-  ))
-}
+import type { ConclusionsView, HistoryMode } from './location.ts'
+import { PickedRows } from './picked-rows.tsx'
+import type { PagedList } from './request.ts'
 
 /** The Conclusions sidebar's list, its view, and what changing the view does. */
 export interface ConclusionListProps {
@@ -56,24 +21,29 @@ export interface ConclusionListProps {
  */
 export function ConclusionList({ list, view, change }: ConclusionListProps): ReactNode {
   return (
-    <RowList
+    <PickedRows
       label="Conclusions"
+      kind="conclusion"
       list={list}
       filtered={panelFiltered(view) || Boolean(view.q)}
       empty={{
         filtered: 'No conclusions match these filters',
         unfiltered: 'No conclusions yet',
       }}
-    >
-      {list.items === undefined ? undefined : (
-        <ConclusionRows
-          conclusions={list.items}
-          selected={view.conclusion}
-          pick={(conclusion) => {
-            change({ ...view, conclusion })
-          }}
-        />
-      )}
-    </RowList>
+      selected={view.conclusion}
+      pick={(conclusion) => {
+        change({ ...view, conclusion })
+      }}
+      row={(conclusion) => ({
+        badge: (
+          <span className="honcho-browser-badge" data-level={conclusion.level}>
+            {conclusion.level}
+          </span>
+        ),
+        peers: `${conclusion.observer} → ${conclusion.observed}`,
+        date: DATE.format(new Date(conclusion.createdAt)),
+        body: <span className="honcho-browser-row-content">{conclusion.content}</span>,
+      })}
+    />
   )
 }
