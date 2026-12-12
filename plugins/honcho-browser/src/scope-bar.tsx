@@ -2,6 +2,7 @@ import { Picker } from '@hermes-plugins/ui'
 import type { Choice } from '@hermes-plugins/ui'
 import type { ReactNode } from 'react'
 
+/** The scope bar's workspace and peer, the choices of each, and what picking one does. */
 export interface ScopeBarProps {
   readonly workspace: string | undefined
   readonly workspaces: readonly Choice[]
@@ -23,9 +24,9 @@ export function ScopeBar(props: ScopeBarProps): ReactNode {
         label="Workspace"
         value={props.workspace}
         choices={props.workspaces}
-        pick={props.pickWorkspace}
+        onChange={props.pickWorkspace}
       />
-      <Picker label="Peer" value={props.peer} choices={props.peers} pick={props.pickPeer} />
+      <Picker label="Peer" value={props.peer} choices={props.peers} onChange={props.pickPeer} />
     </div>
   )
 }

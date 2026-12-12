@@ -31,7 +31,7 @@ it('refreshes when the refresh button is pressed', async () => {
   let refreshes = 0
   render(
     <RefreshButton
-      refresh={() => {
+      onRefresh={() => {
         refreshes += 1
       }}
     />,
@@ -45,7 +45,7 @@ describe('the filter toggle', () => {
     const [open, setOpen] = useState(false)
     return (
       <>
-        <FilterToggle open={open} toggle={setOpen} active={active} controls="panel" />
+        <FilterToggle open={open} onToggle={setOpen} active={active} controls="panel" />
         <div id="panel" hidden={!open} />
       </>
     )

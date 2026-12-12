@@ -20,11 +20,13 @@ function bar({ panelKey = 'test:filters', active = false, submit }: BarProps = {
   return (
     <FilterBar
       label="Note filters"
-      searchLabel="Search notes"
-      placeholder="Find…"
-      q="cats"
-      search={() => {}}
-      submit={submit}
+      search={{
+        label: 'Search notes',
+        placeholder: 'Find…',
+        value: 'cats',
+        onChange: () => {},
+        onSubmit: submit,
+      }}
       active={active}
       panelKey={panelKey}
     >

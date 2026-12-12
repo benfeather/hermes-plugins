@@ -51,7 +51,7 @@ export function MemoryPage({ rest }: MemoryPageProps): ReactNode {
         }
       >
         <ScopeBar {...state.bar} />
-        <RefreshButton refresh={backend.store.refresh} />
+        <RefreshButton onRefresh={backend.store.refresh} />
       </TopBar>
       <section
         role="tabpanel"

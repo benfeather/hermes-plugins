@@ -2,6 +2,8 @@ import { readFileSync, readdirSync } from 'node:fs'
 
 import { expect, it } from 'vitest'
 
+import { foreignVariables, literalThemeValues } from '@hermes-plugins/ui/testing/style-values'
+
 import { memoryStyles } from '../src/styles.ts'
 
 const source = new URL('../src/', import.meta.url)
@@ -33,4 +35,13 @@ it.each(components)('%s draws no divider on an aside', (file) => {
 it('names no colour of its own', () => {
   expect(memoryStyles).not.toMatch(/#[\da-f]{3,8}\b/iu)
   expect(memoryStyles).not.toMatch(/\b(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color)\(/iu)
+})
+
+// The page follows the Webapp's light and dark themes only through its variables
+it('reads only the Webapp’s --portal-* and --ui-* variables', () => {
+  expect(foreignVariables(memoryStyles)).toEqual([])
+})
+
+it('takes every colour and font value from a variable', () => {
+  expect(literalThemeValues(memoryStyles)).toEqual([])
 })

@@ -1,4 +1,10 @@
-import { ErrorMessage, RefreshButton, SidebarLayout, TopBar } from '@hermes-plugins/ui'
+import {
+  ErrorMessage,
+  RefreshButton,
+  SidebarLayout,
+  StatusMessage,
+  TopBar,
+} from '@hermes-plugins/ui'
 import { useState } from 'react'
 import type { ReactNode } from 'react'
 
@@ -31,11 +37,7 @@ function notePath(selected: string | undefined): string {
 function ListingStatus({ listing }: { listing: WikiResponse<unknown> | undefined }): ReactNode {
   if (listing !== undefined && 'error' in listing)
     return <ErrorMessage>{listing.error}</ErrorMessage>
-  return (
-    <p role="status" className="wiki-browser-status">
-      Loading wiki…
-    </p>
-  )
+  return <StatusMessage>Loading wiki…</StatusMessage>
 }
 
 // Held by the page rather than the vault, so the open note and folder outlast a refresh
@@ -105,7 +107,7 @@ export function WikiPage({ rest }: WikiPageProps): ReactNode {
     <section aria-label="Wiki" className="wiki-browser" data-page-surface="">
       <TopBar title="Wiki">
         <RefreshButton
-          refresh={() => {
+          onRefresh={() => {
             setRefresh((value) => value + 1)
           }}
         />

@@ -1,13 +1,14 @@
 import { Input } from '@hermes/plugin-sdk'
 import type { ReactNode } from 'react'
 
+/** A search box's label and text, and what typing and Enter do. */
 export interface SearchInputProps {
   readonly label: string
   readonly placeholder: string
   readonly value: string | undefined
-  readonly change: (value: string) => void
+  readonly onChange: (value: string) => void
   /** Called on Enter, for a search that runs only when submitted. */
-  readonly submit?: (() => void) | undefined
+  readonly onSubmit?: (() => void) | undefined
 }
 
 /**
@@ -19,8 +20,8 @@ export function SearchInput({
   label,
   placeholder,
   value,
-  change,
-  submit,
+  onChange,
+  onSubmit,
 }: SearchInputProps): ReactNode {
   return (
     <Input
@@ -29,10 +30,10 @@ export function SearchInput({
       placeholder={placeholder}
       value={value ?? ''}
       onChange={(event) => {
-        change(event.currentTarget.value)
+        onChange(event.currentTarget.value)
       }}
       onKeyDown={(event) => {
-        if (event.key === 'Enter') submit?.()
+        if (event.key === 'Enter') onSubmit?.()
       }}
     />
   )

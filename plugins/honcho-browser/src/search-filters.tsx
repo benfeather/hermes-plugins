@@ -1,4 +1,4 @@
-import { DateRange, FilterBar, FilterPicker, Picker } from '@hermes-plugins/ui'
+import { DateRange, FilterBar, Picker } from '@hermes-plugins/ui'
 import type { Choice } from '@hermes-plugins/ui'
 import type { ReactNode } from 'react'
 
@@ -45,20 +45,22 @@ export function SearchFilters({
   return (
     <FilterBar
       label="Search filters"
-      searchLabel="Search messages"
-      placeholder="Search messages, then press Enter…"
-      q={view.q}
-      search={type}
-      submit={submit}
+      search={{
+        label: 'Search messages',
+        placeholder: 'Search messages, then press Enter…',
+        value: view.q,
+        onChange: type,
+        onSubmit: submit,
+      }}
       active={Boolean(view.session ?? view.scope ?? view.from ?? view.to ?? view.limit)}
       panelKey={FILTERS_OPEN}
     >
-      <FilterPicker
+      <Picker
         label="Session"
         value={view.session}
-        allLabel="All sessions"
+        unsetLabel="All sessions"
         choices={sessions}
-        pick={(session) => {
+        onChange={(session) => {
           set('session', session ?? '')
         }}
       />
@@ -69,12 +71,12 @@ export function SearchFilters({
           set('scope', scope ?? '')
         }}
       />
-      <DateRange from={view.from} to={view.to} set={set} />
+      <DateRange from={view.from} to={view.to} onChange={set} />
       <Picker
         label="Results"
         value={view.limit ?? DEFAULT_LIMIT}
         choices={LIMITS.map((limit) => ({ value: limit, label: limit }))}
-        pick={(limit) => {
+        onChange={(limit) => {
           set('limit', limit === DEFAULT_LIMIT ? '' : limit)
         }}
       />

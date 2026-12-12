@@ -1,4 +1,4 @@
-import { useStoredFlag } from '@hermes-plugins/ui'
+import { StatusMessage, useStoredFlag } from '@hermes-plugins/ui'
 import { useSyncExternalStore } from 'react'
 import type { ReactNode } from 'react'
 
@@ -108,9 +108,7 @@ export function SearchPage({
         <HighlightToggle on={highlight} set={setHighlight} />
       </div>
       {filtersChanged && (
-        <p role="status" className="ui-status">
-          Filters changed: press Enter to search again.
-        </p>
+        <StatusMessage tone="danger">Filters changed: press Enter to search again.</StatusMessage>
       )}
       <SearchOutcome search={search} highlight={highlight} openSession={openSession} />
     </div>

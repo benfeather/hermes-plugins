@@ -1,6 +1,7 @@
 import { Button, Codicon } from '@hermes/plugin-sdk'
 import type { ReactNode } from 'react'
 
+/** An icon button's icon, label and action, and the region it shows and hides, if any. */
 export interface IconButtonProps {
   /** The codicon's name, as `refresh`. */
   readonly icon: string
@@ -51,13 +52,14 @@ export function IconButton({
  * @param props - What refreshing does.
  * @returns The button.
  */
-export function RefreshButton({ refresh }: { readonly refresh: () => void }): ReactNode {
-  return <IconButton icon="refresh" label="Refresh" onClick={refresh} />
+export function RefreshButton({ onRefresh }: { readonly onRefresh: () => void }): ReactNode {
+  return <IconButton icon="refresh" label="Refresh" onClick={onRefresh} />
 }
 
+/** A filter panel's toggle: the panel's state and id, and what toggling does. */
 export interface FilterToggleProps {
   readonly open: boolean
-  readonly toggle: (open: boolean) => void
+  readonly onToggle: (open: boolean) => void
   /** Whether a filter in the panel is set, which the toggle shows with a dot while it is closed. */
   readonly active: boolean
   readonly controls: string
@@ -68,7 +70,7 @@ export interface FilterToggleProps {
  * @param props - The panel's state and id, and what toggling does.
  * @returns The button.
  */
-export function FilterToggle({ open, toggle, active, controls }: FilterToggleProps): ReactNode {
+export function FilterToggle({ open, onToggle, active, controls }: FilterToggleProps): ReactNode {
   const hiddenFilters = !open && active
   return (
     <IconButton
@@ -78,7 +80,7 @@ export function FilterToggle({ open, toggle, active, controls }: FilterTogglePro
       expanded={open}
       controls={controls}
       onClick={() => {
-        toggle(!open)
+        onToggle(!open)
       }}
     >
       {hiddenFilters ? <span aria-hidden="true" className="ui-filter-dot" /> : undefined}

@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 
+/** A top bar's title, its tabs and its controls. */
 export interface TopBarProps {
   readonly title: string
   readonly tabs?: ReactNode

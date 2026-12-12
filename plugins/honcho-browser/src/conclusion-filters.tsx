@@ -1,4 +1,4 @@
-import { DateRange, FilterBar, FilterPicker } from '@hermes-plugins/ui'
+import { DateRange, FilterBar, Picker } from '@hermes-plugins/ui'
 import type { Choice } from '@hermes-plugins/ui'
 import type { ReactNode } from 'react'
 
@@ -45,11 +45,13 @@ export function ConclusionFilters({
   return (
     <FilterBar
       label="Conclusion filters"
-      searchLabel="Search conclusions"
-      placeholder="Conclusion contains…"
-      q={view.q}
-      search={(q) => {
-        set('q', q)
+      search={{
+        label: 'Search conclusions',
+        placeholder: 'Conclusion contains…',
+        value: view.q,
+        onChange: (q) => {
+          set('q', q)
+        },
       }}
       active={panelFiltered(view)}
       panelKey={FILTERS_OPEN}
@@ -59,28 +61,28 @@ export function ConclusionFilters({
         about={`About ${peer}`}
         made={`Made by ${peer}`}
         pick={(direction) => {
-          set('direction', direction)
+          set('direction', direction ?? '')
         }}
       />
-      <FilterPicker
+      <Picker
         label="Level"
         value={view.level}
-        allLabel="All levels"
+        unsetLabel="All levels"
         choices={LEVELS.map((level) => ({ value: level, label: level }))}
-        pick={(level) => {
+        onChange={(level) => {
           set('level', level ?? '')
         }}
       />
-      <FilterPicker
+      <Picker
         label="Session"
         value={view.session}
-        allLabel="All sessions"
+        unsetLabel="All sessions"
         choices={sessions}
-        pick={(session) => {
+        onChange={(session) => {
           set('session', session ?? '')
         }}
       />
-      <DateRange from={view.from} to={view.to} set={set} />
+      <DateRange from={view.from} to={view.to} onChange={set} />
     </FilterBar>
   )
 }

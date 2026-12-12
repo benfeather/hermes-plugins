@@ -14,8 +14,8 @@ function Typed({ submit }: { readonly submit?: (q: string) => void }): ReactNode
       label="Search notes"
       placeholder="Find…"
       value={q}
-      change={setQ}
-      submit={
+      onChange={setQ}
+      onSubmit={
         submit &&
         (() => {
           submit(q)

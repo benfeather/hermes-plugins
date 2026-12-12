@@ -10,6 +10,7 @@ import {
   RowList,
   SidebarLayout,
   TopBar,
+  scopeRules,
   uiStyles,
 } from '@hermes-plugins/ui'
 
@@ -77,6 +78,30 @@ it("leaves elements outside that root alone, another root's copy among them", ()
     [...document.querySelectorAll(selector)].some((element) => element.closest('.a') === null),
   )
   expect(leaks).toEqual([])
+})
+
+it("scopes a plugin's own rules under its root, & naming the root itself", () => {
+  const css = scopeRules('.a', [
+    ['&', 'gap:3px'],
+    ['.page-note', 'gap:5px'],
+  ])
+  const style = document.createElement('style')
+  style.textContent = css
+  document.head.append(style)
+  const { container } = render(
+    <>
+      <div className="a">
+        <p className="page-note">inside</p>
+      </div>
+      <p className="page-note">outside</p>
+    </>,
+  )
+  const [root, inside, outside] = ['.a', '.a .page-note', ':scope>.page-note'].map(
+    (selector) => getComputedStyle(container.querySelector(selector) ?? container).gap,
+  )
+  style.remove()
+  expect([root, inside]).toEqual(['3px', '5px'])
+  expect(outside).not.toBe('5px')
 })
 
 // The Webapp styles its own page tabs, so the library's tab rules only fill in where its are missing

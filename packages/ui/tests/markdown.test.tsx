@@ -1,18 +1,9 @@
 // @vitest-environment happy-dom
 import { render, screen } from '@testing-library/react'
-import type { ReactNode } from 'react'
+import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 
 import { Markdown } from '@hermes-plugins/ui'
-import type { MarkdownLinkProps } from '@hermes-plugins/ui'
-
-function Local({ href, children }: MarkdownLinkProps): ReactNode {
-  return (
-    <button type="button" title={href}>
-      {children}
-    </button>
-  )
-}
 
 it('renders no raw HTML', () => {
   render(<Markdown>{'<img src="x" onerror="alert(1)">\nafter'}</Markdown>)
@@ -44,13 +35,27 @@ describe('links', () => {
     expect(screen.getByText('there')).toBeDefined()
   })
 
-  it('hands a relative link, and only that, to the local link renderer', () => {
+  it('opens a relative link, and only that, through its resolver', async () => {
+    const user = userEvent.setup()
+    const opened: string[] = []
+    const resolveLink = (href: string) => () => {
+      opened.push(href)
+    }
     render(
-      <Markdown localLink={Local}>{'see [there](#wiki:note) and [js](javascript:x)'}</Markdown>,
+      <Markdown resolveLink={resolveLink}>
+        {'see [there](#wiki:note) and [js](javascript:x)'}
+      </Markdown>,
     )
-    expect(screen.getByRole('button', { name: 'there' }).title).toBe('#wiki:note')
+    await user.click(screen.getByRole('button', { name: 'there' }))
+    expect(opened).toEqual(['#wiki:note'])
     expect(screen.queryByRole('button', { name: 'js' })).toBeNull()
     expect(screen.queryByRole('link')).toBeNull()
+  })
+
+  it('keeps the text alone of a relative link its resolver cannot open', () => {
+    render(<Markdown resolveLink={() => undefined}>{'see [there](missing.md)'}</Markdown>)
+    expect(screen.queryByRole('button')).toBeNull()
+    expect(screen.getByText('there')).toBeDefined()
   })
 })
 

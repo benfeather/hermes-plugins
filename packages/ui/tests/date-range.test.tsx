@@ -18,7 +18,7 @@ function Dates({ start }: { readonly start?: Range }): ReactNode {
     <DateRange
       from={range.from}
       to={range.to}
-      set={(end, day) => {
+      onChange={(end, day) => {
         setRange({ ...range, [end]: day })
       }}
     />

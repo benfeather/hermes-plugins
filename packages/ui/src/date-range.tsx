@@ -6,7 +6,7 @@ export interface DateRangeProps {
   readonly from: string | undefined
   readonly to: string | undefined
   /** Called with the end changed and its day, or the empty string when it is cleared. */
-  readonly set: (end: 'from' | 'to', day: string) => void
+  readonly onChange: (end: 'from' | 'to', day: string) => void
 }
 
 /**
@@ -14,7 +14,7 @@ export interface DateRangeProps {
  * @param props - The range, and what changing either end does.
  * @returns The pickers.
  */
-export function DateRange({ from, to, set }: DateRangeProps): ReactNode {
+export function DateRange({ from, to, onChange }: DateRangeProps): ReactNode {
   return (
     <div className="ui-date-range">
       <Input
@@ -23,7 +23,7 @@ export function DateRange({ from, to, set }: DateRangeProps): ReactNode {
         value={from ?? ''}
         max={to}
         onChange={(event) => {
-          set('from', event.currentTarget.value)
+          onChange('from', event.currentTarget.value)
         }}
       />
       <Input
@@ -32,7 +32,7 @@ export function DateRange({ from, to, set }: DateRangeProps): ReactNode {
         value={to ?? ''}
         min={from}
         onChange={(event) => {
-          set('to', event.currentTarget.value)
+          onChange('to', event.currentTarget.value)
         }}
       />
     </div>

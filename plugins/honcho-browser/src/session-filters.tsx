@@ -26,11 +26,13 @@ export function SessionFilters({ view, scopes, change }: SessionFiltersProps): R
   return (
     <FilterBar
       label="Session filters"
-      searchLabel="Search sessions"
-      placeholder="Title or summary contains…"
-      q={view.q}
-      search={(q) => {
-        set('q', q)
+      search={{
+        label: 'Search sessions',
+        placeholder: 'Title or summary contains…',
+        value: view.q,
+        onChange: (q) => {
+          set('q', q)
+        },
       }}
       active={Boolean(view.scope ?? view.from ?? view.to)}
       panelKey={FILTERS_OPEN}
@@ -42,7 +44,7 @@ export function SessionFilters({ view, scopes, change }: SessionFiltersProps): R
           set('scope', scope ?? '')
         }}
       />
-      <DateRange from={view.from} to={view.to} set={set} />
+      <DateRange from={view.from} to={view.to} onChange={set} />
     </FilterBar>
   )
 }

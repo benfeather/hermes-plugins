@@ -5,6 +5,8 @@ import { ErrorMessage, PlaceholderLines } from './states.tsx'
 
 const PLACEHOLDER_ROWS = 8
 
+/** A paged list as a row list shows it: its items so far, whether a page is loading, the failed
+ * request's message, and how to fetch the next page. */
 export interface RowListState {
   /** The items of every page loaded so far, or undefined until the first page arrives. */
   readonly items: readonly unknown[] | undefined
@@ -15,6 +17,7 @@ export interface RowListState {
   readonly loadMore: (() => void) | undefined
 }
 
+/** A row list's name, its paged state, its rows, and what it says when it has none. */
 export interface RowListProps {
   readonly label: string
   readonly list: RowListState

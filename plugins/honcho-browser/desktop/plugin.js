@@ -113,7 +113,7 @@ function useMemoryLocation() {
 // packages/ui/src/date-range.tsx
 import { Input } from "@hermes/plugin-sdk";
 import { jsx, jsxs } from "react/jsx-runtime";
-function DateRange({ from, to, set }) {
+function DateRange({ from, to, onChange }) {
   return /* @__PURE__ */ jsxs("div", {
     className: "ui-date-range",
     children: [
@@ -123,7 +123,7 @@ function DateRange({ from, to, set }) {
         value: from ?? "",
         max: to,
         onChange: (event) => {
-          set("from", event.currentTarget.value);
+          onChange("from", event.currentTarget.value);
         }
       }),
       /* @__PURE__ */ jsx(Input, {
@@ -132,7 +132,7 @@ function DateRange({ from, to, set }) {
         value: to ?? "",
         min: from,
         onChange: (event) => {
-          set("to", event.currentTarget.value);
+          onChange("to", event.currentTarget.value);
         }
       })
     ]
@@ -171,14 +171,14 @@ function IconButton({
     ]
   });
 }
-function RefreshButton({ refresh }) {
+function RefreshButton({ onRefresh }) {
   return /* @__PURE__ */ jsx2(IconButton, {
     icon: "refresh",
     label: "Refresh",
-    onClick: refresh
+    onClick: onRefresh
   });
 }
-function FilterToggle({ open, toggle, active, controls }) {
+function FilterToggle({ open, onToggle, active, controls }) {
   const hiddenFilters = !open && active;
   return /* @__PURE__ */ jsx2(IconButton, {
     icon: "filter",
@@ -187,7 +187,7 @@ function FilterToggle({ open, toggle, active, controls }) {
     expanded: open,
     controls,
     onClick: () => {
-      toggle(!open);
+      onToggle(!open);
     },
     children: hiddenFilters ? /* @__PURE__ */ jsx2("span", {
       "aria-hidden": "true",
@@ -203,8 +203,8 @@ function SearchInput({
   label,
   placeholder,
   value,
-  change,
-  submit
+  onChange,
+  onSubmit
 }) {
   return /* @__PURE__ */ jsx3(Input2, {
     type: "search",
@@ -212,11 +212,11 @@ function SearchInput({
     placeholder,
     value: value ?? "",
     onChange: (event) => {
-      change(event.currentTarget.value);
+      onChange(event.currentTarget.value);
     },
     onKeyDown: (event) => {
       if (event.key === "Enter")
-        submit?.();
+        onSubmit?.();
     }
   });
 }
@@ -248,11 +248,7 @@ function useStoredFlag(key) {
 import { jsx as jsx4, jsxs as jsxs3 } from "react/jsx-runtime";
 function FilterBar({
   label,
-  searchLabel,
-  placeholder,
-  q,
   search,
-  submit,
   active,
   panelKey,
   children
@@ -268,15 +264,11 @@ function FilterBar({
         className: "ui-filter-bar-search",
         children: [
           /* @__PURE__ */ jsx4(SearchInput, {
-            label: searchLabel,
-            placeholder,
-            value: q,
-            change: search,
-            submit
+            ...search
           }),
           /* @__PURE__ */ jsx4(FilterToggle, {
             open,
-            toggle: setOpen,
+            onToggle: setOpen,
             active,
             controls: panelId
           })
@@ -293,14 +285,37 @@ function FilterBar({
 }
 // packages/ui/src/markdown.tsx
 import { Streamdown } from "@hermes/plugin-sdk";
-import { useMemo } from "react";
+import { createContext, useContext } from "react";
 import { jsx as jsx5 } from "react/jsx-runtime";
 var noRehypePlugins = [];
 var webLink = /^(?:https?:\/\/|mailto:)/iu;
 var scheme = /^[a-z][\d+.a-z-]*:/iu;
 var ignoredInUrl = /[\s\p{Cc}]/gu;
-function LinkText({ children }) {
-  return /* @__PURE__ */ jsx5("span", {
+var noResolver = () => {
+  return;
+};
+var ResolverContext = createContext(noResolver);
+function Link({ href = "", children }) {
+  const resolve = useContext(ResolverContext);
+  const bare = href.replaceAll(ignoredInUrl, "");
+  if (webLink.test(bare)) {
+    return /* @__PURE__ */ jsx5("a", {
+      href,
+      target: "_blank",
+      rel: "noopener noreferrer",
+      className: "ui-markdown-link",
+      children
+    });
+  }
+  const open = scheme.test(bare) ? undefined : resolve(href);
+  if (open === undefined)
+    return /* @__PURE__ */ jsx5("span", {
+      children
+    });
+  return /* @__PURE__ */ jsx5("button", {
+    type: "button",
+    className: "ui-markdown-link",
+    onClick: open,
     children
   });
 }
@@ -309,41 +324,21 @@ function ImageAlt({ alt }) {
     children: alt
   });
 }
-function linkFor(Local) {
-  return function Link({ href = "", children }) {
-    const bare = href.replaceAll(ignoredInUrl, "");
-    if (webLink.test(bare)) {
-      return /* @__PURE__ */ jsx5("a", {
-        href,
-        target: "_blank",
-        rel: "noopener noreferrer",
-        className: "ui-markdown-link",
+var components = { a: Link, img: ImageAlt };
+function Markdown({ children, resolveLink = noResolver }) {
+  return /* @__PURE__ */ jsx5(ResolverContext.Provider, {
+    value: resolveLink,
+    children: /* @__PURE__ */ jsx5("div", {
+      className: "ui-markdown",
+      children: /* @__PURE__ */ jsx5(Streamdown, {
+        mode: "static",
+        controls: false,
+        parseIncompleteMarkdown: false,
+        skipHtml: true,
+        rehypePlugins: noRehypePlugins,
+        components,
         children
-      });
-    }
-    if (scheme.test(bare))
-      return /* @__PURE__ */ jsx5(LinkText, {
-        href,
-        children
-      });
-    return /* @__PURE__ */ jsx5(Local, {
-      href,
-      children
-    });
-  };
-}
-function Markdown({ children, localLink = LinkText }) {
-  const components = useMemo(() => ({ a: linkFor(localLink), img: ImageAlt }), [localLink]);
-  return /* @__PURE__ */ jsx5("div", {
-    className: "ui-markdown",
-    children: /* @__PURE__ */ jsx5(Streamdown, {
-      mode: "static",
-      controls: false,
-      parseIncompleteMarkdown: false,
-      skipHtml: true,
-      rehypePlugins: noRehypePlugins,
-      components,
-      children
+      })
     })
   });
 }
@@ -402,7 +397,23 @@ function PageTabs({
 // packages/ui/src/picker.tsx
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@hermes/plugin-sdk";
 import { jsx as jsx7, jsxs as jsxs4 } from "react/jsx-runtime";
-function Picker({ label, value, choices, pick }) {
+var UNSET = "unset";
+function selectValue(props, value) {
+  return props.unsetLabel === undefined ? value : `=${value}`;
+}
+function report(props, picked) {
+  if (props.unsetLabel === undefined)
+    props.onChange(picked);
+  else
+    props.onChange(picked === UNSET ? undefined : picked.slice(1));
+}
+function selected(props) {
+  if (props.value !== undefined)
+    return selectValue(props, props.value);
+  return props.unsetLabel === undefined ? "" : UNSET;
+}
+function Picker(props) {
+  const { label, choices, unsetLabel } = props;
   return /* @__PURE__ */ jsxs4("div", {
     role: "group",
     "aria-label": label,
@@ -414,9 +425,11 @@ function Picker({ label, value, choices, pick }) {
         children: label
       }),
       /* @__PURE__ */ jsxs4(Select, {
-        value: value ?? "",
-        onValueChange: pick,
-        disabled: choices.length === 0,
+        value: selected(props),
+        onValueChange: (picked) => {
+          report(props, picked);
+        },
+        disabled: choices.length === 0 && unsetLabel === undefined,
         children: [
           /* @__PURE__ */ jsx7(SelectTrigger, {
             "aria-label": label,
@@ -425,36 +438,21 @@ function Picker({ label, value, choices, pick }) {
               placeholder: "…"
             })
           }),
-          /* @__PURE__ */ jsx7(SelectContent, {
-            children: choices.map((choice) => /* @__PURE__ */ jsx7(SelectItem, {
-              value: choice.value,
-              children: choice.label
-            }, choice.value))
+          /* @__PURE__ */ jsxs4(SelectContent, {
+            children: [
+              unsetLabel === undefined ? undefined : /* @__PURE__ */ jsx7(SelectItem, {
+                value: UNSET,
+                children: unsetLabel
+              }),
+              choices.map((choice) => /* @__PURE__ */ jsx7(SelectItem, {
+                value: selectValue(props, choice.value),
+                children: choice.label
+              }, choice.value))
+            ]
           })
         ]
       })
     ]
-  });
-}
-var ALL_CHOICE = "all";
-var tagged = (value) => `=${value}`;
-function FilterPicker({
-  label,
-  value,
-  allLabel,
-  choices,
-  pick
-}) {
-  return /* @__PURE__ */ jsx7(Picker, {
-    label,
-    value: value === undefined ? ALL_CHOICE : tagged(value),
-    choices: [
-      { value: ALL_CHOICE, label: allLabel },
-      ...choices.map((choice) => ({ value: tagged(choice.value), label: choice.label }))
-    ],
-    pick: (picked) => {
-      pick(picked === ALL_CHOICE ? undefined : picked.slice(1));
-    }
   });
 }
 // packages/ui/src/row-list.tsx
@@ -467,6 +465,15 @@ function ErrorMessage({ children }) {
   return /* @__PURE__ */ jsx8("p", {
     role: "alert",
     className: "ui-status",
+    "data-tone": "danger",
+    children
+  });
+}
+function StatusMessage({ children, tone }) {
+  return /* @__PURE__ */ jsx8("p", {
+    role: "status",
+    className: "ui-status",
+    "data-tone": tone,
     children
   });
 }
@@ -563,18 +570,38 @@ var filterBarRules = [
   [".ui-filter-panel[hidden]", "display:none"]
 ];
 
+// packages/ui/src/theme.ts
+var dividerWidth = "1px";
+var theme = {
+  primaryText: "var(--portal-text-primary,var(--ui-text-primary))",
+  secondaryText: "var(--portal-text-secondary,var(--ui-text-secondary))",
+  tertiaryText: "var(--portal-text-tertiary,var(--ui-text-tertiary))",
+  brandText: "var(--portal-text-brand,var(--ui-accent))",
+  dangerText: "var(--portal-text-danger,var(--ui-red))",
+  selectedSurface: "var(--portal-surface-selected,var(--ui-row-active-background))",
+  hoverSurface: "var(--portal-surface-row-hover,var(--ui-row-hover-background))",
+  dividerWidth,
+  divider: `${dividerWidth} solid var(--portal-stroke-divider,var(--ui-stroke-secondary))`,
+  bodySize: "var(--portal-type-body-size,.875rem)",
+  metaSize: "var(--portal-type-meta-size,.75rem)",
+  mediumWeight: "var(--portal-weight-medium,500)",
+  semiboldWeight: "var(--portal-weight-semibold,600)",
+  controlRadius: "var(--portal-radius-control,.375rem)",
+  placeholderFade: "opacity:.6;transition:opacity var(--portal-motion-base,.2s)"
+};
+
 // packages/ui/src/icon-button-rules.ts
 var iconButtonRules = [
   [".ui-icon-button", "position:relative;flex:none"],
   [
     ".ui-filter-dot",
-    "position:absolute;top:.25rem;right:.25rem;width:.375rem;height:.375rem;border-radius:50%;background:var(--portal-text-brand,var(--ui-accent))"
+    `position:absolute;top:.25rem;right:.25rem;width:.375rem;height:.375rem;border-radius:50%;background:${theme.brandText}`
   ]
 ];
 
 // packages/ui/src/markdown-rules.ts
-var brand = "var(--portal-text-brand,var(--ui-accent))";
-var semibold = "font-weight:var(--portal-weight-semibold,600)";
+var brand = theme.brandText;
+var semibold = `font-weight:${theme.semiboldWeight}`;
 var h1 = "font-size:1.875rem;line-height:2.25rem";
 var headings = [
   ["h1", h1],
@@ -582,13 +609,10 @@ var headings = [
   ["h3", "font-size:1.25rem;line-height:1.75rem"],
   ["h4", "font-size:1.125rem;line-height:1.75rem"],
   ["h5", "font-size:1rem;line-height:1.5rem"],
-  ["h6", "font-size:var(--portal-type-body-size,.875rem);line-height:1.25rem"]
+  ["h6", `font-size:${theme.bodySize};line-height:1.25rem`]
 ];
 var markdownRules = [
-  [
-    ".ui-markdown",
-    "color:var(--portal-text-primary,var(--ui-text-primary));font-size:var(--portal-type-body-size,.875rem);line-height:1.25rem"
-  ],
+  [".ui-markdown", `color:${theme.primaryText};font-size:${theme.bodySize};line-height:1.25rem`],
   [".ui-markdown>*>*", "margin-block:0 1rem"],
   [".ui-markdown :is(h1,h2,h3,h4,h5,h6)", `margin-block:1.5rem .5rem;${semibold}`],
   ...headings.map(([level, declarations]) => [`.ui-markdown ${level}`, declarations]),
@@ -606,19 +630,20 @@ var markdownRules = [
   [".ui-markdown ol", "list-style-type:decimal"],
   [".ui-markdown li", "padding-block:.25rem"],
   [".ui-markdown strong", semibold],
-  [
-    ".ui-markdown blockquote",
-    "padding-left:1rem;color:var(--portal-text-tertiary,var(--ui-text-tertiary));font-style:italic"
-  ],
+  [".ui-markdown blockquote", `padding-left:1rem;color:${theme.tertiaryText};font-style:italic`],
   [
     ".ui-markdown :not(pre)>code",
-    "padding:.125rem .375rem;border-radius:.25rem;font-family:var(--portal-font-mono,monospace);font-size:var(--portal-type-body-size,.875rem)"
+    `padding:.125rem .375rem;border-radius:.25rem;font-family:var(--portal-font-mono,monospace);font-size:${theme.bodySize}`
   ],
-  [".ui-markdown :is(th,td)", "padding:.5rem 1rem;font-size:var(--portal-type-body-size,.875rem)"],
+  [".ui-markdown :is(th,td)", `padding:.5rem 1rem;font-size:${theme.bodySize}`],
   [".ui-markdown th", `text-align:left;white-space:nowrap;${semibold}`],
   [
     ".ui-markdown-link",
     `color:${brand};text-decoration:underline 1px color-mix(in srgb,currentColor 45%,transparent);text-underline-offset:.2em;overflow-wrap:anywhere;box-decoration-break:clone`
+  ],
+  [
+    "button.ui-markdown-link",
+    "appearance:none;display:inline;padding:0;border:0;background:none;font:inherit;text-align:left;cursor:pointer"
   ],
   [
     ".ui-markdown-link:hover",
@@ -627,9 +652,8 @@ var markdownRules = [
 ];
 
 // packages/ui/src/page-tabs-rules.ts
-var divider = "var(--portal-stroke-divider,var(--ui-stroke-secondary))";
 var pageTabsRules = [
-  [".portal-page-tabs", `display:flex;border-bottom:1px solid ${divider}`, "fallback"],
+  [".portal-page-tabs", "display:flex", "fallback"],
   [".portal-page-tabs-list", "display:flex;gap:1.5rem", "fallback"],
   [
     ".portal-page-tabs-list>[role=tab]",
@@ -638,7 +662,7 @@ var pageTabsRules = [
   ],
   [
     ".portal-page-tabs-list>[aria-selected=true]",
-    "border-bottom-color:currentColor;color:var(--portal-tab-ink-active,var(--ui-text-primary));font-weight:var(--portal-weight-medium,500)",
+    `border-bottom-color:currentColor;color:var(--portal-tab-ink-active,var(--ui-text-primary));font-weight:${theme.mediumWeight}`,
     "fallback"
   ],
   [".portal-page-tab-content", "display:inline-flex;gap:.375rem", "fallback"],
@@ -648,31 +672,21 @@ var pageTabsRules = [
 // packages/ui/src/picker-rules.ts
 var pickerRules = [
   [".ui-picker", "display:flex;align-items:center;gap:.5rem"],
-  [
-    ".ui-picker-label",
-    "color:var(--portal-text-tertiary,var(--ui-text-tertiary));font-size:var(--portal-type-meta-size,.75rem)"
-  ],
+  [".ui-picker-label", `color:${theme.tertiaryText};font-size:${theme.metaSize}`],
   [".ui-picker-trigger", "min-width:9rem;max-width:16rem"]
 ];
 
 // packages/ui/src/row-list-rules.ts
-var selected = "var(--portal-surface-selected,var(--ui-row-active-background))";
 var rowListRules = [
   [".ui-rows", "display:flex;flex-direction:column;gap:1px;margin:0;padding:0;list-style:none"],
-  [
-    ".ui-rows[aria-busy=true]>li>button",
-    "opacity:.6;transition:opacity var(--portal-motion-base,.2s)"
-  ],
+  [".ui-rows[aria-busy=true]>li>button", theme.placeholderFade],
   [
     ".ui-row",
-    "display:flex;flex-direction:column;gap:.25rem;width:100%;padding:.5rem .625rem;border:0;border-radius:var(--portal-radius-control,.375rem);background:none;color:inherit;font:inherit;text-align:left"
+    `display:flex;flex-direction:column;gap:.25rem;width:100%;padding:.5rem .625rem;border:0;border-radius:${theme.controlRadius};background:none;color:inherit;font:inherit;text-align:left`
   ],
   ["button.ui-row", "cursor:pointer"],
-  [
-    "button.ui-row:hover",
-    "background:var(--portal-surface-row-hover,var(--ui-row-hover-background))"
-  ],
-  [".ui-row[aria-current=true]", `background:${selected}`],
+  ["button.ui-row:hover", `background:${theme.hoverSurface}`],
+  [".ui-row[aria-current=true]", `background:${theme.selectedSurface}`],
   [".ui-load-more", "align-self:center;margin:.25rem 0"]
 ];
 
@@ -684,34 +698,37 @@ var sidebarLayoutRules = [
   ],
   [
     ".ui-sidebar",
-    "display:flex;flex-direction:column;gap:.5rem;min-height:0;overflow:auto;padding:.75rem .5rem;border-right:1px solid var(--ui-stroke-secondary)"
+    `display:flex;flex-direction:column;gap:.5rem;min-height:0;overflow:auto;padding:.75rem .5rem;border-right:${theme.dividerWidth} solid var(--ui-stroke-secondary)`
   ],
   [".ui-detail", "min-width:0;overflow:auto;padding:1rem 1.5rem"]
 ];
 
 // packages/ui/src/states-rules.ts
 var statesRules = [
-  [".ui-status", "margin:0;padding:1rem 0;color:var(--portal-text-danger,var(--ui-red))"],
+  [".ui-status", "margin:0;padding:1rem 0"],
+  [".ui-status[data-tone=danger]", `color:${theme.dangerText}`],
   [
     ".ui-placeholder",
-    "display:flex;flex-direction:column;gap:1.25rem;max-width:56rem;opacity:.6;transition:opacity var(--portal-motion-base,.2s)"
+    `display:flex;flex-direction:column;gap:1.25rem;max-width:56rem;${theme.placeholderFade}`
   ],
   [".ui-skeleton-title", "height:.875rem;width:70%;margin-block:.0625rem"],
   [".ui-skeleton-meta", "height:.625rem;width:55%;margin-block:.0625rem"]
 ];
 
 // packages/ui/src/top-bar-rules.ts
+var controlHeight = "2.25rem";
+var controlsPadding = ".5rem";
 var topBarRules = [
   [
     ".ui-top-bar",
-    "display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:0 1rem;min-height:calc(3.25rem + 1px);padding:0 1rem;border-bottom:1px solid var(--portal-stroke-divider,var(--ui-stroke-secondary))"
+    `display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:0 1rem;min-height:calc(${controlHeight} + 2 * ${controlsPadding} + ${theme.dividerWidth});padding:0 1rem;border-bottom:${theme.divider}`
   ],
   [".ui-top-bar-start", "display:flex;align-items:center;gap:1.5rem"],
   [".ui-top-bar-title", "margin:0;white-space:nowrap"],
   [".ui-top-bar .portal-page-tabs", "border-bottom:0"],
   [
     ".ui-top-bar-controls",
-    "display:flex;flex-wrap:wrap;align-items:center;gap:.5rem;padding-block:.5rem"
+    `display:flex;flex-wrap:wrap;align-items:center;gap:.5rem;padding-block:${controlsPadding}`
   ]
 ];
 
@@ -728,9 +745,17 @@ var ruleGroups = [
   statesRules,
   topBarRules
 ];
-function uiStyles(rootClass) {
-  return ruleGroups.flat().map(([selector, declarations, weight]) => weight === "fallback" ? `:where(${rootClass}) :where(${selector}){${declarations}}` : `${rootClass} ${selector}{${declarations}}`).join(`
+function scopeRules(rootClass, rules) {
+  return rules.map(([selector, declarations, weight]) => {
+    if (weight === "fallback")
+      return `:where(${rootClass}) :where(${selector}){${declarations}}`;
+    const scoped = selector.includes("&") ? selector.replaceAll("&", rootClass) : `${rootClass} ${selector}`;
+    return `${scoped}{${declarations}}`;
+  }).join(`
 `);
+}
+function uiStyles(rootClass) {
+  return scopeRules(rootClass, ruleGroups.flat());
 }
 // packages/ui/src/top-bar.tsx
 import { jsx as jsx11, jsxs as jsxs8 } from "react/jsx-runtime";
@@ -1090,13 +1115,13 @@ function ScopeBar(props) {
         label: "Workspace",
         value: props.workspace,
         choices: props.workspaces,
-        pick: props.pickWorkspace
+        onChange: props.pickWorkspace
       }),
       /* @__PURE__ */ jsx12(Picker, {
         label: "Peer",
         value: props.peer,
         choices: props.peers,
-        pick: props.pickPeer
+        onChange: props.pickPeer
       })
     ]
   });
@@ -1479,13 +1504,11 @@ var FILTERS_OPEN = "honcho-browser:filters-open";
 function DirectionPicker({ direction, about, made, pick }) {
   return /* @__PURE__ */ jsx14(Picker, {
     label: "Direction",
-    value: direction === "made" ? "made" : "about",
-    choices: [
-      { value: "about", label: about },
-      { value: "made", label: made }
-    ],
-    pick: (picked) => {
-      pick(picked === "made" ? picked : "");
+    value: direction === "made" ? "made" : undefined,
+    unsetLabel: about,
+    choices: [{ value: "made", label: made }],
+    onChange: (picked) => {
+      pick(picked === "made" ? picked : undefined);
     }
   });
 }
@@ -1494,12 +1517,12 @@ function ScopeFilter({
   scopes,
   pick
 }) {
-  return /* @__PURE__ */ jsx14(FilterPicker, {
+  return /* @__PURE__ */ jsx14(Picker, {
     label: "Scope",
     value: scope,
-    allLabel: "All scopes",
+    unsetLabel: "All scopes",
     choices: scopes.map((name) => ({ value: name, label: name })),
-    pick
+    onChange: pick
   });
 }
 
@@ -1520,11 +1543,13 @@ function ConclusionFilters({
   };
   return /* @__PURE__ */ jsxs11(FilterBar, {
     label: "Conclusion filters",
-    searchLabel: "Search conclusions",
-    placeholder: "Conclusion contains…",
-    q: view.q,
-    search: (q) => {
-      set("q", q);
+    search: {
+      label: "Search conclusions",
+      placeholder: "Conclusion contains…",
+      value: view.q,
+      onChange: (q) => {
+        set("q", q);
+      }
     },
     active: panelFiltered(view),
     panelKey: FILTERS_OPEN,
@@ -1534,31 +1559,31 @@ function ConclusionFilters({
         about: `About ${peer}`,
         made: `Made by ${peer}`,
         pick: (direction) => {
-          set("direction", direction);
+          set("direction", direction ?? "");
         }
       }),
-      /* @__PURE__ */ jsx15(FilterPicker, {
+      /* @__PURE__ */ jsx15(Picker, {
         label: "Level",
         value: view.level,
-        allLabel: "All levels",
+        unsetLabel: "All levels",
         choices: LEVELS.map((level) => ({ value: level, label: level })),
-        pick: (level) => {
+        onChange: (level) => {
           set("level", level ?? "");
         }
       }),
-      /* @__PURE__ */ jsx15(FilterPicker, {
+      /* @__PURE__ */ jsx15(Picker, {
         label: "Session",
         value: view.session,
-        allLabel: "All sessions",
+        unsetLabel: "All sessions",
         choices: sessions,
-        pick: (session) => {
+        onChange: (session) => {
           set("session", session ?? "");
         }
       }),
       /* @__PURE__ */ jsx15(DateRange, {
         from: view.from,
         to: view.to,
-        set
+        onChange: set
       })
     ]
   });
@@ -1748,11 +1773,13 @@ function DreamFilters({ view, peer = "", change }) {
   const types = [...new Set([...TYPES, ...view.type === undefined ? [] : [view.type]])];
   return /* @__PURE__ */ jsxs14(FilterBar, {
     label: "Dream run filters",
-    searchLabel: "Search dream runs",
-    placeholder: "A conclusion contains…",
-    q: view.q,
-    search: (q) => {
-      set("q", q);
+    search: {
+      label: "Search dream runs",
+      placeholder: "A conclusion contains…",
+      value: view.q,
+      onChange: (q) => {
+        set("q", q);
+      }
     },
     active: panelFiltered2(view),
     panelKey: FILTERS_OPEN,
@@ -1762,22 +1789,22 @@ function DreamFilters({ view, peer = "", change }) {
         about: `About ${peer}`,
         made: `By ${peer}`,
         pick: (direction) => {
-          set("direction", direction);
+          set("direction", direction ?? "");
         }
       }),
-      /* @__PURE__ */ jsx19(FilterPicker, {
+      /* @__PURE__ */ jsx19(Picker, {
         label: "Type",
         value: view.type,
-        allLabel: "All types",
+        unsetLabel: "All types",
         choices: types.map((type) => ({ value: type, label: typeLabel(type) })),
-        pick: (type) => {
+        onChange: (type) => {
           set("type", type ?? "");
         }
       }),
       /* @__PURE__ */ jsx19(DateRange, {
         from: view.from,
         to: view.to,
-        set
+        onChange: set
       })
     ]
   });
@@ -2094,7 +2121,7 @@ function DreamsPage({
 
 // plugins/honcho-browser/src/profile-page.tsx
 import { EmptyState as EmptyState4 } from "@hermes/plugin-sdk";
-import { useMemo as useMemo2 } from "react";
+import { useMemo } from "react";
 import { jsx as jsx23, jsxs as jsxs18 } from "react/jsx-runtime";
 function Card({ facts }) {
   return /* @__PURE__ */ jsxs18("section", {
@@ -2139,7 +2166,7 @@ function Representation({ text }) {
 function ProfilePage({ backend, scope }) {
   const path = scope === undefined ? "" : `/profile?${new URLSearchParams({ ...scope })}`;
   const loaded = useResource(backend.store, backend.profile, path);
-  const current = useMemo2(() => ({ path, response: loaded }), [path, loaded]);
+  const current = useMemo(() => ({ path, response: loaded }), [path, loaded]);
   const shown = useLastReady(current, loaded !== undefined);
   const { response } = shown;
   let content;
@@ -2187,20 +2214,22 @@ function SearchFilters({
   };
   return /* @__PURE__ */ jsxs19(FilterBar, {
     label: "Search filters",
-    searchLabel: "Search messages",
-    placeholder: "Search messages, then press Enter…",
-    q: view.q,
-    search: type,
-    submit,
+    search: {
+      label: "Search messages",
+      placeholder: "Search messages, then press Enter…",
+      value: view.q,
+      onChange: type,
+      onSubmit: submit
+    },
     active: Boolean(view.session ?? view.scope ?? view.from ?? view.to ?? view.limit),
     panelKey: FILTERS_OPEN,
     children: [
-      /* @__PURE__ */ jsx24(FilterPicker, {
+      /* @__PURE__ */ jsx24(Picker, {
         label: "Session",
         value: view.session,
-        allLabel: "All sessions",
+        unsetLabel: "All sessions",
         choices: sessions,
-        pick: (session) => {
+        onChange: (session) => {
           set("session", session ?? "");
         }
       }),
@@ -2214,13 +2243,13 @@ function SearchFilters({
       /* @__PURE__ */ jsx24(DateRange, {
         from: view.from,
         to: view.to,
-        set
+        onChange: set
       }),
       /* @__PURE__ */ jsx24(Picker, {
         label: "Results",
         value: view.limit ?? DEFAULT_LIMIT,
         choices: LIMITS.map((limit) => ({ value: limit, label: limit })),
-        pick: (limit) => {
+        onChange: (limit) => {
           set("limit", limit === DEFAULT_LIMIT ? "" : limit);
         }
       })
@@ -2442,9 +2471,8 @@ function SearchPage({
           })
         ]
       }),
-      filtersChanged && /* @__PURE__ */ jsx26("p", {
-        role: "status",
-        className: "ui-status",
+      filtersChanged && /* @__PURE__ */ jsx26(StatusMessage, {
+        tone: "danger",
         children: "Filters changed: press Enter to search again."
       }),
       /* @__PURE__ */ jsx26(SearchOutcome, {
@@ -2647,11 +2675,13 @@ function SessionFilters({ view, scopes, change }) {
   };
   return /* @__PURE__ */ jsxs23(FilterBar, {
     label: "Session filters",
-    searchLabel: "Search sessions",
-    placeholder: "Title or summary contains…",
-    q: view.q,
-    search: (q) => {
-      set("q", q);
+    search: {
+      label: "Search sessions",
+      placeholder: "Title or summary contains…",
+      value: view.q,
+      onChange: (q) => {
+        set("q", q);
+      }
     },
     active: Boolean(view.scope ?? view.from ?? view.to),
     panelKey: FILTERS_OPEN,
@@ -2666,7 +2696,7 @@ function SessionFilters({ view, scopes, change }) {
       /* @__PURE__ */ jsx28(DateRange, {
         from: view.from,
         to: view.to,
-        set
+        onChange: set
       })
     ]
   });
@@ -2955,7 +2985,7 @@ function MemoryPage({ rest }) {
             ...state.bar
           }),
           /* @__PURE__ */ jsx32(RefreshButton, {
-            refresh: backend.store.refresh
+            onRefresh: backend.store.refresh
           })
         ]
       }),
@@ -2975,46 +3005,83 @@ function MemoryPage({ rest }) {
 }
 
 // plugins/honcho-browser/src/styles.ts
-var memoryStyles = `
-${uiStyles(".honcho-browser")}
-.honcho-browser{display:flex;flex-direction:column;height:100%;min-height:0;color:var(--portal-text-primary,var(--ui-text-primary));font-size:var(--portal-type-body-size,.875rem)}
-.honcho-browser-scope{display:flex;flex-wrap:wrap;align-items:center;gap:.75rem}
-.honcho-browser-body{flex:1;min-height:0;overflow:auto}
-.honcho-browser-row-head{display:flex;align-items:baseline;gap:.5rem;min-width:0}
-.honcho-browser-row-title{min-width:0;overflow:hidden;font-weight:var(--portal-weight-semibold,600);text-overflow:ellipsis;white-space:nowrap}
-.honcho-browser .honcho-browser-row-meta{overflow-wrap:anywhere;color:var(--portal-text-tertiary,var(--ui-text-tertiary));font-size:var(--portal-type-meta-size,.75rem)}
-.honcho-browser-row-date{flex:none;margin-left:auto;color:var(--portal-text-tertiary,var(--ui-text-tertiary));font-size:var(--portal-type-meta-size,.75rem);white-space:nowrap}
-.honcho-browser-row-summary{display:-webkit-box;overflow:hidden;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;color:var(--portal-text-secondary,var(--ui-text-secondary));font-size:var(--portal-type-meta-size,.75rem)}
-.honcho-browser-row-content{display:-webkit-box;overflow:hidden;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow-wrap:anywhere}
-.honcho-browser-badge{flex:none;padding:0 .375rem;border-radius:var(--portal-radius-control,.375rem);background:var(--portal-surface-selected,var(--ui-row-active-background));color:var(--portal-text-secondary,var(--ui-text-secondary));font-size:var(--portal-type-meta-size,.75rem)}
-.honcho-browser-session{display:flex;flex-direction:column;gap:1.25rem;max-width:56rem}
-.honcho-browser-session[aria-busy=true]{opacity:.6;transition:opacity var(--portal-motion-base,.2s)}
-.honcho-browser-title{margin:0;font-size:1.125rem;font-weight:var(--portal-weight-medium,500)}
-.honcho-browser-block{display:flex;flex-direction:column;gap:.375rem}
-.honcho-browser-heading{margin:0;color:var(--portal-text-secondary,var(--ui-text-secondary));font-size:var(--portal-type-meta-size,.75rem);font-weight:var(--portal-weight-medium,500);text-transform:uppercase;letter-spacing:.04em}
-.honcho-browser-facts{display:flex;flex-direction:column;gap:.25rem;margin:0;padding-inline-start:1.25rem;list-style:disc}
-.honcho-browser-text{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
-.honcho-browser-members{display:flex;flex-wrap:wrap;gap:.5rem;margin:0;padding:0;list-style:none}
-.honcho-browser-messages{display:flex;flex-direction:column;gap:.25rem}
-.honcho-browser-message{display:flex;flex-direction:column;gap:.25rem;padding:.5rem .625rem;border-radius:var(--portal-radius-control,.375rem)}
-.honcho-browser-message[aria-current=true]{background:var(--portal-surface-selected,var(--ui-row-active-background))}
-.honcho-browser-open{align-self:flex-start}
-.honcho-browser .honcho-browser-premises{margin-left:1rem;padding-left:.5rem;border-left:1px solid var(--portal-stroke-divider,var(--ui-stroke-secondary))}
-.honcho-browser-search-page{display:flex;flex-direction:column;gap:.75rem;padding:.75rem 1rem}
-.honcho-browser-search-bar{display:flex;align-items:flex-start;gap:.5rem}
-.honcho-browser .honcho-browser-search-bar>.ui-filter-bar{flex:1;max-width:48rem;padding:0}
-.honcho-browser-search-bar>button[aria-pressed=true]{background:var(--portal-surface-selected,var(--ui-row-active-background))}
-.honcho-browser-searching{margin:0;padding:1rem 0;color:var(--portal-text-tertiary,var(--ui-text-tertiary))}
-.honcho-browser-results{width:100%;border-collapse:collapse}
-.honcho-browser-results[aria-busy=true]{opacity:.6;transition:opacity var(--portal-motion-base,.2s)}
-.honcho-browser-results th{padding:.375rem .625rem;border-bottom:1px solid var(--portal-stroke-divider,var(--ui-stroke-secondary));color:var(--portal-text-tertiary,var(--ui-text-tertiary));font-size:var(--portal-type-meta-size,.75rem);font-weight:var(--portal-weight-medium,500);text-align:left}
-.honcho-browser-results td{padding:.5rem .625rem;vertical-align:top}
-.honcho-browser-results tbody tr{cursor:pointer}
-.honcho-browser-results tbody tr:hover{background:var(--portal-surface-row-hover,var(--ui-row-hover-background))}
-.honcho-browser-results mark{border-radius:2px;background:var(--portal-surface-selected,var(--ui-row-active-background));color:inherit;font-weight:var(--portal-weight-semibold,600)}
-.honcho-browser-results-date{color:var(--portal-text-tertiary,var(--ui-text-tertiary));font-size:var(--portal-type-meta-size,.75rem);white-space:nowrap}
-.honcho-browser-results-session{max-width:16rem;overflow-wrap:anywhere}
-`;
+var ROOT = ".honcho-browser";
+var meta = `color:${theme.tertiaryText};font-size:${theme.metaSize}`;
+var twoLines = "display:-webkit-box;overflow:hidden;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2";
+var pageRules = [
+  [
+    "&",
+    `display:flex;flex-direction:column;height:100%;min-height:0;color:${theme.primaryText};font-size:${theme.bodySize}`
+  ],
+  [".honcho-browser-scope", "display:flex;flex-wrap:wrap;align-items:center;gap:.75rem"],
+  [".honcho-browser-body", "flex:1;min-height:0;overflow:auto"],
+  [".honcho-browser-row-head", "display:flex;align-items:baseline;gap:.5rem;min-width:0"],
+  [
+    ".honcho-browser-row-title",
+    `min-width:0;overflow:hidden;font-weight:${theme.semiboldWeight};text-overflow:ellipsis;white-space:nowrap`
+  ],
+  [".honcho-browser-row-meta", `overflow-wrap:anywhere;${meta}`],
+  [".honcho-browser-row-date", `flex:none;margin-left:auto;${meta};white-space:nowrap`],
+  [
+    ".honcho-browser-row-summary",
+    `${twoLines};color:${theme.secondaryText};font-size:${theme.metaSize}`
+  ],
+  [".honcho-browser-row-content", `${twoLines};overflow-wrap:anywhere`],
+  [
+    ".honcho-browser-badge",
+    `flex:none;padding:0 .375rem;border-radius:${theme.controlRadius};background:${theme.selectedSurface};color:${theme.secondaryText};font-size:${theme.metaSize}`
+  ],
+  [".honcho-browser-session", "display:flex;flex-direction:column;gap:1.25rem;max-width:56rem"],
+  [".honcho-browser-session[aria-busy=true]", theme.placeholderFade],
+  [".honcho-browser-title", `margin:0;font-size:1.125rem;font-weight:${theme.mediumWeight}`],
+  [".honcho-browser-block", "display:flex;flex-direction:column;gap:.375rem"],
+  [
+    ".honcho-browser-heading",
+    `margin:0;color:${theme.secondaryText};font-size:${theme.metaSize};font-weight:${theme.mediumWeight};text-transform:uppercase;letter-spacing:.04em`
+  ],
+  [
+    ".honcho-browser-facts",
+    "display:flex;flex-direction:column;gap:.25rem;margin:0;padding-inline-start:1.25rem;list-style:disc"
+  ],
+  [".honcho-browser-text", "margin:0;white-space:pre-wrap;overflow-wrap:anywhere"],
+  [
+    ".honcho-browser-members",
+    "display:flex;flex-wrap:wrap;gap:.5rem;margin:0;padding:0;list-style:none"
+  ],
+  [".honcho-browser-messages", "display:flex;flex-direction:column;gap:.25rem"],
+  [
+    ".honcho-browser-message",
+    `display:flex;flex-direction:column;gap:.25rem;padding:.5rem .625rem;border-radius:${theme.controlRadius}`
+  ],
+  [".honcho-browser-message[aria-current=true]", `background:${theme.selectedSurface}`],
+  [".honcho-browser-open", "align-self:flex-start"],
+  [".honcho-browser-premises", `margin-left:1rem;padding-left:.5rem;border-left:${theme.divider}`],
+  [
+    ".honcho-browser-search-page",
+    "display:flex;flex-direction:column;gap:.75rem;padding:.75rem 1rem"
+  ],
+  [".honcho-browser-search-bar", "display:flex;align-items:flex-start;gap:.5rem"],
+  [".honcho-browser-search-bar>.ui-filter-bar", "flex:1;max-width:48rem;padding:0"],
+  [".honcho-browser-search-bar>button[aria-pressed=true]", `background:${theme.selectedSurface}`],
+  [".honcho-browser-searching", `margin:0;padding:1rem 0;color:${theme.tertiaryText}`],
+  [".honcho-browser-results", "width:100%;border-collapse:collapse"],
+  [".honcho-browser-results[aria-busy=true]", theme.placeholderFade],
+  [
+    ".honcho-browser-results th",
+    `padding:.375rem .625rem;border-bottom:${theme.divider};${meta};font-weight:${theme.mediumWeight};text-align:left`
+  ],
+  [".honcho-browser-results td", "padding:.5rem .625rem;vertical-align:top"],
+  [".honcho-browser-results tbody tr", "cursor:pointer"],
+  [".honcho-browser-results tbody tr:hover", `background:${theme.hoverSurface}`],
+  [
+    ".honcho-browser-results mark",
+    `border-radius:2px;background:${theme.selectedSurface};color:inherit;font-weight:${theme.semiboldWeight}`
+  ],
+  [".honcho-browser-results-date", `${meta};white-space:nowrap`],
+  [".honcho-browser-results-session", "max-width:16rem;overflow-wrap:anywhere"]
+];
+var memoryStyles = `${uiStyles(ROOT)}
+${scopeRules(ROOT, pageRules)}`;
 
 // plugins/honcho-browser/src/plugin.tsx
 import { jsx as jsx33 } from "react/jsx-runtime";

@@ -1,43 +1,84 @@
-import { uiStyles } from '@hermes-plugins/ui'
+import { scopeRules, theme, uiStyles } from '@hermes-plugins/ui'
+import type { StyleRule } from '@hermes-plugins/ui'
 
-/** The page's own stylesheet, after the library's. */
-export const memoryStyles = `
-${uiStyles('.honcho-browser')}
-.honcho-browser{display:flex;flex-direction:column;height:100%;min-height:0;color:var(--portal-text-primary,var(--ui-text-primary));font-size:var(--portal-type-body-size,.875rem)}
-.honcho-browser-scope{display:flex;flex-wrap:wrap;align-items:center;gap:.75rem}
-.honcho-browser-body{flex:1;min-height:0;overflow:auto}
-.honcho-browser-row-head{display:flex;align-items:baseline;gap:.5rem;min-width:0}
-.honcho-browser-row-title{min-width:0;overflow:hidden;font-weight:var(--portal-weight-semibold,600);text-overflow:ellipsis;white-space:nowrap}
-.honcho-browser .honcho-browser-row-meta{overflow-wrap:anywhere;color:var(--portal-text-tertiary,var(--ui-text-tertiary));font-size:var(--portal-type-meta-size,.75rem)}
-.honcho-browser-row-date{flex:none;margin-left:auto;color:var(--portal-text-tertiary,var(--ui-text-tertiary));font-size:var(--portal-type-meta-size,.75rem);white-space:nowrap}
-.honcho-browser-row-summary{display:-webkit-box;overflow:hidden;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;color:var(--portal-text-secondary,var(--ui-text-secondary));font-size:var(--portal-type-meta-size,.75rem)}
-.honcho-browser-row-content{display:-webkit-box;overflow:hidden;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow-wrap:anywhere}
-.honcho-browser-badge{flex:none;padding:0 .375rem;border-radius:var(--portal-radius-control,.375rem);background:var(--portal-surface-selected,var(--ui-row-active-background));color:var(--portal-text-secondary,var(--ui-text-secondary));font-size:var(--portal-type-meta-size,.75rem)}
-.honcho-browser-session{display:flex;flex-direction:column;gap:1.25rem;max-width:56rem}
-.honcho-browser-session[aria-busy=true]{opacity:.6;transition:opacity var(--portal-motion-base,.2s)}
-.honcho-browser-title{margin:0;font-size:1.125rem;font-weight:var(--portal-weight-medium,500)}
-.honcho-browser-block{display:flex;flex-direction:column;gap:.375rem}
-.honcho-browser-heading{margin:0;color:var(--portal-text-secondary,var(--ui-text-secondary));font-size:var(--portal-type-meta-size,.75rem);font-weight:var(--portal-weight-medium,500);text-transform:uppercase;letter-spacing:.04em}
-.honcho-browser-facts{display:flex;flex-direction:column;gap:.25rem;margin:0;padding-inline-start:1.25rem;list-style:disc}
-.honcho-browser-text{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
-.honcho-browser-members{display:flex;flex-wrap:wrap;gap:.5rem;margin:0;padding:0;list-style:none}
-.honcho-browser-messages{display:flex;flex-direction:column;gap:.25rem}
-.honcho-browser-message{display:flex;flex-direction:column;gap:.25rem;padding:.5rem .625rem;border-radius:var(--portal-radius-control,.375rem)}
-.honcho-browser-message[aria-current=true]{background:var(--portal-surface-selected,var(--ui-row-active-background))}
-.honcho-browser-open{align-self:flex-start}
-.honcho-browser .honcho-browser-premises{margin-left:1rem;padding-left:.5rem;border-left:1px solid var(--portal-stroke-divider,var(--ui-stroke-secondary))}
-.honcho-browser-search-page{display:flex;flex-direction:column;gap:.75rem;padding:.75rem 1rem}
-.honcho-browser-search-bar{display:flex;align-items:flex-start;gap:.5rem}
-.honcho-browser .honcho-browser-search-bar>.ui-filter-bar{flex:1;max-width:48rem;padding:0}
-.honcho-browser-search-bar>button[aria-pressed=true]{background:var(--portal-surface-selected,var(--ui-row-active-background))}
-.honcho-browser-searching{margin:0;padding:1rem 0;color:var(--portal-text-tertiary,var(--ui-text-tertiary))}
-.honcho-browser-results{width:100%;border-collapse:collapse}
-.honcho-browser-results[aria-busy=true]{opacity:.6;transition:opacity var(--portal-motion-base,.2s)}
-.honcho-browser-results th{padding:.375rem .625rem;border-bottom:1px solid var(--portal-stroke-divider,var(--ui-stroke-secondary));color:var(--portal-text-tertiary,var(--ui-text-tertiary));font-size:var(--portal-type-meta-size,.75rem);font-weight:var(--portal-weight-medium,500);text-align:left}
-.honcho-browser-results td{padding:.5rem .625rem;vertical-align:top}
-.honcho-browser-results tbody tr{cursor:pointer}
-.honcho-browser-results tbody tr:hover{background:var(--portal-surface-row-hover,var(--ui-row-hover-background))}
-.honcho-browser-results mark{border-radius:2px;background:var(--portal-surface-selected,var(--ui-row-active-background));color:inherit;font-weight:var(--portal-weight-semibold,600)}
-.honcho-browser-results-date{color:var(--portal-text-tertiary,var(--ui-text-tertiary));font-size:var(--portal-type-meta-size,.75rem);white-space:nowrap}
-.honcho-browser-results-session{max-width:16rem;overflow-wrap:anywhere}
-`
+const ROOT = '.honcho-browser'
+
+const meta = `color:${theme.tertiaryText};font-size:${theme.metaSize}`
+const twoLines =
+  'display:-webkit-box;overflow:hidden;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2'
+
+const pageRules: readonly StyleRule[] = [
+  [
+    '&',
+    `display:flex;flex-direction:column;height:100%;min-height:0;color:${theme.primaryText};font-size:${theme.bodySize}`,
+  ],
+  ['.honcho-browser-scope', 'display:flex;flex-wrap:wrap;align-items:center;gap:.75rem'],
+  ['.honcho-browser-body', 'flex:1;min-height:0;overflow:auto'],
+  ['.honcho-browser-row-head', 'display:flex;align-items:baseline;gap:.5rem;min-width:0'],
+  [
+    '.honcho-browser-row-title',
+    `min-width:0;overflow:hidden;font-weight:${theme.semiboldWeight};text-overflow:ellipsis;white-space:nowrap`,
+  ],
+  ['.honcho-browser-row-meta', `overflow-wrap:anywhere;${meta}`],
+  ['.honcho-browser-row-date', `flex:none;margin-left:auto;${meta};white-space:nowrap`],
+  [
+    '.honcho-browser-row-summary',
+    `${twoLines};color:${theme.secondaryText};font-size:${theme.metaSize}`,
+  ],
+  ['.honcho-browser-row-content', `${twoLines};overflow-wrap:anywhere`],
+  [
+    '.honcho-browser-badge',
+    `flex:none;padding:0 .375rem;border-radius:${theme.controlRadius};background:${theme.selectedSurface};color:${theme.secondaryText};font-size:${theme.metaSize}`,
+  ],
+  ['.honcho-browser-session', 'display:flex;flex-direction:column;gap:1.25rem;max-width:56rem'],
+  ['.honcho-browser-session[aria-busy=true]', theme.placeholderFade],
+  ['.honcho-browser-title', `margin:0;font-size:1.125rem;font-weight:${theme.mediumWeight}`],
+  ['.honcho-browser-block', 'display:flex;flex-direction:column;gap:.375rem'],
+  [
+    '.honcho-browser-heading',
+    `margin:0;color:${theme.secondaryText};font-size:${theme.metaSize};font-weight:${theme.mediumWeight};text-transform:uppercase;letter-spacing:.04em`,
+  ],
+  [
+    '.honcho-browser-facts',
+    'display:flex;flex-direction:column;gap:.25rem;margin:0;padding-inline-start:1.25rem;list-style:disc',
+  ],
+  ['.honcho-browser-text', 'margin:0;white-space:pre-wrap;overflow-wrap:anywhere'],
+  [
+    '.honcho-browser-members',
+    'display:flex;flex-wrap:wrap;gap:.5rem;margin:0;padding:0;list-style:none',
+  ],
+  ['.honcho-browser-messages', 'display:flex;flex-direction:column;gap:.25rem'],
+  [
+    '.honcho-browser-message',
+    `display:flex;flex-direction:column;gap:.25rem;padding:.5rem .625rem;border-radius:${theme.controlRadius}`,
+  ],
+  ['.honcho-browser-message[aria-current=true]', `background:${theme.selectedSurface}`],
+  ['.honcho-browser-open', 'align-self:flex-start'],
+  ['.honcho-browser-premises', `margin-left:1rem;padding-left:.5rem;border-left:${theme.divider}`],
+  [
+    '.honcho-browser-search-page',
+    'display:flex;flex-direction:column;gap:.75rem;padding:.75rem 1rem',
+  ],
+  ['.honcho-browser-search-bar', 'display:flex;align-items:flex-start;gap:.5rem'],
+  ['.honcho-browser-search-bar>.ui-filter-bar', 'flex:1;max-width:48rem;padding:0'],
+  ['.honcho-browser-search-bar>button[aria-pressed=true]', `background:${theme.selectedSurface}`],
+  ['.honcho-browser-searching', `margin:0;padding:1rem 0;color:${theme.tertiaryText}`],
+  ['.honcho-browser-results', 'width:100%;border-collapse:collapse'],
+  ['.honcho-browser-results[aria-busy=true]', theme.placeholderFade],
+  [
+    '.honcho-browser-results th',
+    `padding:.375rem .625rem;border-bottom:${theme.divider};${meta};font-weight:${theme.mediumWeight};text-align:left`,
+  ],
+  ['.honcho-browser-results td', 'padding:.5rem .625rem;vertical-align:top'],
+  ['.honcho-browser-results tbody tr', 'cursor:pointer'],
+  ['.honcho-browser-results tbody tr:hover', `background:${theme.hoverSurface}`],
+  [
+    '.honcho-browser-results mark',
+    `border-radius:2px;background:${theme.selectedSurface};color:inherit;font-weight:${theme.semiboldWeight}`,
+  ],
+  ['.honcho-browser-results-date', `${meta};white-space:nowrap`],
+  ['.honcho-browser-results-session', 'max-width:16rem;overflow-wrap:anywhere'],
+]
+
+/** The page's stylesheet: the library's, then the page's own rules, all scoped under its root. */
+export const memoryStyles = `${uiStyles(ROOT)}\n${scopeRules(ROOT, pageRules)}`

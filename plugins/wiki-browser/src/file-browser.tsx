@@ -34,7 +34,7 @@ export function FileBrowser({
         label="Find a wiki file"
         placeholder="Find a file…"
         value={query}
-        change={setQuery}
+        onChange={setQuery}
       />
       {!searching && folder && (
         <button

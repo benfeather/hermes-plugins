@@ -1,4 +1,4 @@
-import { DateRange, FilterBar, FilterPicker } from '@hermes-plugins/ui'
+import { DateRange, FilterBar, Picker } from '@hermes-plugins/ui'
 import type { ReactNode } from 'react'
 
 import { DirectionPicker, FILTERS_OPEN } from './filter-pickers.tsx'
@@ -48,11 +48,13 @@ export function DreamFilters({ view, peer = '', change }: DreamFiltersProps): Re
   return (
     <FilterBar
       label="Dream run filters"
-      searchLabel="Search dream runs"
-      placeholder="A conclusion contains…"
-      q={view.q}
-      search={(q) => {
-        set('q', q)
+      search={{
+        label: 'Search dream runs',
+        placeholder: 'A conclusion contains…',
+        value: view.q,
+        onChange: (q) => {
+          set('q', q)
+        },
       }}
       active={panelFiltered(view)}
       panelKey={FILTERS_OPEN}
@@ -62,19 +64,19 @@ export function DreamFilters({ view, peer = '', change }: DreamFiltersProps): Re
         about={`About ${peer}`}
         made={`By ${peer}`}
         pick={(direction) => {
-          set('direction', direction)
+          set('direction', direction ?? '')
         }}
       />
-      <FilterPicker
+      <Picker
         label="Type"
         value={view.type}
-        allLabel="All types"
+        unsetLabel="All types"
         choices={types.map((type) => ({ value: type, label: typeLabel(type) }))}
-        pick={(type) => {
+        onChange={(type) => {
           set('type', type ?? '')
         }}
       />
-      <DateRange from={view.from} to={view.to} set={set} />
+      <DateRange from={view.from} to={view.to} onChange={set} />
     </FilterBar>
   )
 }

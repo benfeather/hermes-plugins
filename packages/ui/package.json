@@ -10,7 +10,8 @@
       "types": "./src/plugin-sdk.d.ts"
     },
     "./testing": "./tests/support/plugin-sdk.tsx",
-    "./testing/markdown-look": "./tests/support/markdown-look.tsx"
+    "./testing/markdown-look": "./tests/support/markdown-look.tsx",
+    "./testing/style-values": "./tests/support/style-values.ts"
   },
   "peerDependencies": {
     "react": ">=18"

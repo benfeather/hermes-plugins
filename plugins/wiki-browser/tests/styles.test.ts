@@ -2,6 +2,8 @@ import { readFileSync, readdirSync } from 'node:fs'
 
 import { expect, it } from 'vitest'
 
+import { foreignVariables, literalThemeValues } from '@hermes-plugins/ui/testing/style-values'
+
 import { wikiStyles } from '../src/styles.ts'
 
 const source = new URL('../src/', import.meta.url)
@@ -22,4 +24,13 @@ it.each(components)('styles every class %s names', (file) => {
       new RegExp(String.raw`\.${name}(?![\w-])`, 'u'),
     )
   }
+})
+
+// The page follows the Webapp's light and dark themes only through its variables
+it('reads only the Webapp’s --portal-* and --ui-* variables', () => {
+  expect(foreignVariables(wikiStyles)).toEqual([])
+})
+
+it('takes every colour and font value from a variable', () => {
+  expect(literalThemeValues(wikiStyles)).toEqual([])
 })

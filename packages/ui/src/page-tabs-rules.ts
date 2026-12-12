@@ -1,11 +1,11 @@
 import type { StyleRule } from './styles.ts'
-
-const divider = 'var(--portal-stroke-divider,var(--ui-stroke-secondary))'
+import { theme } from './theme.ts'
 
 /** The page tabs' rules, as fallbacks: the Webapp styles its page tabs itself, so these apply only
- * where its own rules are missing, keeping the tabs usable if a Webapp update renames them. */
+ * where its own rules are missing, keeping the tabs usable if a Webapp update renames them. They
+ * draw no divider: the top bar the tabs sit in draws it. */
 export const pageTabsRules: readonly StyleRule[] = [
-  ['.portal-page-tabs', `display:flex;border-bottom:1px solid ${divider}`, 'fallback'],
+  ['.portal-page-tabs', 'display:flex', 'fallback'],
   ['.portal-page-tabs-list', 'display:flex;gap:1.5rem', 'fallback'],
   [
     '.portal-page-tabs-list>[role=tab]',
@@ -14,7 +14,7 @@ export const pageTabsRules: readonly StyleRule[] = [
   ],
   [
     '.portal-page-tabs-list>[aria-selected=true]',
-    'border-bottom-color:currentColor;color:var(--portal-tab-ink-active,var(--ui-text-primary));font-weight:var(--portal-weight-medium,500)',
+    `border-bottom-color:currentColor;color:var(--portal-tab-ink-active,var(--ui-text-primary));font-weight:${theme.mediumWeight}`,
     'fallback',
   ],
   ['.portal-page-tab-content', 'display:inline-flex;gap:.375rem', 'fallback'],
