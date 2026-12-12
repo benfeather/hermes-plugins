@@ -26,8 +26,10 @@ export const markdownRules: readonly StyleRule[] = [
   ['.ui-markdown hr', 'margin-block:1.5rem'],
   ['.ui-markdown>*>:first-child', 'margin-top:0'],
   ['.ui-markdown>*>:last-child', 'margin-bottom:0'],
-  // The Webapp compiles neither Streamdown's list-inside nor its item indent, so markers hang outside
-  ['.ui-markdown :is(ul,ol)', 'padding:0;list-style-position:outside'],
+  // Streamdown's list-inside, [li_&]:pl-6 and [&>p]:inline, which the Webapp's CSS never compiles
+  ['.ui-markdown :is(ul,ol)', 'padding:0;list-style-position:inside'],
+  ['.ui-markdown li :is(ul,ol)', 'padding-left:1.5rem'],
+  ['.ui-markdown li>p', 'display:inline'],
   ['.ui-markdown ul', 'list-style-type:disc'],
   ['.ui-markdown ol', 'list-style-type:decimal'],
   ['.ui-markdown li', 'padding-block:.25rem'],

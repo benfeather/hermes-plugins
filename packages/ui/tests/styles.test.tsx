@@ -114,3 +114,28 @@ it('sizes headings down from h1 to the body text', () => {
   expect(sizes.toSorted((a, b) => b - a)).toEqual(sizes)
   expect(sizes[0]).toBeGreaterThan(sizes.at(-1) ?? 0)
 })
+
+// The test double renders no lists, so this markup stands in for Streamdown's
+const lists = `<div class="ui-markdown"><div>
+<ul><li>an item<ul><li>a nested item</li></ul></li></ul>
+<ol><li><p>a loose step</p></li></ol>
+</div></div>`
+
+it('keeps list markers inside the text column, indenting a nested list under its item', () => {
+  const style = document.createElement('style')
+  style.textContent = uiStyles('.a')
+  document.head.append(style)
+  const { container } = render(<div className="a" dangerouslySetInnerHTML={{ __html: lists }} />)
+  const computed = (selector: string): CSSStyleDeclaration =>
+    getComputedStyle(container.querySelector(selector) ?? container)
+  const markers = [...container.querySelectorAll('ul,ol')].map(
+    (list) => getComputedStyle(list).listStylePosition,
+  )
+  const [outer, nested] = ['ul', 'ul ul'].map((selector) => pixels(computed(selector).paddingLeft))
+  const loose = computed('ol p').display
+  style.remove()
+  expect(new Set(markers)).toEqual(new Set(['inside']))
+  expect(outer).toBe(0)
+  expect(nested).toBeGreaterThan(0)
+  expect(loose).toBe('inline')
+})
