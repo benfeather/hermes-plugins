@@ -40,7 +40,6 @@ function Block({ line, props }: { line: string; props: StreamdownProps }): React
   const item = bullet.exec(line)
   if (item !== null) return <li>{text(item[1] ?? '')}</li>
   if (rawHtml.test(line)) {
-    // oxlint-disable-next-line react/no-danger -- standing in for the renderer's raw HTML, which only skipHtml turns off
     return props.skipHtml ? null : <div dangerouslySetInnerHTML={{ __html: line }} />
   }
   return <p>{text(line)}</p>
