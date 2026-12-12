@@ -2,7 +2,10 @@
 import { render, screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 
+import type { ReactNode } from 'react'
+
 import {
+  ContentColumn,
   DetailPlaceholder,
   ErrorMessage,
   PageTabs,
@@ -54,6 +57,45 @@ describe('SidebarLayout', () => {
     expect(screen.getByRole('navigation', { name: 'Files' }).textContent).toBe('list')
     expect(screen.getByRole('region', { name: 'Note' }).textContent).toBe('note')
     expect(document.querySelector('aside')).toBeNull()
+  })
+})
+
+function readingColumn(content: ReactNode): HTMLElement | undefined {
+  const style = document.createElement('style')
+  style.textContent = uiStyles('.root')
+  document.head.append(style)
+  render(<div className="root">{content}</div>)
+  let element = screen.getByText('note').parentElement
+  while (element !== null && !element.classList.contains('root')) {
+    const { maxWidth, marginLeft, marginRight } = getComputedStyle(element)
+    if (maxWidth !== 'none' && maxWidth !== '' && marginLeft === 'auto' && marginRight === 'auto') {
+      break
+    }
+    element = element.parentElement
+  }
+  style.remove()
+  return element === null || element.classList.contains('root') ? undefined : element
+}
+
+describe('ContentColumn', () => {
+  it("caps a sidebar layout's detail at reading width and centres it", () => {
+    const column = readingColumn(
+      <SidebarLayout sidebar="Files" detail="Note">
+        <p>list</p>
+        <p>note</p>
+      </SidebarLayout>,
+    )
+    expect(column?.closest('section')).toBe(screen.getByRole('region', { name: 'Note' }))
+  })
+
+  it('caps a page without a sidebar the same way', () => {
+    expect(
+      readingColumn(
+        <ContentColumn>
+          <p>note</p>
+        </ContentColumn>,
+      ),
+    ).toBeInstanceOf(HTMLElement)
   })
 })
 

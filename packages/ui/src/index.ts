@@ -1,3 +1,4 @@
+export { ContentColumn } from './content-column.tsx'
 export { DateRange } from './date-range.tsx'
 export { FilterBar } from './filter-bar.tsx'
 export { FilterToggle, IconButton, RefreshButton } from './icon-button.tsx'
