@@ -2,8 +2,9 @@
 # hermes-setup.sh: prepares the dev stack's Hermes home before the gateway starts. It turns the
 # Webapp on, creates the second profile, links every plugin in the repository (a top-level folder
 # with a plugin.yaml) into both profiles and enables it there, gives each profile a honcho.json
-# host block for the stack's Honcho, and gives the profiles the seed's titled Hermes chats. compose.yaml runs it in the hermes-setup service on every
-# start, so a new plugin needs only a restart; each step is idempotent.
+# host block for the stack's Honcho, gives the profiles the seed's titled Hermes chats, and builds
+# the seed's wiki checkout. compose.yaml runs it in the hermes-setup service on every start, so a
+# new plugin needs only a restart; each step is idempotent.
 #
 #   hermes-setup.sh   (inside the Hermes image, as the hermes user, with HERMES_HOME set)
 set -euo pipefail
@@ -79,5 +80,19 @@ write_honcho_json "$profile_home" "hermes_$profile" "$profile"
 
 # Hermes' own Python, first on the image's PATH, writes the chats through Hermes' store
 python3 "$repo/dev-stack/scripts/hermes-chats.py" "$repo/dev-stack/seed/content.json"
+
+# Builds the wiki checkout at WIKI_PATH from the seed's notes: every note committed but draft.md,
+# which stays uncommitted. An existing checkout is kept, with whatever was changed in it.
+seed_wiki() {
+  local wiki=${WIKI_PATH:?the wiki checkout}
+  [[ -d $wiki/.git ]] && return
+  mkdir -p "$wiki"
+  cp -R "$repo/dev-stack/seed/wiki/." "$wiki"
+  git -C "$wiki" init --quiet --initial-branch main
+  git -C "$wiki" add --all -- . ':!draft.md'
+  git -C "$wiki" -c user.name=Hermes -c user.email=hermes@dev-stack.invalid \
+    commit --quiet --message 'Seed the dev stack wiki'
+}
+seed_wiki
 
 echo "hermes-setup: enabled ${plugins[*]:-no plugins} in the default and $profile profiles"

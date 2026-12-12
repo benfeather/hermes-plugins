@@ -29,6 +29,7 @@ Set `HERMES_PORT` or `HONCHO_PORT` to move either service to another port.
 - **Model.** Both profiles use Honcho's mock provider as their model. Chats work, but replies are synthetic text.
 - **Memory.** The user peer `sam` and the AI peers `hermes` and `coder` have 8 sessions with their messages and summaries, peer cards, 44 conclusions at every level with their premises and cited messages, and 7 dream runs.
 - **Chats.** Each seeded session with a `title` in `seed/content.json` has a Hermes chat of that title under the same session ID, in the profile its AI peer names (`hermes` is `default`). One session has none, as a chat from another machine would. `hermes-setup` writes them through Hermes' own store on each start, skipping chats already there.
+- **Wiki.** A Git checkout at `/opt/data/wiki`, in the Hermes home's volume, which Hermes gets as `WIKI_PATH`. `hermes-setup` builds it from `seed/wiki/` on a fresh home: it commits every note but `draft.md`, which stays uncommitted. The notes have folders, `[[wikilinks]]` and relative links, a note in the hidden folder `.obsidian/`, and a non-Markdown file, `assets/peers.csv`. A page that reads committed Markdown, as wiki-browser does, skips the draft, the hidden folder and the CSV. An existing checkout is kept, with your changes, until `--reset`.
 
 ## Reset the stack
 
@@ -46,6 +47,8 @@ The seed's memory is in `seed/content.json`. Keep it to the shapes Honcho makes:
 dev-stack/scripts/seed.py
 dev-stack/scripts/up.sh --reset
 ```
+
+The wiki's notes are in `seed/wiki/`, and need no dump: `dev-stack/scripts/up.sh --reset` rebuilds the checkout from them.
 
 A session's `title` belongs to Hermes, not Honcho, so a title change needs no new dump: `dev-stack/scripts/up.sh --reset` writes it.
 
