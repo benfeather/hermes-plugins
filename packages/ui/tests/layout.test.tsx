@@ -34,7 +34,7 @@ describe('TopBar', () => {
     const title = screen.getByRole('heading', { name: 'Memory' })
     const tabList = screen.getByRole('tablist')
     expect(tabList.contains(title)).toBe(false)
-    expect(title.compareDocumentPosition(tabList) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(title.compareDocumentPosition(tabList) & Node.DOCUMENT_POSITION_FOLLOWING).not.toBe(0)
   })
 
   it('keeps one height whatever its controls are', () => {

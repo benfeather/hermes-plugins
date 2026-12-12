@@ -42,12 +42,12 @@ beforeEach(() => {
 })
 
 describe(MemoryPage, () => {
-  it('opens on one top bar of tabs and scope controls, with no title, and Sessions selected', () => {
+  it('opens on one top bar titled Memory, with tabs and scope controls, and Sessions selected', () => {
     open()
-    expect(screen.queryByRole('heading', { level: 1 })).toBeNull()
     const bar = screen.getByRole('tablist').closest('header')
     expect(bar, 'the tabs sit in the top bar').toBeInstanceOf(HTMLElement)
     const inBar = within(bar ?? document.body)
+    expect(inBar.getByRole('heading', { level: 1 }).textContent).toBe('Memory')
     for (const control of ['Workspace', 'Peer']) {
       expect(inBar.getByRole('group', { name: control })).toBeInstanceOf(HTMLElement)
     }
