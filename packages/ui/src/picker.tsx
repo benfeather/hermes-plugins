@@ -7,19 +7,16 @@ export interface Choice {
   readonly label: string
 }
 
-interface PickerBase {
+/** A picker of one of its choices, or, given an `unsetLabel`, of a first choice that sets none. */
+export type PickerProps = {
   readonly label: string
   /** The picked choice's value, or undefined for none (the unset choice, when it has one). */
   readonly value: string | undefined
   readonly choices: readonly Choice[]
-}
-
-/** A picker of one of its choices, or, given an `unsetLabel`, of a first choice that sets none. */
-export type PickerProps = PickerBase &
-  (
-    | { readonly unsetLabel?: undefined; readonly onChange: (value: string) => void }
-    | { readonly unsetLabel: string; readonly onChange: (value: string | undefined) => void }
-  )
+} & (
+  | { readonly unsetLabel?: undefined; readonly onChange: (value: string) => void }
+  | { readonly unsetLabel: string; readonly onChange: (value: string | undefined) => void }
+)
 
 // The Webapp's select takes no empty value, so beside an unset choice, every choice's value is
 // tagged, and the unset choice takes one no tagged value equals

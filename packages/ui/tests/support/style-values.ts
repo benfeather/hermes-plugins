@@ -7,7 +7,8 @@ const size = /^[\d.]+rem$/u
 const variable = /var\(--([\w-]+)/gu
 const webappVariable = /^(?:portal|ui)-/u
 
-interface Declaration {
+/** One declaration of a style sheet. */
+export interface Declaration {
   readonly property: string
   readonly value: string
 }
