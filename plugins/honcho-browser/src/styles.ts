@@ -22,15 +22,6 @@ ${uiStyles('.honcho-browser')}
 .honcho-browser-heading{margin:0;color:var(--portal-text-secondary,var(--ui-text-secondary));font-size:var(--portal-type-meta-size,.75rem);font-weight:var(--portal-weight-medium,500);text-transform:uppercase;letter-spacing:.04em}
 .honcho-browser-facts{display:flex;flex-direction:column;gap:.25rem;margin:0;padding-inline-start:1.25rem;list-style:disc}
 .honcho-browser-text{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
-.honcho-browser-markdown{overflow-wrap:anywhere;line-height:1.5}
-.honcho-browser-markdown>*>:first-child{margin-top:0}
-.honcho-browser-markdown :is(h1,h2,h3,h4,h5,h6){margin:1rem 0 .375rem;color:var(--portal-text-primary,var(--ui-text-primary));font-size:var(--portal-type-body-size,.875rem);font-weight:var(--portal-weight-semibold,600);line-height:1.4}
-.honcho-browser-markdown :is(p,ul,ol){margin:0 0 .5rem}
-.honcho-browser-markdown p{white-space:pre-line}
-.honcho-browser-markdown :is(ul,ol){padding-inline-start:1.25rem}
-.honcho-browser-markdown ul{list-style:disc}
-.honcho-browser-markdown ol{list-style:decimal}
-.honcho-browser-markdown li+li{margin-top:.25rem}
 .honcho-browser-members{display:flex;flex-wrap:wrap;gap:.5rem;margin:0;padding:0;list-style:none}
 .honcho-browser-messages{display:flex;flex-direction:column;gap:.25rem}
 .honcho-browser-message{display:flex;flex-direction:column;gap:.25rem;padding:.5rem .625rem;border-radius:var(--portal-radius-control,.375rem)}

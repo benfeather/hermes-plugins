@@ -334,14 +334,17 @@ function linkFor(Local) {
 }
 function Markdown({ children, localLink = LinkText }) {
   const components = useMemo(() => ({ a: linkFor(localLink), img: ImageAlt }), [localLink]);
-  return /* @__PURE__ */ jsx5(Streamdown, {
-    mode: "static",
-    controls: false,
-    parseIncompleteMarkdown: false,
-    skipHtml: true,
-    rehypePlugins: noRehypePlugins,
-    components,
-    children
+  return /* @__PURE__ */ jsx5("div", {
+    className: "ui-markdown",
+    children: /* @__PURE__ */ jsx5(Streamdown, {
+      mode: "static",
+      controls: false,
+      parseIncompleteMarkdown: false,
+      skipHtml: true,
+      rehypePlugins: noRehypePlugins,
+      components,
+      children
+    })
   });
 }
 // packages/ui/src/page-tabs.tsx
@@ -571,7 +574,41 @@ var iconButtonRules = [
 
 // packages/ui/src/markdown-rules.ts
 var brand = "var(--portal-text-brand,var(--ui-accent))";
+var semibold = "font-weight:var(--portal-weight-semibold,600)";
+var headings = [
+  ["h1", "font-size:1.875rem;line-height:2.25rem"],
+  ["h2", "font-size:1.5rem;line-height:2rem"],
+  ["h3", "font-size:1.25rem;line-height:1.75rem"],
+  ["h4", "font-size:1.125rem;line-height:1.75rem"],
+  ["h5", "font-size:1rem;line-height:1.5rem"],
+  ["h6", "font-size:var(--portal-type-body-size,.875rem);line-height:1.25rem"]
+];
 var markdownRules = [
+  [
+    ".ui-markdown",
+    "color:var(--portal-text-primary,var(--ui-text-primary));font-size:var(--portal-type-body-size,.875rem);line-height:1.25rem"
+  ],
+  [".ui-markdown>*>*", "margin-block:0 1rem"],
+  [".ui-markdown :is(h1,h2,h3,h4,h5,h6)", `margin-block:1.5rem .5rem;${semibold}`],
+  ...headings.map(([level, declarations]) => [`.ui-markdown ${level}`, declarations]),
+  [".ui-markdown hr", "margin-block:1.5rem"],
+  [".ui-markdown>*>:first-child", "margin-top:0"],
+  [".ui-markdown>*>:last-child", "margin-bottom:0"],
+  [".ui-markdown :is(ul,ol)", "padding:0;list-style-position:outside"],
+  [".ui-markdown ul", "list-style-type:disc"],
+  [".ui-markdown ol", "list-style-type:decimal"],
+  [".ui-markdown li", "padding-block:.25rem"],
+  [".ui-markdown strong", semibold],
+  [
+    ".ui-markdown blockquote",
+    "padding-left:1rem;color:var(--portal-text-tertiary,var(--ui-text-tertiary));font-style:italic"
+  ],
+  [
+    ".ui-markdown :not(pre)>code",
+    "padding:.125rem .375rem;border-radius:.25rem;font-family:var(--portal-font-mono,monospace);font-size:var(--portal-type-body-size,.875rem)"
+  ],
+  [".ui-markdown :is(th,td)", "padding:.5rem 1rem;font-size:var(--portal-type-body-size,.875rem)"],
+  [".ui-markdown th", `text-align:left;white-space:nowrap;${semibold}`],
   [
     ".ui-markdown-link",
     `color:${brand};text-decoration:underline 1px color-mix(in srgb,currentColor 45%,transparent);text-underline-offset:.2em;overflow-wrap:anywhere;box-decoration-break:clone`
@@ -2086,11 +2123,8 @@ function Representation({ text }) {
       text.trim() === "" ? /* @__PURE__ */ jsx23(EmptyState4, {
         title: "No representation yet",
         description: "Honcho has drawn no conclusions about this peer."
-      }) : /* @__PURE__ */ jsx23("div", {
-        className: "honcho-browser-markdown",
-        children: /* @__PURE__ */ jsx23(Markdown, {
-          children: text
-        })
+      }) : /* @__PURE__ */ jsx23(Markdown, {
+        children: text
       })
     ]
   });
@@ -2953,15 +2987,6 @@ ${uiStyles(".honcho-browser")}
 .honcho-browser-heading{margin:0;color:var(--portal-text-secondary,var(--ui-text-secondary));font-size:var(--portal-type-meta-size,.75rem);font-weight:var(--portal-weight-medium,500);text-transform:uppercase;letter-spacing:.04em}
 .honcho-browser-facts{display:flex;flex-direction:column;gap:.25rem;margin:0;padding-inline-start:1.25rem;list-style:disc}
 .honcho-browser-text{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
-.honcho-browser-markdown{overflow-wrap:anywhere;line-height:1.5}
-.honcho-browser-markdown>*>:first-child{margin-top:0}
-.honcho-browser-markdown :is(h1,h2,h3,h4,h5,h6){margin:1rem 0 .375rem;color:var(--portal-text-primary,var(--ui-text-primary));font-size:var(--portal-type-body-size,.875rem);font-weight:var(--portal-weight-semibold,600);line-height:1.4}
-.honcho-browser-markdown :is(p,ul,ol){margin:0 0 .5rem}
-.honcho-browser-markdown p{white-space:pre-line}
-.honcho-browser-markdown :is(ul,ol){padding-inline-start:1.25rem}
-.honcho-browser-markdown ul{list-style:disc}
-.honcho-browser-markdown ol{list-style:decimal}
-.honcho-browser-markdown li+li{margin-top:.25rem}
 .honcho-browser-members{display:flex;flex-wrap:wrap;gap:.5rem;margin:0;padding:0;list-style:none}
 .honcho-browser-messages{display:flex;flex-direction:column;gap:.25rem}
 .honcho-browser-message{display:flex;flex-direction:column;gap:.25rem;padding:.5rem .625rem;border-radius:var(--portal-radius-control,.375rem)}

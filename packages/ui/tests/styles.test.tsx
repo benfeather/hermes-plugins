@@ -89,3 +89,28 @@ it("yields to the Webapp's own page tab rules", () => {
   expect(list && getComputedStyle(list).gap).toBe('7px')
   style.remove()
 })
+
+// happy-dom leaves a size read through a variable's fallback in rem
+function pixels(size: string): number {
+  const [, value = '0', unit] = /^([\d.]+)(px|rem)$/u.exec(size) ?? []
+  return Number(value) * (unit === 'rem' ? 16 : 1)
+}
+
+it('sizes headings down from h1 to the body text', () => {
+  const style = document.createElement('style')
+  style.textContent = uiStyles('.a')
+  document.head.append(style)
+  const levels = ['#', '##', '###', '####', '#####', '######'].map((marks) => `${marks} Level`)
+  const { container } = render(
+    <div className="a">
+      <Markdown>{[...levels, 'Body text.'].join('\n')}</Markdown>
+    </div>,
+  )
+  const sizes = [...container.querySelectorAll('h1,h2,h3,h4,h5,h6,p')].map((element) =>
+    pixels(getComputedStyle(element).fontSize),
+  )
+  style.remove()
+  expect(sizes).toHaveLength(7)
+  expect(sizes.toSorted((a, b) => b - a)).toEqual(sizes)
+  expect(sizes[0]).toBeGreaterThan(sizes.at(-1) ?? 0)
+})

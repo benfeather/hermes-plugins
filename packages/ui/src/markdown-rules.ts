@@ -1,9 +1,47 @@
 import type { StyleRule } from './styles.ts'
 
 const brand = 'var(--portal-text-brand,var(--ui-accent))'
+const semibold = 'font-weight:var(--portal-weight-semibold,600)'
 
-/** The Markdown renderer's rules: its links follow the Webapp's chat links. */
+// Streamdown's default type scale, as Tailwind's text-3xl down to text-sm; the Webapp has no variables for it
+const headings: readonly StyleRule[] = [
+  ['h1', 'font-size:1.875rem;line-height:2.25rem'],
+  ['h2', 'font-size:1.5rem;line-height:2rem'],
+  ['h3', 'font-size:1.25rem;line-height:1.75rem'],
+  ['h4', 'font-size:1.125rem;line-height:1.75rem'],
+  ['h5', 'font-size:1rem;line-height:1.5rem'],
+  ['h6', 'font-size:var(--portal-type-body-size,.875rem);line-height:1.25rem'],
+]
+
+/** The Markdown renderer's rules: the text of Streamdown's default look, its tables, code blocks
+ * and rules keeping Streamdown's own frames, and links that follow the Webapp's chat links. */
 export const markdownRules: readonly StyleRule[] = [
+  [
+    '.ui-markdown',
+    'color:var(--portal-text-primary,var(--ui-text-primary));font-size:var(--portal-type-body-size,.875rem);line-height:1.25rem',
+  ],
+  ['.ui-markdown>*>*', 'margin-block:0 1rem'],
+  ['.ui-markdown :is(h1,h2,h3,h4,h5,h6)', `margin-block:1.5rem .5rem;${semibold}`],
+  ...headings.map(([level, declarations]): StyleRule => [`.ui-markdown ${level}`, declarations]),
+  ['.ui-markdown hr', 'margin-block:1.5rem'],
+  ['.ui-markdown>*>:first-child', 'margin-top:0'],
+  ['.ui-markdown>*>:last-child', 'margin-bottom:0'],
+  // The Webapp compiles neither Streamdown's list-inside nor its item indent, so markers hang outside
+  ['.ui-markdown :is(ul,ol)', 'padding:0;list-style-position:outside'],
+  ['.ui-markdown ul', 'list-style-type:disc'],
+  ['.ui-markdown ol', 'list-style-type:decimal'],
+  ['.ui-markdown li', 'padding-block:.25rem'],
+  ['.ui-markdown strong', semibold],
+  [
+    '.ui-markdown blockquote',
+    'padding-left:1rem;color:var(--portal-text-tertiary,var(--ui-text-tertiary));font-style:italic',
+  ],
+  [
+    '.ui-markdown :not(pre)>code',
+    'padding:.125rem .375rem;border-radius:.25rem;font-family:var(--portal-font-mono,monospace);font-size:var(--portal-type-body-size,.875rem)',
+  ],
+  ['.ui-markdown :is(th,td)', 'padding:.5rem 1rem;font-size:var(--portal-type-body-size,.875rem)'],
+  ['.ui-markdown th', `text-align:left;white-space:nowrap;${semibold}`],
   [
     '.ui-markdown-link',
     `color:${brand};text-decoration:underline 1px color-mix(in srgb,currentColor 45%,transparent);text-underline-offset:.2em;overflow-wrap:anywhere;box-decoration-break:clone`,
