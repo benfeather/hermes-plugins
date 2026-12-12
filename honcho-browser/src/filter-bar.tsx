@@ -5,7 +5,6 @@ import type { ReactNode } from 'react'
 import { Picker } from './scope-bar.tsx'
 import { useStoredFlag } from './stored-flag.ts'
 
-// Where the panel's open state is kept, so it outlasts a switch of tab and is shared by every tab
 const PANEL_OPEN = 'honcho-browser:filters-open'
 
 /** A sidebar's search text, the panel of its other filters, and what changing the text does. */

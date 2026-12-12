@@ -1,5 +1,3 @@
-"""Calls the dreams routes against a running dev stack's Honcho: dreams-probe.py <honcho-port>."""
-
 import json
 import os
 import sys

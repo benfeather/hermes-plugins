@@ -121,13 +121,6 @@ function Sources({
   )
 }
 
-/**
- * A conclusion's detail: its content, level, direction, date and how often it was drawn, its
- * premises, and the messages it and its premises cite. While another conclusion loads, the last one
- * shown stays.
- * @param props - The conclusion, and where its links lead.
- * @returns The detail.
- */
 function ConclusionDetailView({
   backend,
   workspace,

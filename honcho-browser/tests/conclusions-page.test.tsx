@@ -33,7 +33,6 @@ const bread: FakeConclusion = {
   sessionId: 'bread',
   createdAt: '2026-09-12T08:45:00Z',
 }
-// One sam made, about Hermes
 const trams: FakeConclusion = {
   id: 'c-trams',
   content: 'Hermes knows the Lisbon trams.',

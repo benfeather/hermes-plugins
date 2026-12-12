@@ -4,7 +4,6 @@ import { DateRange, FilterBar } from './filter-bar.tsx'
 import type { HistoryMode, SessionsView } from './location.ts'
 import { Picker } from './scope-bar.tsx'
 
-// The scope picker's "every scope" choice: Honcho's scope names never hold a `*`
 const ALL_SCOPES = '*'
 
 /** The Sessions sidebar's filters, the scopes to offer, and what changing one does. */

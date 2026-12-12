@@ -198,7 +198,6 @@ class RoutesTest(RoutesCase):
         )
 
     def session(self, cursor: str | None = None) -> dict[str, object]:
-        """The detail of the session `lisbon` in the configured workspace."""
         key = self.workspace_key()
         with self.environment():
             return body(routes.show_session(key, "lisbon", cursor))
@@ -236,7 +235,6 @@ class RoutesTest(RoutesCase):
         self.assertEqual(messages.query["size"], "50")
 
     def test_sends_a_sessions_honcho_calls_concurrently(self) -> None:
-        # Each call answers only once all of them have arrived, which sequential calls never do
         arrived = threading.Barrier(len(DETAIL_CALLS), timeout=2)
         self.honcho.answers[("GET", f"{LISBON}/peers")] = (
             200,
@@ -409,7 +407,6 @@ class RoutesTest(RoutesCase):
             self.assertTrue(
                 allowed, f"{request.method} {request.path} is not allowlisted"
             )
-            # A representation's search query would cost Honcho an embedding call
             if request.path.endswith("/representation"):
                 self.assertNotIn("search_query", f"{request.query}{request.body}")
 

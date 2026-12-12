@@ -18,7 +18,6 @@ def conclusion(
     premises: list[str] | None = None,
     messages: list[str] | None = None,
 ) -> Reply:
-    """Honcho's answer to `GET conclusions/{id}`."""
     return (
         200,
         {
@@ -37,7 +36,6 @@ def conclusion(
 
 
 def message(id: str, peer: str, content: str) -> Reply:
-    """Honcho's answer to `GET sessions/lisbon/messages/{id}`."""
     return (
         200,
         {
@@ -54,8 +52,6 @@ def message(id: str, peer: str, content: str) -> Reply:
 
 
 class ConclusionDetailTest(RoutesCase):
-    """A deductive conclusion `d` from the explicit `e1` and `e2`, which cite messages in `lisbon`."""
-
     @override
     def setUp(self) -> None:
         super().setUp()
@@ -131,8 +127,6 @@ class ConclusionDetailTest(RoutesCase):
         self.assertEqual(ids, ["m1", "m2"])
 
     def test_sends_premises_and_cited_messages_concurrently(self) -> None:
-        # A conclusion with premises and messages of its own: each of those calls answers only
-        # once all of them have arrived, which sequential calls never do
         self.honcho.answers[("GET", f"{WORKSPACE}/conclusions/d")] = conclusion(
             "d", "deductive", "Sam likes hills.", "lisbon", ["e1", "e2"], ["m1"]
         )

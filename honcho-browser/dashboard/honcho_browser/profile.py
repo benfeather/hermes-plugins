@@ -15,7 +15,6 @@ from .honcho import MALFORMED, find, post, segment
 
 
 def _card(workspace: Workspace, peer: str) -> list[str]:
-    """The peer's card facts, each once, none when Honcho has no card or no such peer."""
     found = find(workspace, f"/peers/{segment(peer)}/card") or {}
     facts = found.get("peer_card")
     if facts is None:
@@ -29,7 +28,6 @@ def _card(workspace: Workspace, peer: str) -> list[str]:
 
 
 def _representation(workspace: Workspace, peer: str) -> str:
-    """The peer's rendered representation, empty when Honcho has none yet."""
     found = post(workspace, f"/peers/{segment(peer)}/representation", {})
     text = found.get("representation")
     if text is None:

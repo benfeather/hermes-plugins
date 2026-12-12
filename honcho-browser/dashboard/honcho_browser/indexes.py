@@ -32,7 +32,6 @@ class EpochIndexes[K: Hashable, V]:
             try:
                 future.set_result(build())
             except BaseException as error:
-                # The next caller builds the index again, and those waiting on this build see why it failed
                 future.set_exception(error)
                 with self._lock:
                     if self._held.get(key) is held:

@@ -5,9 +5,7 @@ import type { SearchView } from './location.ts'
 import { Picker } from './scope-bar.tsx'
 import type { Choice } from './scope-bar.tsx'
 
-// A picker's "no filter" choice: Honcho's session IDs and scope names never hold a `*`
 const ALL = '*'
-/** The result counts the Search page offers, as Honcho's search `limit`. */
 const LIMITS = ['10', '25', '50', '100'] as const
 /** The result count a search asks for when none is picked. */
 export const DEFAULT_LIMIT = '25'

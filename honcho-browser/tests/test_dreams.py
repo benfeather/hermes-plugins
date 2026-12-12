@@ -9,8 +9,6 @@ from honcho_browser.dreams import DreamsQuery
 from routes_case import RoutesCase, body
 
 DREAMS = "/v3/workspaces/shared/dreams/list"
-# Dream runs about or by sam, newest first: ID, type, observer, observed, started at, and the
-# content of the conclusions each created and removed
 Run = tuple[str, str, str, str, str, list[str], list[str]]
 RUNS: list[Run] = [
     (
@@ -37,7 +35,6 @@ RUNS: list[Run] = [
 
 
 def _held(run: Run, body: dict[str, object]) -> bool:
-    """Whether Honcho's dream list body (its peer filters and the `started_at` filter) holds `run`."""
     _, _, observer, observed, started_at, _, _ = run
     filters = cast("dict[str, object]", body.get("filters") or {})
     started = cast("dict[str, str]", filters.get("started_at", {}))
@@ -69,7 +66,6 @@ def _listed(run: Run) -> dict[str, object]:
 
 
 def honcho_list(runs: Sequence[Run]) -> Callable[[Request], Reply]:
-    """Honcho's `dreams/list`: what its filters hold, newest first, one run to the first page."""
 
     def answer(request: Request) -> Reply:
         held = [
@@ -95,7 +91,6 @@ def _ref(id: str, content: str | None, status: str = "current") -> dict[str, obj
 
 
 def honcho_detail(run: Run) -> dict[str, object]:
-    """Honcho's `GET dreams/{id}`: each created conclusion resting on one premise."""
     id, _, _, _, _, created, removed = run
     return _listed(run) | {
         "created": [
@@ -133,14 +128,12 @@ class DreamsTest(RoutesCase):
             self.honcho.answers[("GET", path)] = (200, honcho_detail(run))
 
     def dreams(self, **filters: object) -> dict[str, object]:
-        """`/dreams` for sam in the configured workspace, with `filters`."""
         key = self.workspace_key()
         query = DreamsQuery(workspace=key, peer="sam")
         with self.environment():
             return body(routes.list_dreams(query.model_copy(update=filters)))
 
     def found(self, **filters: object) -> list[object]:
-        """The IDs of every run `/dreams` lists for sam with `filters`, page by page."""
         ids: list[object] = []
         cursor: object = None
         while True:

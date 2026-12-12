@@ -8,19 +8,12 @@ import { RowList } from './row-list.tsx'
 
 const STARTED = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' })
 
-/** The runs to show as rows, the selected one, and what picking one does. */
 interface DreamRowsProps {
   readonly dreams: readonly DreamRow[]
   readonly selected: string | undefined
   readonly pick: (dream: string) => void
 }
 
-/**
- * The runs as rows: each one's type, whose view of whom it changed, its start, and the counts of
- * the conclusions it created and removed.
- * @param props - The runs, the selected one, and what picking one does.
- * @returns The rows.
- */
 function DreamRows({ dreams, selected, pick }: DreamRowsProps): ReactNode {
   return dreams.map((dream) => (
     <li key={dream.id}>

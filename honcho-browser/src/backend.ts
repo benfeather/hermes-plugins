@@ -1,5 +1,3 @@
-// The page's cache of backend responses: each path is fetched once, kept until refresh, and shown
-// stale while a refresh refetches it, so nothing flashes blank.
 import {
   parseConclusionDetail,
   parseConclusions,
@@ -204,7 +202,6 @@ function submission<T>(
   let last: Submitted<T> | undefined
   const load = async (sent: Submitted<T>): Promise<void> => {
     const response = await fetched(rest, sent.path, parse)
-    // An answer to a submission since replaced is dropped
     if (last !== sent) return
     last = { path: sent.path, response, loading: false }
     store.changed()

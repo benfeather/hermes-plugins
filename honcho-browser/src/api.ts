@@ -1,5 +1,3 @@
-// The backend's responses, checked at the edge so the page reads them by type.
-
 /** A Honcho server and workspace that Hermes profiles use, as the backend names it. */
 export interface Workspace {
   /** An opaque ID the backend maps to the server, workspace and credentials. */

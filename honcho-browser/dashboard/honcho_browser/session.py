@@ -10,7 +10,6 @@ from fastapi import HTTPException
 from .config import Workspace
 from .honcho import Listing, get, list_all, list_page, segment
 
-# The session's own row, its summaries, its members and its first messages
 DETAIL_CALLS = 4
 
 

@@ -58,7 +58,6 @@ def _text(block: Mapping[str, object], key: str) -> str | None:
 
 
 def _object(value: object) -> Mapping[str, object]:
-    """`value` if it is a JSON object, else an empty one."""
     return cast("Mapping[str, object]", value) if isinstance(value, dict) else {}
 
 

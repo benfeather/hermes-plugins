@@ -15,7 +15,6 @@ export interface DreamLinks {
   readonly pick: (dream: string) => void
 }
 
-/** The run to show, and where its links lead. */
 interface DreamDetailProps extends DreamLinks {
   readonly backend: Backend
   readonly workspace: string
@@ -40,12 +39,6 @@ function Badges({ level, status }: { level: string | undefined; status: string }
   )
 }
 
-/**
- * A conclusion the run names: a link to it while Honcho holds it, its content and a link to the
- * run that removed it once removed, and a note once it is gone.
- * @param props - The conclusion, and where its links lead.
- * @returns The conclusion's row.
- */
 function Conclusion({
   conclusion,
   links,
@@ -178,13 +171,6 @@ function Header({ dream }: { readonly dream: DreamDetail['dream'] }): ReactNode 
   )
 }
 
-/**
- * A run's detail: its type, direction, start and status, the conclusions it created with their
- * premises, and those it removed, each with its status and linked. While another run loads, the
- * last one shown stays.
- * @param props - The run, and where its links lead.
- * @returns The detail.
- */
 function DreamDetailView({ backend, workspace, dream, ...links }: DreamDetailProps): ReactNode {
   const path = `/dream?${new URLSearchParams({ workspace, id: dream })}`
   const response = useResource(backend.store, backend.dream, path)

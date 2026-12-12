@@ -20,7 +20,6 @@ const plugins: FakeSession = {
   title: 'Plugin review',
   scope: 'hermes-plugins',
 }
-// A session Hermes has no chat for
 const garden: FakeSession = {
   id: '20260815_174500_44d9c0',
   createdAt: '2026-08-15T17:45:00Z',
@@ -128,7 +127,6 @@ describe('the Sessions sidebar', () => {
     onTestFinished(() => {
       env['TZ'] = zone
     })
-    // Auckland is 13 hours ahead of UTC in October
     env['TZ'] = 'Pacific/Auckland'
     const lateOnTheSecond: FakeSession = { id: 'early-3rd', createdAt: '2026-10-02T12:30:00Z' }
     const earlyOnTheFourth: FakeSession = { id: 'early-4th', createdAt: '2026-10-03T12:00:00Z' }

@@ -63,7 +63,6 @@ const runs: FakeDream = {
   startedAt: '2026-10-30T03:10:00Z',
   created: [{ conclusion: { id: 'c-runs', content: 'Sam runs mornings.' }, premises: [] }],
 }
-// One that changed sam's own view of Hermes
 const trams: FakeDream = {
   id: 'd-trams',
   type: 'omni',

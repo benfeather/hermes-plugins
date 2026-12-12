@@ -3,7 +3,6 @@ import { useEffect, useState, useSyncExternalStore } from 'react'
 import type { Page } from './api.ts'
 import type { BackendResponse, Resource, Store } from './backend.ts'
 
-// Re-renders as responses land, and fetches the wanted path for the current refresh generation
 function useRequest<T>(store: Store, resource: Resource<T>, wanted: string | undefined): void {
   useSyncExternalStore(store.subscribe, store.version)
   const generation = store.generation()
@@ -71,7 +70,6 @@ interface Walk<T, P> {
   readonly first: P | undefined
   readonly items: T[]
   readonly error: string | undefined
-  /** The first page not in the cache, or the first stale one, which is fetched next. */
   readonly wanted: string | undefined
   readonly nextCursor: string | undefined
   readonly started: boolean
@@ -90,7 +88,6 @@ const NOTHING: Walk<never, never> = {
   started: false,
 }
 
-// Reads a list's first `count` pages from the cache, up to the first one it lacks
 function walk<P extends Page<unknown>>(
   resource: Resource<P>,
   base: string,
@@ -119,7 +116,6 @@ function walk<P extends Page<unknown>>(
   return { first, items, error: undefined, wanted, nextCursor: cursor, started: true }
 }
 
-// How many pages of a list to show: one for a new list, and one more for each `loadMore`
 function usePageCount(base: string, all: boolean): readonly [number, () => void] {
   const [counts, setCounts] = useState({ base, count: 1 })
   const count = counts.base === base ? counts.count : 1
@@ -129,7 +125,6 @@ function usePageCount(base: string, all: boolean): readonly [number, () => void]
   return [all ? Infinity : count, more] as const
 }
 
-// The list to show: this one once its first page is in, and until then the last one shown
 function useShownBase(base: string, started: boolean): string {
   const [shown, setShown] = useState(base)
   if (started && shown !== base) setShown(base)

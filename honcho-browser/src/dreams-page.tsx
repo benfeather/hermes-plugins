@@ -29,7 +29,6 @@ function dreamsPath(
 ): string {
   if (workspace === undefined || peer === undefined) return ''
   const { direction, type, from, to, q } = view
-  // A type is matched from the backend's index of the peer's runs, which the epoch keeps
   const indexed = type === undefined ? searchParams(q, epoch) : { q, epoch }
   const params = { workspace, peer, direction, type, ...dayRange(from, to), ...indexed }
   return `/dreams?${query(params)}`

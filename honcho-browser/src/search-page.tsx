@@ -11,7 +11,6 @@ import { HighlightToggle, SearchOutcome } from './search-results.tsx'
 import type { LastSearch } from './search-results.tsx'
 import { useStoredFlag } from './stored-flag.ts'
 
-// Where the Highlight toggle is kept, so it outlasts a switch of tab
 const HIGHLIGHT = 'honcho-browser:search-highlight'
 
 /** The Search page's scope, view, and what changing the view or opening a result does. */
@@ -32,7 +31,6 @@ function searchPath(workspace: string, peer: string, view: SearchView, q: string
   return `/search?${query(params)}`
 }
 
-// The last search, if it was of this workspace's peer, and the query it searched for
 function lastSearch(
   backend: Backend,
   workspace: string | undefined,

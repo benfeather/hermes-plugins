@@ -9,8 +9,6 @@ from urllib.parse import parse_qs, urlsplit
 
 @dataclass(frozen=True)
 class Request:
-    """One request the fake received, as Honcho would see it."""
-
     method: str
     path: str
     query: dict[str, str]
@@ -18,9 +16,7 @@ class Request:
     authorization: str | None
 
 
-# A status and JSON body
 Reply = tuple[int, object]
-# A canned answer: a reply, or a function of the request that gives one
 Answer = Reply | Callable[[Request], Reply]
 
 
@@ -33,11 +29,6 @@ class _Server(ThreadingHTTPServer):
 
 @final
 class FakeHoncho:
-    """A Honcho server on a local port that answers canned `/v3` responses and records every request.
-
-    `answers` maps a method and path to an `Answer`; anything else answers 404.
-    """
-
     def __init__(self) -> None:
         self.requests: list[Request] = []
         self.answers: dict[tuple[str, str], Answer] = {}
@@ -87,7 +78,6 @@ class FakeHoncho:
 
     @property
     def url(self) -> str:
-        """The fake's base URL, as a honcho.json `baseUrl` names it."""
         host, port = self.server.server_address[:2]
         return f"http://{host!s}:{port}"
 

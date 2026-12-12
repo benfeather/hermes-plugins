@@ -20,7 +20,6 @@ interface Shown {
   readonly response: BackendResponse<Profile> | undefined
 }
 
-// The response to show: the wanted path's once it is in, and until then the last one shown
 function useShown(path: string, wanted: BackendResponse<Profile> | undefined): Shown {
   const [shown, setShown] = useState<Shown>({ path, response: wanted })
   if (wanted !== undefined && (shown.path !== path || shown.response !== wanted)) {
@@ -32,7 +31,6 @@ function useShown(path: string, wanted: BackendResponse<Profile> | undefined): S
 const noRehypePlugins: readonly unknown[] = []
 const safeLink = /^(?:https?:\/\/|mailto:)/iu
 
-// Only web and mail links open; any other scheme, `javascript:` among them, stays text
 function Link({ href = '', children }: { href?: string; children?: ReactNode }): ReactNode {
   if (!safeLink.test(href)) return <span>{children}</span>
   return (

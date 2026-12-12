@@ -1,7 +1,6 @@
 import { dreamOf, dreamsOf } from './fake-dreams.ts'
 import type { FakeDream } from './fake-dreams.ts'
 
-/** One message of a fake session. */
 export interface FakeMessage {
   readonly id: string
   readonly peer: string
@@ -9,8 +8,6 @@ export interface FakeMessage {
   readonly createdAt: string
 }
 
-/** One session of the fake backend: its ID, its start, its Hermes title, the scope it was joined
- * to, and its detail. */
 export interface FakeSession {
   readonly id: string
   readonly createdAt: string
@@ -18,11 +15,9 @@ export interface FakeSession {
   readonly scope?: string
   readonly summaries?: { readonly short?: string; readonly long?: string }
   readonly members?: readonly string[]
-  /** Its messages, oldest first. */
   readonly messages?: readonly FakeMessage[]
 }
 
-/** One conclusion of the fake backend, as `/conclusions` lists it. */
 export interface FakeConclusion {
   readonly id: string
   readonly content: string
@@ -31,51 +26,36 @@ export interface FakeConclusion {
   readonly observed: string
   readonly sessionId?: string
   readonly createdAt: string
-  /** The IDs of the conclusions it was derived from. */
   readonly premises?: readonly string[]
-  /** The IDs of the messages it cites, each in the session it names. */
   readonly cites?: readonly string[]
   readonly timesDerived?: number
 }
 
-/** A peer's profile in the fake backend: its card's facts and its representation. */
 export interface FakeProfile {
   readonly card?: readonly string[]
   readonly representation?: string
 }
 
-/** One workspace of the fake backend: its entry, its peers' IDs and each peer's sessions. */
 export interface FakeWorkspace {
   readonly key: string
   readonly label: string
   readonly defaultPeer: string | null
   readonly peers: readonly string[]
-  /** Each peer's sessions, newest first. */
   readonly sessions?: Readonly<Record<string, readonly FakeSession[]>>
-  /** Its conclusions, newest first. */
   readonly conclusions?: readonly FakeConclusion[]
-  /** Its dream runs, newest first. */
   readonly dreams?: readonly FakeDream[]
-  /** Each peer's profile; a peer without one has an empty card and representation. */
   readonly profiles?: Readonly<Record<string, FakeProfile>>
 }
 
-/** The plugin's backend in memory, answering `rest` the way its dashboard API does. */
 export interface FakeBackend {
   readonly rest: (path: string) => Promise<unknown>
-  /** Every path `rest` was asked for, in order. */
   readonly requests: string[]
-  /** Makes every request whose path starts with a prefix fail with a message. */
   readonly failures: Map<string, string>
-  /** Holds back the answer to the next request for a path until its promise settles. The answer
-   * is the one the backend held when the request arrived. */
   readonly delays: Map<string, Promise<void>>
 }
 
-/** The backend's page size, which the fake shares so that a test can fill more than one page. */
 export const PAGE_SIZE = 50
 
-// One page of a list, as the backend's cursor paging gives it: the cursor is the next item's index
 function page<T>(items: readonly T[], cursor: string | null): [T[], string | null] {
   const start = Number(cursor ?? 0)
   const end = start + PAGE_SIZE
@@ -85,7 +65,6 @@ function page<T>(items: readonly T[], cursor: string | null): [T[], string | nul
 const unset = (value: string | undefined): boolean => value === undefined || value === ''
 const time = (instant: string | undefined): number => Date.parse(instant ?? '')
 
-// Whether a session's title or either summary holds `text`, ignoring case, as the backend searches
 function holds(session: FakeSession, text: string): boolean {
   const { title, summaries } = session
   return [title, summaries?.short, summaries?.long].some((field) =>
@@ -168,7 +147,6 @@ function sessionOf(workspace: FakeWorkspace, query: URLSearchParams): unknown {
   }
 }
 
-// The messages a conclusion cites, each with the session it names, as `[session, message]` pairs
 function cited(conclusion: FakeConclusion | undefined): [string, string][] {
   const { sessionId, cites = [] } = conclusion ?? {}
   return sessionId === undefined ? [] : cites.map((id) => [sessionId, id])
@@ -186,7 +164,6 @@ function citedMessage(workspace: FakeWorkspace, [sessionId, id]: [string, string
   }
 }
 
-// A conclusion's detail, as the backend gives it: its premises, and the messages it and they cite
 function conclusionOf(workspace: FakeWorkspace, query: URLSearchParams): unknown {
   const known = (id: string): FakeConclusion | undefined =>
     workspace.conclusions?.find((found) => found.id === id)
@@ -208,8 +185,6 @@ function conclusionOf(workspace: FakeWorkspace, query: URLSearchParams): unknown
   }
 }
 
-// The peer's messages holding `q`, ignoring case, within the Search page's filters, as `/search`
-// gives them: a stand-in for Honcho's ranked search
 function searchOf(workspace: FakeWorkspace, query: URLSearchParams): unknown {
   const { peer, q = '', session, scope, from, before, limit } = Object.fromEntries(query)
   const sessions = allSessions(workspace).filter(
@@ -266,11 +241,6 @@ function answer(workspace: FakeWorkspace, url: URL): unknown {
   throw new Error(`No route for ${url.pathname}`)
 }
 
-/**
- * Builds a fake backend over some workspaces, which a test may make fail between requests.
- * @param workspaces - The workspaces, in the order the backend lists them.
- * @returns The backend's `rest`, its request log, its failures and its delays.
- */
 export function fakeBackend(workspaces: readonly FakeWorkspace[]): FakeBackend {
   const requests: string[] = []
   const failures = new Map<string, string>()

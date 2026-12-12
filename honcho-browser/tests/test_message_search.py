@@ -21,7 +21,6 @@ SOURDOUGH = {
 
 
 def answered(request: Request) -> Reply:
-    """Honcho's peer search, as far as the backend needs it: one match, whatever is asked."""
     del request
     return 200, [SOURDOUGH]
 
@@ -33,14 +32,12 @@ class MessageSearchTest(RoutesCase):
         self.honcho.answers[("POST", SAM_SEARCH)] = answered
 
     def search(self, **fields: object) -> dict[str, object]:
-        """`/search` for sam in the configured workspace, with `fields`."""
         key = self.workspace_key()
         query = MessageSearchQuery(workspace=key, peer="sam", q="sourdough", limit=25)
         with self.environment():
             return body(routes.find_messages(query.model_copy(update=fields)))
 
     def sent(self) -> dict[str, object]:
-        """The body of the one search Honcho received."""
         [request] = [r for r in self.honcho.requests if r.path == SAM_SEARCH]
         return cast("dict[str, object]", request.body)
 

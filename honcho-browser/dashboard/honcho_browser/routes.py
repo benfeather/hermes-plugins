@@ -106,18 +106,14 @@ class SessionsQuery(BaseModel):
     workspace: str
     peer: str
     scope: str | None = None
-    # The first instant of the sessions' starts and the instant after their last, so the page
-    # decides which days its dates name
     start: datetime | None = Field(default=None, validation_alias="from")
     before: datetime | None = None
-    # Text a session's title or summaries hold, and the refresh epoch the page searches in
     q: str | None = None
     epoch: str = ""
     cursor: str | None = None
 
 
 def _session_filters(scope: Workspace, filters: SessionsQuery) -> dict[str, object]:
-    """Honcho's list filters for `filters`: a scope as the IDs of its member sessions."""
     found = created_between(filters.start, filters.before)
     if filters.scope:
         found["id"] = {"in": sorted(scope_members(scope, filters.scope))}

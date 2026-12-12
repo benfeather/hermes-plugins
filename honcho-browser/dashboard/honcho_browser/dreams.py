@@ -35,10 +35,8 @@ class DreamsQuery(BaseModel):
     direction: Direction = "about"
     # Honcho's dream type, as `omni` or `card_refresh`
     type: str | None = None
-    # The first instant of the runs' starts and the instant after their last
     start: datetime | None = Field(default=None, validation_alias="from")
     before: datetime | None = None
-    # Text a conclusion the run created or removed holds, and the refresh epoch the page searches in
     q: str | None = None
     epoch: str = ""
     cursor: str | None = None
@@ -59,7 +57,6 @@ class _Entry:
 
 
 _runs = EpochIndexes[tuple[Workspace, str, Direction], list[_Entry]]()
-# Each run's created and removed conclusions' content, case-folded
 _texts = EpochIndexes[tuple[Workspace, str], str]()
 
 
@@ -80,7 +77,6 @@ def _listing(query: DreamsQuery, filters: dict[str, object]) -> Listing:
     body: dict[str, object] = {_PEER_FIELD[query.direction]: query.peer}
     if filters:
         body["filters"] = filters
-    # Honcho lists runs newest first and takes no `reverse`
     return Listing(LIST_PATH, body, reverse=False)
 
 
@@ -156,7 +152,6 @@ def _search(workspace: Workspace, query: DreamsQuery) -> DreamsPage:
 def _holding(
     workspace: Workspace, epoch: str, rows: list[dict[str, object]], text: str
 ) -> list[dict[str, object]]:
-    """The runs among `rows` whose conclusions hold `text`, each run's content read once an epoch."""
 
     def content(row: dict[str, object]) -> str:
         id = str(row["id"])
@@ -177,7 +172,6 @@ def dreams(workspace: Workspace, query: DreamsQuery) -> DreamsPage:
 
 
 def _ref(found: Mapping[str, object]) -> dict[str, object]:
-    """A conclusion a run names: content and level None when it is `unavailable`."""
     return {
         "id": found.get("id"),
         "content": found.get("content"),

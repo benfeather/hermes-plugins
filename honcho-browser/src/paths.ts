@@ -10,8 +10,6 @@ export function query(params: Readonly<Record<string, string | undefined>>): str
   return new URLSearchParams(set).toString()
 }
 
-// The instant a local `YYYY-MM-DD` day starts, `offset` days on, so a date range covers the days
-// the rows show, in the user's time zone
 function dayStart(day: string | undefined, offset = 0): string | undefined {
   if (day === undefined) return undefined
   const [year = 0, month = 1, date = 1] = day.split('-').map(Number)

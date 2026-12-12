@@ -1,8 +1,3 @@
-# The shared test stack for this repository's plugins: Hermes serving the Webapp with every plugin in
-# the repository enabled, a self-hosted Honcho (auth off) restored from the committed seed, and a
-# wiki checkout built from the seed's notes.
-# scripts/up.sh starts it; README.md has the rest.
-
 name: hermes-plugins-dev
 
 # Upstream images, pinned by digest. Honcho's is the build of plastic-labs/honcho@da42e7b, Hermes'
@@ -28,7 +23,6 @@ x-hermes-env: &hermes-env
   HONCHO_WORKSPACE: hermes
   HONCHO_USER_PEER: sam
   WEBAPP_PUBLIC_URL: http://localhost:${HERMES_PORT:-19120}
-  # The seeded wiki's checkout, in the Hermes home's volume, which hermes-setup builds.
   WIKI_PATH: /opt/data/wiki
 
 services:

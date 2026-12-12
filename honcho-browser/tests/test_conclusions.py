@@ -9,7 +9,6 @@ from honcho_browser.conclusions import ConclusionsQuery
 from routes_case import RoutesCase, body
 
 CONCLUSIONS = "/v3/workspaces/shared/conclusions/list"
-# Conclusions about or by sam, newest first: ID, observer, observed, level, session, made at, content
 Made = tuple[str, str, str, str, str | None, str, str]
 CONCLUDED: list[Made] = [
     (
@@ -52,7 +51,6 @@ CONCLUDED: list[Made] = [
 
 
 def _held(made: Made, filters: dict[str, object]) -> bool:
-    """Whether Honcho's list filters `filters` (the subset the backend sends) hold `made`."""
     _, observer, observed, level, session, created_at, _ = made
     created = cast("dict[str, str]", filters.get("created_at", {}))
     instant = datetime.fromisoformat(created_at)
@@ -67,8 +65,6 @@ def _held(made: Made, filters: dict[str, object]) -> bool:
 
 
 def honcho_list(concluded: Sequence[Made]) -> Callable[[Request], Reply]:
-    """Honcho's `conclusions/list`: what its filters hold, newest first unless reversed, one item
-    to the first page."""
 
     def answer(request: Request) -> Reply:
         filters = cast(
@@ -105,14 +101,12 @@ class ConclusionsTest(RoutesCase):
         self.honcho.answers[("POST", CONCLUSIONS)] = honcho_list(CONCLUDED)
 
     def conclusions(self, **filters: object) -> dict[str, object]:
-        """`/conclusions` for sam in the configured workspace, with `filters`."""
         key = self.workspace_key()
         query = ConclusionsQuery(workspace=key, peer="sam")
         with self.environment():
             return body(routes.list_conclusions(query.model_copy(update=filters)))
 
     def found(self, **filters: object) -> list[object]:
-        """The IDs of every conclusion `/conclusions` lists for sam with `filters`, page by page."""
         ids: list[object] = []
         cursor: object = None
         while True:

@@ -18,7 +18,6 @@ function peersPath(workspace: string | undefined): string {
   return workspace === undefined ? '' : `/peers?${new URLSearchParams({ workspace })}`
 }
 
-// Until the peers load, the picked peer stands alone, so the picker shows it at once
 function peerChoices(peers: readonly string[] | undefined, peer: string | undefined): Choice[] {
   const shown = peers ?? (peer === undefined ? [] : [peer])
   return shown.map((id) => ({ value: id, label: id }))
@@ -46,7 +45,6 @@ export function useScope(backend: Backend, location: MemoryLocation, go: Go): Sc
   const picked = pickedWorkspace(workspaces, location.workspace)
   const workspace = picked?.key
   const peerList = usePages(backend.store, backend.peers, peersPath(workspace), true)
-  // While another workspace's peers load, the list kept is the last workspace's
   const peers = peerList.current ? peerList.items : undefined
   const peer = location.peer ?? picked?.defaultPeer ?? peers?.[0]
   return {
@@ -74,7 +72,6 @@ export function useScope(backend: Backend, location: MemoryLocation, go: Go): Sc
           workspace,
           peer: id,
           sessions: { ...location.sessions, session: undefined },
-          // A session filter names one of the last peer's sessions
           conclusions: { ...location.conclusions, session: undefined, conclusion: undefined },
           dreams: { ...location.dreams, dream: undefined },
         })

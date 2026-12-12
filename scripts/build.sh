@@ -1,9 +1,5 @@
 #!/usr/bin/env bash
-# build.sh: bundles each plugin's source into the plugin.js the Webapp loads, leaving React and the
-# plugin SDK to the host. Hermes installs a plugin by cloning it and runs no build, so the bundles
-# are committed; `--check` fails when a committed bundle differs from a fresh build.
-#
-#   scripts/build.sh [--check]
+# Hermes installs a plugin by cloning it and runs no build, so the bundles are committed.
 set -euo pipefail
 
 cd "$(dirname "$0")/.."

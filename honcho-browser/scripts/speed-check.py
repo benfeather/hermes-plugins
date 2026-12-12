@@ -1,13 +1,4 @@
 #!/usr/bin/env python3
-"""speed-check.py: times honcho-browser's list and detail routes on a running Webapp, and exits
-non-zero when any route misses its limit (a list 300 ms, a detail 200 ms).
-
-It signs in to the Webapp as the dev stack's password user, then reads the first workspace, its
-default peer, and each list's first item, so it needs no IDs of its own. Each route runs a few
-times, and its slowest run is the one judged.
-
-    honcho-browser/scripts/speed-check.py [--url URL] [--user USER] [--password PASSWORD]
-"""
 
 import argparse
 import json
@@ -24,7 +15,6 @@ LIST_LIMIT_MS = 300
 DETAIL_LIMIT_MS = 200
 RUNS = 5
 API = "/api/plugins/honcho-browser"
-# Each list route, the key its items sit under, and the detail route that opens one
 LISTS = (
     ("/sessions", "sessions", "/session"),
     ("/conclusions", "conclusions", "/conclusion"),
@@ -34,8 +24,6 @@ LISTS = (
 
 @dataclass(frozen=True)
 class Timing:
-    """One route's slowest run against its limit."""
-
     route: str
     ms: float
     limit_ms: int
@@ -46,8 +34,6 @@ class Timing:
 
 
 class Webapp:
-    """A signed-in session with the Webapp, which keeps its sign-in cookies."""
-
     def __init__(self, url: str) -> None:
         self._url: str = url.rstrip("/")
         self._opener: OpenerDirector = build_opener(HTTPCookieProcessor(CookieJar()))
@@ -66,7 +52,6 @@ class Webapp:
     def get(
         self, route: str, params: dict[str, str]
     ) -> tuple[dict[str, object], float]:
-        """The route's JSON body and the milliseconds from request to the whole response."""
         started = time.perf_counter()
         url = f"{self._url}{API}{route}?{urlencode(params)}"
         with cast("IO[bytes]", self._opener.open(url)) as response:
@@ -87,13 +72,11 @@ def _first(items: object, key: str) -> dict[str, object]:
 def _timed(
     webapp: Webapp, route: str, params: dict[str, str]
 ) -> tuple[dict[str, object], float]:
-    """The route's body and its slowest time over `RUNS` runs."""
     runs = [webapp.get(route, params) for _ in range(RUNS)]
     return runs[0][0], max(ms for _, ms in runs)
 
 
 def measure(webapp: Webapp) -> list[Timing]:
-    """Time each list on the first workspace's default peer, then the detail of its first item."""
     workspace = _first(webapp.get("/workspaces", {})[0].get("workspaces"), "workspaces")
     key, peer = str(workspace["key"]), str(workspace["defaultPeer"])
     timings: list[Timing] = []
@@ -109,8 +92,6 @@ def measure(webapp: Webapp) -> list[Timing]:
 
 
 class Args(argparse.Namespace):
-    """The command line's options, defaulting to the dev stack's Webapp and its sign-in."""
-
     url: str = f"http://localhost:{os.environ.get('HERMES_PORT', '19120')}"
     user: str = "dev"
     password: str = "dev"

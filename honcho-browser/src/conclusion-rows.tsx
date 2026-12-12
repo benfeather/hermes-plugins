@@ -8,19 +8,12 @@ import { RowList } from './row-list.tsx'
 
 const MADE = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' })
 
-/** The conclusions to show as rows, the selected one, and what picking one does. */
 interface ConclusionRowsProps {
   readonly conclusions: readonly ConclusionRow[]
   readonly selected: string | undefined
   readonly pick: (conclusion: string) => void
 }
 
-/**
- * The conclusions as rows: each one's level, who made it about whom, its date, and its content
- * cut to two lines.
- * @param props - The conclusions, the selected one, and what picking one does.
- * @returns The rows.
- */
 function ConclusionRows({ conclusions, selected, pick }: ConclusionRowsProps): ReactNode {
   return conclusions.map((conclusion) => (
     <li key={conclusion.id}>

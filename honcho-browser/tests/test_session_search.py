@@ -9,9 +9,7 @@ from honcho_browser.routes import SessionsQuery
 from routes_case import LAPTOP_SESSIONS, SAM_SESSIONS, RoutesCase, body, paged
 
 SESSIONS = "/v3/workspaces/shared/sessions"
-# A session's start and its short and long summaries
 Summarised = tuple[str, str | None, str | None]
-# sam's sessions, newest first
 SAM: dict[str, Summarised] = {
     "ci": ("2026-10-20T21:33:00Z", None, None),
     "bread": ("2026-10-12T08:45:00Z", "Sam's sourdough is flat.", None),
@@ -24,7 +22,6 @@ SAM: dict[str, Summarised] = {
 
 
 def summaries(session: str, short: str | None, long: str | None) -> Reply:
-    """Honcho's answer to a session's `/summaries`."""
 
     def summary(content: str | None) -> object:
         return content and {"content": content, "summary_type": "short"}
@@ -44,7 +41,6 @@ class SessionSearchTest(RoutesCase):
         self.answer_sam(SAM)
 
     def answer_sam(self, sessions: dict[str, Summarised]) -> None:
-        """Honcho's answers for sam's `sessions`, listed over two pages."""
         items = [
             {"id": s, "created_at": start} for s, (start, _, _) in sessions.items()
         ]
@@ -59,14 +55,12 @@ class SessionSearchTest(RoutesCase):
             self.honcho.answers[("GET", path)] = summaries(session, short, long)
 
     def found(self, q: str, epoch: str = "1", **filters: object) -> list[object]:
-        """The IDs of sam's sessions `/sessions` finds for the text `q`, with `filters`."""
         query = SessionsQuery(workspace="", peer="sam", q=q, epoch=epoch)
         page = self.sessions(query.model_copy(update=filters))
         rows = cast("list[dict[str, object]]", page["sessions"])
         return [row["id"] for row in rows]
 
     def answer_together(self, sessions: list[str]) -> None:
-        """Makes each of `sessions`' `/summaries` answer only once all have arrived."""
         arrived = threading.Barrier(len(sessions), timeout=2)
         for session in sessions:
             key = ("GET", f"{SESSIONS}/{session}/summaries")

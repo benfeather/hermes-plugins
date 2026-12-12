@@ -17,7 +17,6 @@ from .honcho import Listing, list_all, segment
 from .indexes import EpochIndexes, aware, instant, page_of
 from .session import summaries
 
-# How many sessions' summaries the index reads at once
 SUMMARY_CALLS = 8
 
 
@@ -54,14 +53,11 @@ class FoundPage:
 class _Entry:
     found: Found
     start: datetime
-    # Both summaries, case-folded, so a search compares them as they are
     summaries: str
 
 
 @dataclass
 class _Index:
-    """A peer's sessions, newest first, with their summaries, and each scope's members once asked."""
-
     entries: list[_Entry]
     members: dict[str, frozenset[str]] = field(default_factory=dict)
     lock: threading.Lock = field(default_factory=threading.Lock)

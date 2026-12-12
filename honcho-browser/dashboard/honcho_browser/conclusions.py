@@ -35,10 +35,8 @@ class ConclusionsQuery(BaseModel):
     direction: Direction = "about"
     level: Level | None = None
     session: str | None = None
-    # The first instant of the conclusions' making and the instant after their last
     start: datetime | None = Field(default=None, validation_alias="from")
     before: datetime | None = None
-    # Text a conclusion holds, and the refresh epoch the page searches in
     q: str | None = None
     epoch: str = ""
     cursor: str | None = None
@@ -56,7 +54,6 @@ class ConclusionsPage:
 class _Entry:
     row: dict[str, object]
     made: datetime
-    # The content, case-folded, so a search compares it as it is
     text: str
 
 

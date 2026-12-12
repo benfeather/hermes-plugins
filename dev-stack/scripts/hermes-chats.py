@@ -1,12 +1,4 @@
 #!/usr/bin/env python3
-"""hermes-chats.py: gives the dev stack's Hermes profiles a titled chat for each seeded Honcho
-session that has a `title` in seed/content.json, under the same session ID, as Hermes' Honcho
-plugin would have made it. A session's AI peer names its profile: `hermes` is the default profile,
-any other peer the profile of that name. Chats already there are left alone, so it runs on every
-start. hermes-setup.sh runs it with Hermes' own Python, which writes through Hermes' store.
-
-    hermes-chats.py <content.json>   (inside the Hermes image, with HERMES_HOME set)
-"""
 
 import json
 import os

@@ -57,7 +57,6 @@ export function ConclusionsPage({
   openSession,
 }: ConclusionsPageProps): ReactNode {
   const { store } = backend
-  // The session picker's choices: every session of the peer, from the Sessions page's own list
   const sessionsPath =
     workspace === undefined || peer === undefined ? '' : `/sessions?${query({ workspace, peer })}`
   const sessions = usePages(store, backend.sessions, sessionsPath, true)

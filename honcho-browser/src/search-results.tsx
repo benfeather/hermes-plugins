@@ -6,13 +6,10 @@ import type { Submitted } from './backend.ts'
 
 const SENT = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' })
 
-/** The messages a search found, the words to mark, and what opening one does. */
 interface SearchResultsProps {
   readonly results: readonly SearchResult[]
-  /** The query's words to mark in each message, or none while Highlight is off. */
   readonly marked: readonly string[]
   readonly loading: boolean
-  /** Opens a session on the Sessions tab, with one of its messages highlighted. */
   readonly openSession: (session: string, message: string) => void
 }
 
@@ -20,12 +17,6 @@ function escaped(word: string): string {
   return word.replaceAll(/[.*+?^${}()|[\]\\]/gu, String.raw`\$&`)
 }
 
-/**
- * A message's text with each of `words` marked, ignoring case.
- * @param content - The message's text.
- * @param words - The words to mark.
- * @returns The text, with a `<mark>` around each match.
- */
 function Marked({
   content,
   words,
@@ -45,12 +36,6 @@ function Marked({
   return pieces
 }
 
-/*
- * The table of messages a search found: when each was sent, by whom, in which session, and its
- * text. Clicking a row opens its session with the message highlighted.
- * @param props - The results, the words to mark, and what opening one does.
- * @returns The table.
- */
 function SearchResults({ results, marked, loading, openSession }: SearchResultsProps): ReactNode {
   return (
     <table aria-label="Search results" aria-busy={loading} className="honcho-browser-results">

@@ -7,7 +7,6 @@ from routes_case import SAM_SESSIONS, RoutesCase
 
 class SessionTitlesTest(RoutesCase):
     def list_titles(self, *ids: str) -> list[object]:
-        """The titles `/sessions` gives sam's sessions when Honcho lists `ids`."""
         self.honcho.answers[("POST", SAM_SESSIONS)] = (
             200,
             {
@@ -39,7 +38,6 @@ class SessionTitlesTest(RoutesCase):
         gateway_key = "agent:main:telegram:dm:42"
         long_key = "agent:main:matrix:room:" + "!abc:example.org/" * 8
         self.chats[self.home] = {gateway_key: "Telegram", long_key: "Matrix"}
-        # As Honcho's plugin names it: sanitised, then cut to 100 characters with a hash of the key
         long_id = "agent-main-matrix-room-abc-example-org-abc-example-org-abc-example-org-abc-example-org-abc-cfd82840"
         self.assertEqual(
             self.list_titles("agent-main-telegram-dm-42", long_id),

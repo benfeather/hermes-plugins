@@ -79,7 +79,6 @@
             '';
       });
 
-      # The gate, `bun run check`, runs in this shell
       devShells = forAllSystems (pkgs: {
         default = pkgs.mkShell {
           packages = [

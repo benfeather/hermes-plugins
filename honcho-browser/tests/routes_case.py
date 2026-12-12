@@ -1,6 +1,3 @@
-"""The routes test cases' shared fixture: a fake Honcho, two Hermes profiles on its workspace, and
-helpers to call the routes as Hermes would."""
-
 import json
 import os
 import re
@@ -19,9 +16,7 @@ from fastapi.responses import JSONResponse
 from honcho_browser import routes, titles
 from honcho_browser.routes import SessionsQuery
 
-# Honcho's peer message search, the one call that costs (an embedding per query)
 PAID_SEARCH = re.compile(r"/v3/workspaces/[^/]+/peers/[^/]+/search")
-# Every Honcho call the backend may make (the spec's allowlist, as far as the routes so far need it)
 ALLOWLIST = [
     ("POST", re.compile(r"/v3/workspaces/[^/]+/peers/list")),
     ("POST", re.compile(r"/v3/workspaces/[^/]+/peers/[^/]+/sessions")),
@@ -44,7 +39,6 @@ SAM_SESSIONS = "/v3/workspaces/shared/peers/sam/sessions"
 LAPTOP_SESSIONS = "/v3/workspaces/shared/scopes/sam-laptop/sessions/list"
 SESSION_LIST = "/v3/workspaces/shared/sessions/list"
 LISBON = "/v3/workspaces/shared/sessions/lisbon"
-# The calls one session's detail sends, each answered in setUp
 DETAIL_CALLS = [
     ("POST", SESSION_LIST),
     ("GET", f"{LISBON}/summaries"),
@@ -56,7 +50,6 @@ DETAIL_CALLS = [
 def paged(
     pages: dict[str, dict[str, object]],
 ) -> Callable[[Request], tuple[int, object]]:
-    """Honcho's cursor pages: the page for each request's cursor, the first page for an empty one."""
     return lambda request: (200, pages[request.query.get("cursor", "")])
 
 
@@ -71,11 +64,8 @@ def closed_port() -> int:
 
 
 class RoutesCase(unittest.TestCase):
-    """The routes over a fake Honcho, with two profiles sharing the workspace `shared`."""
-
     honcho: ClassVar[FakeHoncho]
     home: Path = Path()
-    # Each profile home's Hermes chats, by Hermes session ID: the titles Hermes' state reader gives
     chats: dict[Path, dict[str, str]]
 
     def __init__(self, methodName: str = "runTest") -> None:
@@ -132,7 +122,6 @@ class RoutesCase(unittest.TestCase):
         self.answer_lisbon()
 
     def answer_lisbon(self) -> None:
-        """Honcho's answers for the session `lisbon`: two members, a short summary, two messages."""
         self.honcho.answers[("POST", SESSION_LIST)] = (
             200,
             {
@@ -192,7 +181,6 @@ class RoutesCase(unittest.TestCase):
         )
 
     def profile_chats(self, home: Path) -> dict[str, str]:
-        """Hermes' state reader, faked: the titled chats of the profile at `home`."""
         return self.chats.get(home, {})
 
     def profile(self, name: str | None, host: str, block: dict[str, str]) -> None:
@@ -219,7 +207,6 @@ class RoutesCase(unittest.TestCase):
         return raised.exception
 
     def sessions(self, query: SessionsQuery) -> dict[str, object]:
-        """Lists sam's sessions in the configured workspace, with `query`'s filters."""
         key = self.workspace_key()
         with self.environment():
             return body(

@@ -1,10 +1,4 @@
 #!/usr/bin/env bash
-# up.sh: starts the dev stack, waits until the Webapp answers, and prints its URL and sign-in.
-# A first start restores Honcho from seed/honcho.sql.gz. --restart reruns Hermes' setup and restarts
-# it, to load a new plugin or a changed backend. --reset deletes the stack's volumes first, so
-# Honcho returns to the seed and Hermes to a fresh home.
-#
-#   dev-stack/scripts/up.sh [--restart | --reset]
 set -euo pipefail
 
 cd "$(dirname "$0")/.."

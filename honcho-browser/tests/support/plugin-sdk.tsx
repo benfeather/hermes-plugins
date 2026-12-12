@@ -1,5 +1,3 @@
-// A stand-in for the Webapp's plugin SDK, which only the Webapp supplies. Its picker keeps its items
-// open, as `option`s beside the `combobox` trigger, so a test picks one with a click.
 import { createContext, use, useMemo } from 'react'
 import type { ButtonHTMLAttributes, HTMLAttributes, InputHTMLAttributes, ReactNode } from 'react'
 

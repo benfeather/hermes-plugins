@@ -5,7 +5,6 @@
 
 [tool.basedpyright]
 typeCheckingMode = "recommended"
-# The tests import the backend as Hermes loads it, from its own folder
 extraPaths = ["wiki-browser/dashboard", "honcho-browser/dashboard", "honcho-browser/tests"]
 # typings/ stubs the Hermes modules that code here imports inside Hermes, which has their source
 reportMissingModuleSource = false

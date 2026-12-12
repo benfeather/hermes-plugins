@@ -83,7 +83,6 @@ function Message({ message, highlighted }: MessageProps): ReactNode {
   )
 }
 
-// Loads the next page while the wanted message is not among those loaded and more remain
 function useSeek(list: PagedList<MessageRow, SessionPage>, message: string | undefined): void {
   const missing =
     message !== undefined &&

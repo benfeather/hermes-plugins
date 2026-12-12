@@ -1,6 +1,5 @@
 {
   "$schema": "https://json.schemastore.org/tsconfig",
-  // Its own program: each plugin declares the Webapp's SDK module, as far as it uses it
   "extends": "../tsconfig.json",
   "include": ["src", "tests"]
 }

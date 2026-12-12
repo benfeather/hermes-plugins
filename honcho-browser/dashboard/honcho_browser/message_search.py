@@ -25,7 +25,6 @@ class MessageSearchQuery(BaseModel):
     q: str = Field(min_length=1)
     session: str | None = None
     scope: str | None = None
-    # The first instant of the messages' sending and the instant after their last
     start: datetime | None = Field(default=None, validation_alias="from")
     before: datetime | None = None
     # How many results to return, within Honcho's own bounds
@@ -35,8 +34,6 @@ class MessageSearchQuery(BaseModel):
 def _filters(
     workspace: Workspace, query: MessageSearchQuery
 ) -> dict[str, object] | None:
-    """Honcho's search filters for `query`, a scope as its member sessions, or None when the scope
-    and session leave no session to search."""
     found = created_between(query.start, query.before)
     sessions = sorted(scope_members(workspace, query.scope)) if query.scope else None
     if query.session:

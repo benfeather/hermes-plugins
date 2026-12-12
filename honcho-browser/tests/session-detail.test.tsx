@@ -39,7 +39,6 @@ const garden: FakeSession = {
   ],
 }
 
-// A conversation of `count` messages, oldest first
 const chat = (count: number): FakeMessage[] =>
   Array.from({ length: count }, (_, index) => ({
     id: `message-${String(index)}`,

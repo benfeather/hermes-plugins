@@ -15,9 +15,7 @@ from fastapi import HTTPException
 from .config import Workspace
 from .honcho import find, segment
 
-# The most Honcho calls one detail has in flight at once
 MAX_CALLS = 16
-# A cited message: the session it was sent in, and its ID
 Cited = tuple[str, str]
 
 
@@ -39,13 +37,11 @@ def _conclusion(workspace: Workspace, id: str) -> Mapping[str, object] | None:
 
 
 def _premise(id: str, found: Mapping[str, object] | None) -> dict[str, object]:
-    """A premise as the detail lists it: content and level None when it is unavailable."""
     found = found or {}
     return {"id": id, "content": found.get("content"), "level": found.get("level")}
 
 
 def _message(workspace: Workspace, cited: Cited) -> dict[str, object]:
-    """A cited message, its sender, text and time None when it is unavailable."""
     session, id = cited
     found = (
         find(workspace, f"/sessions/{segment(session)}/messages/{segment(id)}") or {}
@@ -60,7 +56,6 @@ def _message(workspace: Workspace, cited: Cited) -> dict[str, object]:
 
 
 def _unseen(cited: Iterable[Cited], seen: Iterable[Cited]) -> list[Cited]:
-    """`cited` in order, without repeats or what `seen` holds."""
     skipped = set(seen)
     return [c for c in dict.fromkeys(cited) if c not in skipped]
 

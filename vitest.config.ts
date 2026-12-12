@@ -3,7 +3,6 @@ import { fileURLToPath } from 'node:url'
 import { defineConfig } from 'vitest/config'
 import type { TestProjectInlineConfiguration } from 'vitest/config'
 
-// Each plugin's tests run against its own stand-in for the Webapp's plugin SDK
 const plugin = (name: string): TestProjectInlineConfiguration => ({
   extends: true,
   resolve: {
@@ -30,7 +29,6 @@ export default defineConfig({
       provider: 'v8',
       include: ['*/src/**/*.{ts,tsx}'],
       exclude: ['**/*.d.ts'],
-      // A gap names its file and lines in the run's output; a full file prints nothing
       reporter: ['text-summary', ['text', { skipFull: true }], 'json'],
       reportsDirectory: './.tmp/coverage',
     },

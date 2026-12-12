@@ -5,7 +5,6 @@ import type { ConclusionsView, HistoryMode } from './location.ts'
 import { Picker } from './scope-bar.tsx'
 import type { Choice } from './scope-bar.tsx'
 
-// A picker's "no filter" choice: Honcho's levels and session IDs never hold a `*`
 const ALL = '*'
 const LEVELS = ['explicit', 'deductive', 'inductive', 'contradiction'] as const
 

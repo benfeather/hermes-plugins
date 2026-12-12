@@ -18,7 +18,6 @@ const other: FakeWorkspace = { key: 'w2', label: 'work', defaultPeer: 'ben', pee
 const picker = (name: string): HTMLElement => screen.getByRole('group', { name })
 const chosen = (name: string): string | null =>
   within(picker(name)).getByRole('combobox').textContent
-// Waits until a picker offers exactly these choices, once its list has loaded
 const offers = (name: string, choices: readonly string[]): Promise<void> =>
   waitFor(() => {
     const shown = within(picker(name)).queryAllByRole('option')
@@ -33,8 +32,6 @@ function open(hash = ''): ReturnType<typeof fakeBackend> {
   return backend
 }
 
-// Unmounts the page and opens it again at the current URL, as a reload does: with a new fetch, so
-// with nothing cached
 function reload(backend: ReturnType<typeof fakeBackend>): void {
   cleanup()
   render(<MemoryPage rest={(path) => backend.rest(path)} />)
@@ -86,7 +83,6 @@ describe(MemoryPage, () => {
     await offers('Peer', shared.peers)
     await user.click(within(picker('Peer')).getByRole('option', { name: 'hermes' }))
     await user.click(screen.getByRole('tab', { name: 'Dreams' }))
-    // The Webapp sends a reload of a plugin route to `#/`, and the sidebar opens the bare route
     window.history.replaceState(null, '', '/#/memory')
     reload(backend)
     expect(chosen('Peer')).toBe('hermes')

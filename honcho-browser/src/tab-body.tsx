@@ -17,7 +17,6 @@ export interface TabBodyProps {
   readonly go: Go
 }
 
-// The Dreams tab, its links opening a conclusion on the Conclusions tab
 function DreamsTab({ backend, scope, location, go }: TabBodyProps): ReactNode {
   return (
     <DreamsPage
@@ -41,7 +40,6 @@ function DreamsTab({ backend, scope, location, go }: TabBodyProps): ReactNode {
   )
 }
 
-// The Search tab, its rows opening their message on the Sessions tab
 function SearchTab({
   backend,
   scope,

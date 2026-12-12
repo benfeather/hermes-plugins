@@ -1,5 +1,3 @@
-// The stand-in's Markdown: headings, bullet items and paragraphs, with links and images through the
-// page's components. Like the Webapp's renderer, it renders a line of raw HTML unless told to skip it.
 import type { ReactNode } from 'react'
 
 import type { StreamdownProps } from '@hermes/plugin-sdk'
@@ -45,11 +43,6 @@ function Block({ line, props }: { line: string; props: StreamdownProps }): React
   return <p>{text(line)}</p>
 }
 
-/**
- * Renders Markdown's blocks one line each.
- * @param props - The renderer's props.
- * @returns The rendered Markdown.
- */
 export function Markdown(props: StreamdownProps): ReactNode {
   const lines = props.children.split('\n').filter((line) => line.trim() !== '')
   return (

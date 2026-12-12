@@ -4,9 +4,7 @@ import { DateRange, DirectionPicker, FilterBar } from './filter-bar.tsx'
 import type { DreamsView, HistoryMode } from './location.ts'
 import { Picker } from './scope-bar.tsx'
 
-// A picker's "no filter" choice: Honcho's dream types never hold a `*`
 const ALL = '*'
-// Honcho's dream types, as its scheduler names them
 const TYPES = ['omni', 'card_refresh'] as const
 
 /**

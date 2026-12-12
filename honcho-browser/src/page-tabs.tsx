@@ -37,7 +37,6 @@ export function PageTabs({ value, onChange }: PageTabsProps): ReactNode {
     if (step === undefined) return
     event.preventDefault()
     const target = step(TABS.indexOf(value))
-    // A one-tab slice, rather than an index that the type checker can't prove in range
     for (const next of TABS.slice(target, target + 1)) {
       onChange(next)
       event.currentTarget.querySelector<HTMLElement>(`[data-tab-id="${next}"]`)?.focus()

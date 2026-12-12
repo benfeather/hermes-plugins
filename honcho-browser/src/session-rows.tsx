@@ -8,7 +8,6 @@ import { dataOf } from './request.ts'
 import type { PagedList } from './request.ts'
 import { RowList } from './row-list.tsx'
 
-// How many rows' summaries one request reads: the backend's page size, so each page is one request
 const SUMMARY_BATCH = 50
 const START = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' })
 
@@ -25,7 +24,6 @@ function summaryPaths(workspace: string, sessions: readonly SessionRow[]): strin
   return paths
 }
 
-// Each listed session's short summary, read a batch at a time and filled in as each batch lands
 function useSummaries(
   backend: Backend,
   workspace: string,
@@ -46,7 +44,6 @@ function useSummaries(
   return found
 }
 
-/** The rows of the Sessions sidebar, and what picking one does. */
 interface SessionRowsProps {
   readonly backend: Backend
   readonly workspace: string | undefined
@@ -89,12 +86,6 @@ function Row({ session, summary, selected, pick }: RowProps): ReactNode {
   )
 }
 
-/**
- * The sessions as rows: each one's Hermes title (or its start) and start, then its short summary
- * once it arrives, so the rows never wait on the summaries.
- * @param props - The sessions, the selected one, and what picking one does.
- * @returns The rows.
- */
 function SessionRows({
   backend,
   workspace,

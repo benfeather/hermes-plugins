@@ -41,7 +41,6 @@ export interface ConclusionsView {
 }
 
 const CONCLUSIONS_VIEW = ['direction', 'level', 'session', 'from', 'to', 'q', 'conclusion'] as const
-// The Conclusions view's parameters carry this prefix, so they never take the Sessions view's
 const CONCLUSIONS_PREFIX = 'conclusions.'
 
 /** The Dreams page's filters and selected run, each undefined when unset. */
@@ -97,7 +96,6 @@ export type HistoryMode = 'push' | 'replace'
 /** Opens another view of the page. */
 export type Go = (next: MemoryLocation, mode?: HistoryMode) => void
 
-// A view's set fields, read from the URL's parameters of the same names after `prefix`
 function viewOf<N extends string>(
   params: URLSearchParams,
   names: readonly N[],
@@ -174,7 +172,6 @@ function replace(path: string): void {
   window.dispatchEvent(new PopStateEvent('popstate', { state }))
 }
 
-// The URL's view, or when it holds none, the last view saved, which the URL then shows
 function read(): MemoryLocation {
   const { hash } = window.location
   const fromUrl = hash.includes('?') ? hash.slice(hash.indexOf('?') + 1) : ''

@@ -12,8 +12,6 @@ REPRESENTATION = ("POST", f"{SAM}/representation")
 
 
 class ProfileTest(RoutesCase):
-    """Sam's profile: a card of two facts and a rendered representation."""
-
     @override
     def setUp(self) -> None:
         super().setUp()
@@ -48,7 +46,6 @@ class ProfileTest(RoutesCase):
         self.assertEqual(self.shown(), {"card": [], "representation": ""})
 
     def test_sends_the_card_and_representation_calls_concurrently(self) -> None:
-        # Each call answers only once both have arrived, which sequential calls never do
         arrived = threading.Barrier(2, timeout=2)
         for call in (CARD, REPRESENTATION):
             answer = self.honcho.answers[call]
