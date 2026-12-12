@@ -1,4 +1,9 @@
 #!/usr/bin/env python3
+"""Time honcho-browser's list and detail routes through a running Webapp.
+
+Signs in, then calls each list route and the detail of its first item several times, and fails
+when the slowest call of a route is over its limit.
+"""
 
 import argparse
 import json
@@ -24,16 +29,21 @@ LISTS = (
 
 @dataclass(frozen=True)
 class Timing:
+    """The slowest of a route's timed calls, and the most it may take."""
+
     route: str
     ms: float
     limit_ms: int
 
     @property
     def passed(self) -> bool:
+        """Whether the route was within its limit."""
         return self.ms <= self.limit_ms
 
 
 class Webapp:
+    """A signed-in session with the Webapp, which calls the plugin's API as the page does."""
+
     def __init__(self, url: str) -> None:
         self._url: str = url.rstrip("/")
         self._opener: OpenerDirector = build_opener(HTTPCookieProcessor(CookieJar()))
@@ -52,6 +62,7 @@ class Webapp:
     def get(
         self, route: str, params: dict[str, str]
     ) -> tuple[dict[str, object], float]:
+        """The JSON object `route` answers for `params`, and how long the call took, in ms."""
         started = time.perf_counter()
         url = f"{self._url}{API}{route}?{urlencode(params)}"
         with cast("IO[bytes]", self._opener.open(url)) as response:
@@ -77,6 +88,8 @@ def _timed(
 
 
 def measure(webapp: Webapp) -> list[Timing]:
+    """Time each list route, then the detail of its first item, for the first workspace's
+    default peer."""
     workspace = _first(webapp.get("/workspaces", {})[0].get("workspaces"), "workspaces")
     key, peer = str(workspace["key"]), str(workspace["defaultPeer"])
     timings: list[Timing] = []
@@ -92,12 +105,15 @@ def measure(webapp: Webapp) -> list[Timing]:
 
 
 class Args(argparse.Namespace):
+    """The command line: the Webapp's URL and the user to sign in as."""
+
     url: str = f"http://localhost:{os.environ.get('HERMES_PORT', '19120')}"
     user: str = "dev"
     password: str = "dev"
 
 
 def main() -> int:
+    """Run the check, print each route's timing, and exit non-zero when one is over its limit."""
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
