@@ -10,7 +10,7 @@
     "builtins": true,
     "browser": true
   },
-  "ignorePatterns": [".tmp", "node_modules", "*/desktop/plugin.js"],
+  "ignorePatterns": [".tmp", "node_modules", "plugins/*/desktop/plugin.js"],
   "options": {
     "reportUnusedDisableDirectives": "error",
     "typeAware": true,

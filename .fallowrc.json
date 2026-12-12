@@ -25,5 +25,5 @@
   "duplicates": {
     "ignore": ["*/src/hermes-plugin-sdk.d.ts"]
   },
-  "ignorePatterns": ["*/desktop/plugin.js"]
+  "ignorePatterns": ["plugins/*/desktop/plugin.js"]
 }
