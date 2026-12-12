@@ -3,8 +3,9 @@ import unittest
 from typing import cast, override
 
 from fake_honcho import Answer, Reply, Request
-from honcho_browser import routes
-from routes_case import RoutesCase, body
+from honcho_browser import memory_routes
+from route_helpers import body
+from routes_case import RoutesCase
 
 WORKSPACE = "/v3/workspaces/shared"
 LISBON = f"{WORKSPACE}/sessions/lisbon/messages"
@@ -74,7 +75,7 @@ class ConclusionDetailTest(RoutesCase):
     def detail(self, id: str = "d") -> dict[str, object]:
         key = self.workspace_key()
         with self.environment():
-            return body(routes.show_conclusion(key, id))
+            return body(memory_routes.show_conclusion(key, id))
 
     def test_shows_a_conclusion_with_its_premises_and_the_messages_they_cite(
         self,
@@ -166,13 +167,13 @@ class ConclusionDetailTest(RoutesCase):
 
     def test_refuses_a_conclusion_honcho_does_not_have(self) -> None:
         key = self.workspace_key()
-        refusal = self.refused(lambda: routes.show_conclusion(key, "gone"))
+        refusal = self.refused(lambda: memory_routes.show_conclusion(key, "gone"))
         self.assertEqual(refusal.status_code, 404)
 
     def test_still_fails_when_honcho_fails_otherwise(self) -> None:
         self.honcho.answers[("GET", f"{WORKSPACE}/conclusions/e1")] = (500, {})
         key = self.workspace_key()
-        refusal = self.refused(lambda: routes.show_conclusion(key, "d"))
+        refusal = self.refused(lambda: memory_routes.show_conclusion(key, "d"))
         self.assertEqual(refusal.status_code, 502)
 
 

@@ -4,9 +4,11 @@ from datetime import UTC, datetime
 from typing import cast, override
 
 from fake_honcho import Reply, Request
-from honcho_browser import routes
-from honcho_browser.routes import SessionsQuery
-from routes_case import LAPTOP_SESSIONS, SAM_SESSIONS, RoutesCase, body, paged
+from honcho_answers import LAPTOP_SESSIONS, SAM_SESSIONS
+from honcho_browser import session_routes
+from honcho_browser.sessions import SessionsQuery
+from route_helpers import body, paged
+from routes_case import RoutesCase
 
 SESSIONS = "/v3/workspaces/shared/sessions"
 Summarised = tuple[str, str | None, str | None]
@@ -76,7 +78,7 @@ class SessionSearchTest(RoutesCase):
     def test_lists_the_short_summaries_of_a_page_of_sessions(self) -> None:
         key = self.workspace_key()
         with self.environment():
-            found = body(routes.list_summaries(key, ["ci", "lisbon"]))
+            found = body(session_routes.list_summaries(key, ["ci", "lisbon"]))
         self.assertEqual(
             found,
             {
@@ -91,7 +93,7 @@ class SessionSearchTest(RoutesCase):
         self.answer_together(["bread", "lisbon"])
         key = self.workspace_key()
         with self.environment():
-            found = body(routes.list_summaries(key, ["bread", "lisbon"]))
+            found = body(session_routes.list_summaries(key, ["bread", "lisbon"]))
         self.assertEqual(len(cast("list[object]", found["summaries"])), 2)
 
     def test_finds_sessions_by_title_or_either_summary_ignoring_case(self) -> None:

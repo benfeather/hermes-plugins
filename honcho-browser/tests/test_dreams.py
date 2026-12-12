@@ -4,9 +4,10 @@ from datetime import UTC, datetime
 from typing import cast, override
 
 from fake_honcho import Reply, Request
-from honcho_browser import routes
+from honcho_browser import memory_routes
 from honcho_browser.dreams import DreamsQuery
-from routes_case import RoutesCase, body
+from route_helpers import body
+from routes_case import RoutesCase
 
 DREAMS = "/v3/workspaces/shared/dreams/list"
 Run = tuple[str, str, str, str, str, list[str], list[str]]
@@ -131,7 +132,7 @@ class DreamsTest(RoutesCase):
         key = self.workspace_key()
         query = DreamsQuery(workspace=key, peer="sam")
         with self.environment():
-            return body(routes.list_dreams(query.model_copy(update=filters)))
+            return body(memory_routes.list_dreams(query.model_copy(update=filters)))
 
     def found(self, **filters: object) -> list[object]:
         ids: list[object] = []
@@ -148,7 +149,7 @@ class DreamsTest(RoutesCase):
     def dream(self, id: str) -> dict[str, object]:
         key = self.workspace_key()
         with self.environment():
-            return body(routes.show_dream(key, id))
+            return body(memory_routes.show_dream(key, id))
 
     def test_lists_runs_about_the_peer_newest_first_in_pages_of_50(self) -> None:
         page = self.dreams()
@@ -298,7 +299,7 @@ class DreamsTest(RoutesCase):
 
     def test_refuses_a_run_honcho_does_not_have(self) -> None:
         key = self.workspace_key()
-        refusal = self.refused(lambda: routes.show_dream(key, "nowhere"))
+        refusal = self.refused(lambda: memory_routes.show_dream(key, "nowhere"))
         self.assertEqual(refusal.status_code, 404)
 
 

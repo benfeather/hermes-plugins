@@ -3,9 +3,11 @@ from datetime import UTC, datetime
 from typing import cast, override
 
 from fake_honcho import Reply, Request
-from honcho_browser import routes
+from honcho_answers import LAPTOP_SESSIONS
+from honcho_browser import memory_routes
 from honcho_browser.message_search import MessageSearchQuery
-from routes_case import LAPTOP_SESSIONS, RoutesCase, body
+from route_helpers import body
+from routes_case import RoutesCase
 
 SAM_SEARCH = "/v3/workspaces/shared/peers/sam/search"
 SOURDOUGH = {
@@ -35,7 +37,7 @@ class MessageSearchTest(RoutesCase):
         key = self.workspace_key()
         query = MessageSearchQuery(workspace=key, peer="sam", q="sourdough", limit=25)
         with self.environment():
-            return body(routes.find_messages(query.model_copy(update=fields)))
+            return body(memory_routes.find_messages(query.model_copy(update=fields)))
 
     def sent(self) -> dict[str, object]:
         [request] = [r for r in self.honcho.requests if r.path == SAM_SEARCH]
@@ -117,7 +119,7 @@ class MessageSearchTest(RoutesCase):
     def test_reports_a_malformed_honcho_answer(self) -> None:
         self.honcho.answers[("POST", SAM_SEARCH)] = (200, {"items": []})
         refusal = self.refused(
-            lambda: routes.find_messages(
+            lambda: memory_routes.find_messages(
                 MessageSearchQuery(
                     workspace=self.workspace_key(), peer="sam", q="x", limit=10
                 )

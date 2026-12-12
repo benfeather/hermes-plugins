@@ -1,8 +1,9 @@
 import unittest
 from typing import cast
 
-from honcho_browser.routes import SessionsQuery
-from routes_case import SAM_SESSIONS, RoutesCase
+from honcho_answers import SAM_SESSIONS
+from honcho_browser.sessions import SessionsQuery
+from routes_case import RoutesCase
 
 
 class SessionTitlesTest(RoutesCase):

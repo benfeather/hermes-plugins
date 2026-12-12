@@ -3,8 +3,9 @@ import unittest
 from typing import override
 
 from fake_honcho import Answer, Reply, Request
-from honcho_browser import routes
-from routes_case import RoutesCase, body
+from honcho_browser import memory_routes
+from route_helpers import body
+from routes_case import RoutesCase
 
 SAM = "/v3/workspaces/shared/peers/sam"
 CARD = ("GET", f"{SAM}/card")
@@ -24,7 +25,7 @@ class ProfileTest(RoutesCase):
     def shown(self, peer: str = "sam") -> dict[str, object]:
         key = self.workspace_key()
         with self.environment():
-            return body(routes.show_profile(key, peer))
+            return body(memory_routes.show_profile(key, peer))
 
     def test_shows_the_peers_card_and_representation(self) -> None:
         self.assertEqual(
@@ -64,7 +65,7 @@ class ProfileTest(RoutesCase):
     def test_still_fails_when_honcho_fails_otherwise(self) -> None:
         self.honcho.answers[REPRESENTATION] = (500, {})
         key = self.workspace_key()
-        refusal = self.refused(lambda: routes.show_profile(key, "sam"))
+        refusal = self.refused(lambda: memory_routes.show_profile(key, "sam"))
         self.assertEqual(refusal.status_code, 502)
 
 

@@ -4,9 +4,10 @@ from datetime import UTC, datetime
 from typing import cast, override
 
 from fake_honcho import Reply, Request
-from honcho_browser import routes
+from honcho_browser import memory_routes
 from honcho_browser.conclusions import ConclusionsQuery
-from routes_case import RoutesCase, body
+from route_helpers import body
+from routes_case import RoutesCase
 
 CONCLUSIONS = "/v3/workspaces/shared/conclusions/list"
 Made = tuple[str, str, str, str, str | None, str, str]
@@ -104,7 +105,9 @@ class ConclusionsTest(RoutesCase):
         key = self.workspace_key()
         query = ConclusionsQuery(workspace=key, peer="sam")
         with self.environment():
-            return body(routes.list_conclusions(query.model_copy(update=filters)))
+            return body(
+                memory_routes.list_conclusions(query.model_copy(update=filters))
+            )
 
     def found(self, **filters: object) -> list[object]:
         ids: list[object] = []
