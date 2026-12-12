@@ -45,8 +45,8 @@ function lastSearch(
 
 /**
  * The Search page: a query box with its filters, and a table of the peer's messages that best
- * match the last query submitted. Typing searches nothing: Honcho's search costs an embedding per
- * call, so it runs on Enter, or on a filter change once a query has been submitted.
+ * match the last query submitted. Typing or filtering searches nothing: Honcho's search costs an
+ * embedding per call, so it runs only on Enter.
  * @param props - The scope, the view, and what changing the view or opening a result does.
  * @returns The page.
  */
@@ -74,6 +74,10 @@ export function SearchPage({
     workspace === undefined ? '' : `/scopes?${query({ workspace })}`,
   )
   const search = lastSearch(backend, workspace, peer)
+  const filtersChanged =
+    known &&
+    search !== undefined &&
+    searchPath(workspace, peer, view, search.q) !== search.sent.path
   const submit = (next: SearchView): void => {
     const q = next.q?.trim() ?? ''
     if (known && q) backend.search.submit(searchPath(workspace, peer, next, q))
@@ -90,7 +94,6 @@ export function SearchPage({
           }}
           filter={(next) => {
             change(next, 'replace')
-            if (search !== undefined) submit(next)
           }}
           submit={() => {
             submit(view)
@@ -98,6 +101,11 @@ export function SearchPage({
         />
         <HighlightToggle on={highlight} set={setHighlight} />
       </div>
+      {filtersChanged && (
+        <p role="status" className="honcho-browser-status">
+          Filters changed: press Enter to search again.
+        </p>
+      )}
       <SearchOutcome search={search} highlight={highlight} openSession={openSession} />
     </div>
   )

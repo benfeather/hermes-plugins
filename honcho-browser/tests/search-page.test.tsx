@@ -139,19 +139,24 @@ describe('the Search page', () => {
     })
   })
 
-  it('narrows the results by session and count, one search per pick', async () => {
+  it('keeps the results on a filter change, and searches again only on Enter', async () => {
     const user = userEvent.setup()
     const backend = open()
     await user.type(searchBox(), 'sourdough{Enter}')
     await found(['m1', 'm3', 'm4'])
     await user.click(screen.getByRole('button', { name: /^Filters/u }))
     await user.click(await option('Session', 'Baking'))
-    await found(['m1', 'm3'])
     await user.click(await option('Results', '10'))
-    await waitFor(() => {
-      expect(searches(backend).at(-1)).toContain('limit=10')
-    })
-    expect(searches(backend)).toHaveLength(3)
+    expect(screen.getByText(/Filters changed: press Enter to search again/u)).toBeInstanceOf(
+      HTMLElement,
+    )
+    expect(results()).toStrictEqual(['m1', 'm3', 'm4'])
+    expect(searches(backend)).toHaveLength(1)
+    await user.type(searchBox(), '{Enter}')
+    await found(['m1', 'm3'])
+    expect(searches(backend).at(-1)).toContain('limit=10')
+    expect(searches(backend)).toHaveLength(2)
+    expect(screen.queryByText(/Filters changed/u)).toBeNull()
   })
 
   it('keeps the last results across a switch of tab, without searching again', async () => {

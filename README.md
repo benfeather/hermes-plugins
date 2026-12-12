@@ -51,7 +51,7 @@ The Webapp ships each installed package's page turned off, which overrides the p
 
 The page is strictly read-only. It never writes to Honcho, never starts a dream or other LLM work, and never polls. A view you have opened stays cached until you press refresh. Honcho's API key stays on the server: the page talks only to the plugin's own backend.
 
-**The one paid call:** a message search costs Honcho one embedding per query. The Search tab sends a query only when you press Enter, never as you type, and again when you change a filter after a search.
+**The one paid call:** a message search costs Honcho one embedding per query. The Search tab sends a query only when you press Enter, never as you type or change a filter: after a filter change, the results stay, marked as out of date, until you press Enter again.
 
 ### Where the config comes from
 

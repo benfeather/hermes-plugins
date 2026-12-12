@@ -18,7 +18,7 @@ export interface SearchFiltersProps {
   readonly scopes: readonly string[]
   /** Changes the text in the search box, which searches nothing. */
   readonly type: (q: string) => void
-  /** Changes a filter, which searches again once a query has been submitted. */
+  /** Changes a filter, which takes effect on the next search. */
   readonly filter: (view: SearchView) => void
   /** Submits the query in the box. */
   readonly submit: () => void
