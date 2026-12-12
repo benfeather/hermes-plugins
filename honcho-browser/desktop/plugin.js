@@ -1286,10 +1286,17 @@ function Marked({
 }) {
   if (words.length === 0)
     return content;
-  const parts = content.split(new RegExp(`(${words.map((word) => escaped(word)).join("|")})`, "giu"));
-  return parts.map((part, index) => index % 2 === 1 ? /* @__PURE__ */ jsx11("mark", {
-    children: part
-  }, index) : part);
+  const pattern = new RegExp(words.map((word) => escaped(word)).join("|"), "giu");
+  const pieces = [];
+  let shown = 0;
+  for (const { 0: match, index } of content.matchAll(pattern)) {
+    pieces.push(content.slice(shown, index), /* @__PURE__ */ jsx11("mark", {
+      children: match
+    }, index));
+    shown = index + match.length;
+  }
+  pieces.push(content.slice(shown));
+  return pieces;
 }
 function SearchResults({ results, marked, loading, openSession }) {
   return /* @__PURE__ */ jsxs10("table", {

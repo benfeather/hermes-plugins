@@ -7,7 +7,7 @@ import type { Submitted } from './backend.ts'
 const SENT = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' })
 
 /** The messages a search found, the words to mark, and what opening one does. */
-export interface SearchResultsProps {
+interface SearchResultsProps {
   readonly results: readonly SearchResult[]
   /** The query's words to mark in each message, or none while Highlight is off. */
   readonly marked: readonly string[]
@@ -34,14 +34,15 @@ function Marked({
   readonly words: readonly string[]
 }): ReactNode {
   if (words.length === 0) return content
-  // A capturing split puts each match at an odd index
-  const parts = content.split(
-    new RegExp(`(${words.map((word) => escaped(word)).join('|')})`, 'giu'),
-  )
-  return parts.map((part, index) =>
-    // oxlint-disable-next-line react/no-array-index-key -- the parts are fixed for this content
-    index % 2 === 1 ? <mark key={index}>{part}</mark> : part,
-  )
+  const pattern = new RegExp(words.map((word) => escaped(word)).join('|'), 'giu')
+  const pieces: ReactNode[] = []
+  let shown = 0
+  for (const { 0: match, index } of content.matchAll(pattern)) {
+    pieces.push(content.slice(shown, index), <mark key={index}>{match}</mark>)
+    shown = index + match.length
+  }
+  pieces.push(content.slice(shown))
+  return pieces
 }
 
 /*

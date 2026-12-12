@@ -8,7 +8,7 @@ import type { Choice } from './scope-bar.tsx'
 // A picker's "no filter" choice: Honcho's session IDs and scope names never hold a `*`
 const ALL = '*'
 /** The result counts the Search page offers, as Honcho's search `limit`. */
-export const LIMITS = ['10', '25', '50', '100'] as const
+const LIMITS = ['10', '25', '50', '100'] as const
 /** The result count a search asks for when none is picked. */
 export const DEFAULT_LIMIT = '25'
 
