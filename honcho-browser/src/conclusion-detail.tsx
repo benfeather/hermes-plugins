@@ -4,8 +4,7 @@ import type { ReactNode } from 'react'
 import type { CitedMessage, Premise } from './api.ts'
 import type { Backend } from './backend.ts'
 import { DetailPlaceholder } from './detail-status.tsx'
-import { useLastReady } from './last-ready.ts'
-import { dataOf, errorOf, useResource } from './request.ts'
+import { useDetail } from './request.ts'
 import { DATE_TIME } from './dates.ts'
 
 /** The conclusion to show, and where its links lead. */
@@ -130,10 +129,7 @@ function ConclusionDetailView({
   openSession,
 }: ConclusionDetailProps): ReactNode {
   const path = `/conclusion?${new URLSearchParams({ workspace, id: conclusion })}`
-  const response = useResource(backend.store, backend.conclusion, path)
-  const data = dataOf(response)
-  const detail = useLastReady(data, data !== undefined)
-  const error = errorOf(response)
+  const { detail, error } = useDetail(backend.store, backend.conclusion, path)
   if (error !== undefined || detail === undefined) return <DetailPlaceholder error={error} />
   const shown = detail.conclusion
   return (

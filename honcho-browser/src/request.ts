@@ -48,6 +48,27 @@ export function useResource<T>(
   return cached?.response
 }
 
+/** A detail pane's response: the detail to show, and the request's error, if it failed. */
+export interface Detail<T> {
+  /** The path's detail once it is in, and until then the last one shown. */
+  readonly detail: T | undefined
+  readonly error: string | undefined
+}
+
+/**
+ * Shows a detail path's response, keeping the last detail shown while the next one loads, so the
+ * pane keeps its content.
+ * @param store - The page's store.
+ * @param resource - The resource the path belongs to.
+ * @param path - The detail's path.
+ * @returns The detail to show and the request's error.
+ */
+export function useDetail<T>(store: Store, resource: Resource<T>, path: string): Detail<T> {
+  const response = useResource(store, resource, path)
+  const data = dataOf(response)
+  return { detail: useLastReady(data, data !== undefined), error: errorOf(response) }
+}
+
 /** A paged list as a view shows it. */
 export interface PagedList<T, P = Page<T>> {
   /** The list's first page, which some routes extend with what the list belongs to. */
