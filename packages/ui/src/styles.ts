@@ -1,4 +1,3 @@
-import { contentColumnRules } from './content-column-rules.ts'
 import { dateRangeRules } from './date-range-rules.ts'
 import { filterBarRules } from './filter-bar-rules.ts'
 import { iconButtonRules } from './icon-button-rules.ts'
@@ -16,7 +15,6 @@ import { topBarRules } from './top-bar-rules.ts'
 export type StyleRule = readonly [selector: string, declarations: string, weight?: 'fallback']
 
 const ruleGroups: readonly (readonly StyleRule[])[] = [
-  contentColumnRules,
   dateRangeRules,
   filterBarRules,
   iconButtonRules,

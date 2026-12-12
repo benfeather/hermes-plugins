@@ -232,11 +232,6 @@ function SidebarLayout({ sidebar, detail, children }) {
     ]
   });
 }
-// packages/ui/src/content-column-rules.ts
-var contentColumnRules = [
-  [".ui-content-column", "max-width:48rem;margin:0 auto"]
-];
-
 // packages/ui/src/date-range-rules.ts
 var dateRangeRules = [
   [".ui-date-range", "display:grid;grid-template-columns:1fr 1fr;gap:.5rem"]
@@ -381,7 +376,8 @@ var sidebarLayoutRules = [
     ".ui-sidebar",
     `display:flex;flex-direction:column;gap:.5rem;min-height:0;overflow:auto;padding:.75rem .5rem;border-right:${theme.dividerWidth} solid var(--ui-stroke-secondary)`
   ],
-  [".ui-detail", "min-width:0;overflow:auto;padding:1rem 1.5rem"]
+  [".ui-detail", "min-width:0;overflow:auto;padding:1rem 1.5rem"],
+  [".ui-content-column", "max-width:48rem;margin:0 auto"]
 ];
 
 // packages/ui/src/states-rules.ts
@@ -415,7 +411,6 @@ var topBarRules = [
 
 // packages/ui/src/styles.ts
 var ruleGroups = [
-  contentColumnRules,
   dateRangeRules,
   filterBarRules,
   iconButtonRules,
