@@ -89,6 +89,13 @@ def get(workspace: Workspace, path: str) -> Mapping[str, object]:
     return _record(_send(workspace, "GET", path, {}))
 
 
+def post(
+    workspace: Workspace, path: str, body: Mapping[str, object]
+) -> Mapping[str, object]:
+    """Read the record Honcho's read-only `POST <path>` returns for `body` (as a representation)."""
+    return _record(_send(workspace, "POST", path, {}, body))
+
+
 def find(workspace: Workspace, path: str) -> Mapping[str, object] | None:
     """Read the record Honcho's `GET <path>` returns, or None when Honcho has no such record."""
     try:
