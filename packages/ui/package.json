@@ -1,0 +1,16 @@
+{
+  "name": "@hermes-plugins/ui",
+  "private": true,
+  "description": "The UI the Hermes plugins share, bundled into each plugin's desktop/plugin.js.",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    "./sdk": {
+      "types": "./src/plugin-sdk.d.ts"
+    },
+    "./testing": "./tests/support/plugin-sdk.tsx"
+  },
+  "peerDependencies": {
+    "react": ">=18"
+  }
+}

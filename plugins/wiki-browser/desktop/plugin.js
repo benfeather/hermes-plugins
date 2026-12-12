@@ -1,7 +1,7 @@
-// wiki-browser/src/plugin.tsx
+// plugins/wiki-browser/src/plugin.tsx
 import { ROUTES_AREA, SIDEBAR_NAV_AREA } from "@hermes/plugin-sdk";
 
-// wiki-browser/src/styles.ts
+// plugins/wiki-browser/src/styles.ts
 var wikiStyles = `
 .wiki-browser{container-type:inline-size;display:flex;flex-direction:column;height:100%;min-height:0;font-size:.875rem;line-height:1.25rem}
 .wiki-browser-header{display:flex;align-items:center;justify-content:space-between;gap:.5rem;padding:.5rem 1rem;border-bottom:1px solid var(--ui-stroke-secondary)}
@@ -35,10 +35,10 @@ var wikiStyles = `
 }
 `;
 
-// wiki-browser/src/wiki-page.tsx
+// plugins/wiki-browser/src/wiki-page.tsx
 import { useState as useState3 } from "react";
 
-// wiki-browser/src/api.ts
+// plugins/wiki-browser/src/api.ts
 function isRecord(data) {
   return typeof data === "object" && data !== null;
 }
@@ -66,11 +66,11 @@ function parseNote(data) {
   return markdown;
 }
 
-// wiki-browser/src/file-browser.tsx
+// plugins/wiki-browser/src/file-browser.tsx
 import { Input } from "@hermes/plugin-sdk";
 import { useState } from "react";
 
-// wiki-browser/src/file-rows.ts
+// plugins/wiki-browser/src/file-rows.ts
 function byFolderThenPath(a, b) {
   return Number(b.folder) - Number(a.folder) || a.path.localeCompare(b.path);
 }
@@ -94,7 +94,7 @@ function parentFolder(folder) {
   return parent ? `${parent}/` : "";
 }
 
-// wiki-browser/src/file-browser.tsx
+// plugins/wiki-browser/src/file-browser.tsx
 import { jsx, jsxs } from "react/jsx-runtime";
 function FileBrowser({
   files,
@@ -152,11 +152,11 @@ function FileBrowser({
   });
 }
 
-// wiki-browser/src/wiki-markdown.tsx
+// plugins/wiki-browser/src/wiki-markdown.tsx
 import { Streamdown } from "@hermes/plugin-sdk";
 import { createContext, useContext } from "react";
 
-// wiki-browser/src/wikilinks.ts
+// plugins/wiki-browser/src/wikilinks.ts
 var wikiPrefix = "#wiki:";
 var wikilink = /\[\[([^[\]|]+)(?:\|([^[\]]+))?\]\]/gu;
 function linkify(text) {
@@ -214,7 +214,7 @@ function stripFrontmatter(markdown) {
   return markdown.replace(/^﻿?---\r?\n[\s\S]*?\r?\n---(?:\r?\n|$)/u, "");
 }
 
-// wiki-browser/src/resolve-note.ts
+// plugins/wiki-browser/src/resolve-note.ts
 function normalizePath(path) {
   const parts = [];
   for (const part of path.split("/")) {
@@ -258,7 +258,7 @@ function resolveNote(href, current, files) {
   return bareWikilink ? findByName(name, files) : undefined;
 }
 
-// wiki-browser/src/wiki-markdown.tsx
+// plugins/wiki-browser/src/wiki-markdown.tsx
 import { jsx as jsx2 } from "react/jsx-runtime";
 var noRehypePlugins = [];
 var externalLink = /^(?:https?:\/\/|mailto:)/iu;
@@ -313,7 +313,7 @@ function WikiMarkdown({ markdown, ...links }) {
   });
 }
 
-// wiki-browser/src/note-view.tsx
+// plugins/wiki-browser/src/note-view.tsx
 import { jsx as jsx3, jsxs as jsxs2 } from "react/jsx-runtime";
 var revokeDelayMs = 1000;
 function downloadMarkdown(path, markdown) {
@@ -383,7 +383,7 @@ function NoteView({ note, selected, files, openNote }) {
   });
 }
 
-// wiki-browser/src/setup-notice.tsx
+// plugins/wiki-browser/src/setup-notice.tsx
 import { useId } from "react";
 import { jsx as jsx4, jsxs as jsxs3 } from "react/jsx-runtime";
 function SetupNotice({ setup }) {
@@ -428,7 +428,7 @@ function SetupNotice({ setup }) {
   });
 }
 
-// wiki-browser/src/wiki-request.ts
+// plugins/wiki-browser/src/wiki-request.ts
 import { useEffect, useState as useState2 } from "react";
 function errorMessage(error) {
   return error instanceof Error && error.message ? error.message : "The wiki could not be loaded.";
@@ -457,7 +457,7 @@ function useWikiRequest(rest, path, refresh, parse) {
   return settled?.path === path && settled.refresh === refresh ? settled.response : undefined;
 }
 
-// wiki-browser/src/wiki-page.tsx
+// plugins/wiki-browser/src/wiki-page.tsx
 import { jsx as jsx5, jsxs as jsxs4 } from "react/jsx-runtime";
 function folderOf(path) {
   return path.slice(0, path.lastIndexOf("/") + 1);
@@ -566,7 +566,7 @@ function WikiPage({ rest }) {
   });
 }
 
-// wiki-browser/src/plugin.tsx
+// plugins/wiki-browser/src/plugin.tsx
 import { jsx as jsx6 } from "react/jsx-runtime";
 var path = "/wiki";
 var plugin = {

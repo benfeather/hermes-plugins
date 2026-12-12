@@ -24,7 +24,7 @@
       }
     },
     {
-      "files": ["*/src/plugin.tsx"],
+      "files": ["plugins/*/src/plugin.tsx"],
       "rules": {
         "import/no-default-export": "off"
       }

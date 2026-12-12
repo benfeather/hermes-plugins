@@ -1,3 +1,5 @@
+// A stand-in for the Webapp's plugin SDK, which only the Webapp supplies, for the plugins' tests.
+// Each test project aliases `@hermes/plugin-sdk` to it.
 import { createContext, use, useMemo } from 'react'
 import type { ButtonHTMLAttributes, HTMLAttributes, InputHTMLAttributes, ReactNode } from 'react'
 

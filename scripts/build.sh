@@ -6,10 +6,11 @@ cd "$(dirname "$0")/.."
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 stale=0
-for plugin in wiki-browser honcho-browser; do
+for plugin in plugins/*/; do
+  plugin=${plugin%/}
   bundle=$plugin/desktop/plugin.js
   out=$bundle
-  [[ ${1-} == --check ]] && out=$tmp/$plugin.js
+  [[ ${1-} == --check ]] && out=$tmp/${plugin##*/}.js
   bun build "$plugin/src/plugin.tsx" --outfile "$out" --format esm --target browser \
     --external react --external react/jsx-runtime --external @hermes/plugin-sdk >/dev/null
   if [[ $out != "$bundle" ]] && ! cmp -s "$out" "$bundle"; then

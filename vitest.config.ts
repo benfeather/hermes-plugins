@@ -1,33 +1,34 @@
-import { fileURLToPath } from 'node:url'
+import { readdirSync } from 'node:fs'
 
 import { defineConfig } from 'vitest/config'
 import type { TestProjectInlineConfiguration } from 'vitest/config'
 
+const plugins = readdirSync(new URL('plugins', import.meta.url))
+
 const plugin = (name: string): TestProjectInlineConfiguration => ({
   extends: true,
   resolve: {
-    alias: {
-      '@hermes/plugin-sdk': fileURLToPath(
-        new URL(`${name}/tests/support/plugin-sdk.tsx`, import.meta.url),
-      ),
-    },
+    alias: { '@hermes/plugin-sdk': '@hermes-plugins/ui/testing' },
   },
   test: {
     name,
-    include: [`${name}/tests/**/*.test.{ts,tsx}`],
-    setupFiles: [`${name}/tests/support/setup.ts`],
+    include: [`plugins/${name}/tests/**/*.test.{ts,tsx}`],
+    setupFiles: [`plugins/${name}/tests/support/setup.ts`],
   },
 })
 
 export default defineConfig({
   test: {
-    projects: [plugin('wiki-browser'), plugin('honcho-browser')],
+    projects: [
+      ...plugins.map((name) => plugin(name)),
+      { extends: true, test: { name: 'ui', include: ['packages/ui/**/*.test.{ts,tsx}'] } },
+    ],
     environment: 'node',
     slowTestThreshold: 100,
     testTimeout: 1000,
     coverage: {
       provider: 'v8',
-      include: ['*/src/**/*.{ts,tsx}'],
+      include: ['{plugins,packages}/*/src/**/*.{ts,tsx}'],
       exclude: ['**/*.d.ts'],
       reporter: ['text-summary', ['text', { skipFull: true }], 'json'],
       reportsDirectory: './.tmp/coverage',

@@ -1,10 +1,13 @@
 [tool.ruff.lint.per-file-ignores]
 # Hermes names a plugin after its directory
-"wiki-browser/**" = ["N999"]
-"honcho-browser/**" = ["N999"]
+"plugins/*/**" = ["N999"]
 
 [tool.basedpyright]
 typeCheckingMode = "recommended"
-extraPaths = ["wiki-browser/dashboard", "honcho-browser/dashboard", "honcho-browser/tests"]
+extraPaths = [
+  "plugins/wiki-browser/dashboard",
+  "plugins/honcho-browser/dashboard",
+  "plugins/honcho-browser/tests",
+]
 # typings/ stubs the Hermes modules that code here imports inside Hermes, which has their source
 reportMissingModuleSource = false

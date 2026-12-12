@@ -35,25 +35,16 @@
           # A plugin as Hermes loads it, without what only builds or checks it. Named after the plugin:
           # Hermes' `extraPlugins` links each package under its derivation's name
           plugin =
-            name: devOnly:
+            name:
             pkgs.runCommandLocal name { } ''
-              cp -r --no-preserve=mode ${./. + "/${name}"} $out
-              cd $out
-              rm -r ${lib.escapeShellArgs devOnly}
+              mkdir $out
+              cd ${./plugins + "/${name}"}
+              cp -r --no-preserve=mode plugin.yaml __init__.py dashboard desktop $out
             '';
         in
-        {
-          wiki-browser = plugin "wiki-browser" [
-            "src"
-            "tests"
-          ];
-          honcho-browser = plugin "honcho-browser" [
-            "scripts"
-            "src"
-            "tests"
-            "tsconfig.json"
-          ];
-        }
+        lib.genAttrs (builtins.attrNames (
+          lib.filterAttrs (_: type: type == "directory") (builtins.readDir ./plugins)
+        )) plugin
       );
 
       checks = forAllSystems (pkgs: {

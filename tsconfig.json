@@ -28,5 +28,5 @@
     "skipLibCheck": true,
     "jsx": "react-jsx"
   },
-  "include": ["wiki-browser/src", "wiki-browser/tests", "vitest.config.ts"]
+  "include": ["vitest.config.ts"]
 }

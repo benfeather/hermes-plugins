@@ -14,7 +14,7 @@ if [[ ! -d $profile_home ]]; then
 fi
 
 plugins=()
-for manifest in "$repo"/*/plugin.yaml; do
+for manifest in "$repo"/plugins/*/plugin.yaml; do
   [[ -e $manifest ]] && plugins+=("$(basename "$(dirname "$manifest")")")
 done
 
@@ -29,7 +29,7 @@ install_plugins() {
     fi
   done
   for name in "${plugins[@]}"; do
-    ln -sfn "$repo/$name" "$home/plugins/$name"
+    ln -sfn "$repo/plugins/$name" "$home/plugins/$name"
     hermes "$@" plugins enable "$name" >/dev/null
   done
 }

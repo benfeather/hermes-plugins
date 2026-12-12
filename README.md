@@ -18,14 +18,14 @@ The plugin has two halves:
 ### Install with Hermes
 
 ```sh
-hermes plugins install benfeather/hermes-plugins#wiki-browser
+hermes plugins install benfeather/hermes-plugins#plugins/wiki-browser
 ```
 
 Then enable `wiki-browser`, restart Hermes and turn on the page, as below.
 
 ### Install by hand
 
-1. Copy `wiki-browser/` into `$HERMES_HOME/plugins/`. Leave out `wiki-browser/src/` and `wiki-browser/tests/`.
+1. Copy `plugins/wiki-browser/` into `$HERMES_HOME/plugins/`. Keep only its `plugin.yaml`, `__init__.py`, `dashboard/` and `desktop/`.
 2. Add `wiki-browser` to `plugins.enabled` in `$HERMES_HOME/config.yaml`.
 3. Restart Hermes.
 
@@ -73,14 +73,14 @@ The plugin has two halves, as wiki-browser does:
 ### Install with Hermes
 
 ```sh
-hermes plugins install benfeather/hermes-plugins#honcho-browser
+hermes plugins install benfeather/hermes-plugins#plugins/honcho-browser
 ```
 
 Then enable `honcho-browser`, restart Hermes and turn on the page, as below.
 
 ### Install by hand
 
-1. Copy `honcho-browser/` into `$HERMES_HOME/plugins/`. Leave out `honcho-browser/scripts/`, `honcho-browser/src/`, `honcho-browser/tests/` and `honcho-browser/tsconfig.json`.
+1. Copy `plugins/honcho-browser/` into `$HERMES_HOME/plugins/`. Keep only its `plugin.yaml`, `__init__.py`, `dashboard/` and `desktop/`.
 2. Add `honcho-browser` to `plugins.enabled` in `$HERMES_HOME/config.yaml`.
 3. Restart Hermes.
 
@@ -100,18 +100,20 @@ The Webapp sends a full reload of a plugin's page to its home, `#/`. Open **Memo
 
 ### Check its speed
 
-`honcho-browser/scripts/speed-check.py` times the plugin's routes on a running Webapp. It runs each route five times and judges the slowest run: a list (`/sessions`, `/conclusions`, `/dreams`) must answer within 300 ms, and a detail (`/session`, `/conclusion`, `/dream`, each opening its list's first item) within 200 ms. It prints each route's time and exits non-zero on a miss. It needs a running dev stack, so the gate doesn't run it.
+`plugins/honcho-browser/scripts/speed-check.py` times the plugin's routes on a running Webapp. It runs each route five times and judges the slowest run: a list (`/sessions`, `/conclusions`, `/dreams`) must answer within 300 ms, and a detail (`/session`, `/conclusion`, `/dream`, each opening its list's first item) within 200 ms. It prints each route's time and exits non-zero on a miss. It needs a running dev stack, so the gate doesn't run it.
 
 The backend sits behind the Webapp's sign-in. The script signs in as the browser's login form does, by posting the user and password to `/auth/password-login` with the `basic` provider, and sends the session cookie it gets back on each request. It defaults to the dev stack's Webapp at `http://localhost:$HERMES_PORT` (19120 when unset) and its user `dev` with password `dev`:
 
 ```sh
 dev-stack/scripts/up.sh
-honcho-browser/scripts/speed-check.py
+plugins/honcho-browser/scripts/speed-check.py
 ```
 
 Pass `--url`, `--user` and `--password` to check another Webapp.
 
 ## Development
+
+The repository is a Bun workspace. Each plugin lives in `plugins/<name>/`, and `packages/ui/` (`@hermes-plugins/ui`) holds what the plugins share: the declaration of the Webapp's plugin SDK (`@hermes-plugins/ui/sdk`) and its stand-in for tests (`@hermes-plugins/ui/testing`). The library ships as TypeScript source, and each plugin's bundle inlines what it uses.
 
 Install the dependencies, which also installs the pre-commit hook:
 
