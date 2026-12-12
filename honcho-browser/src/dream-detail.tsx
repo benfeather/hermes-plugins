@@ -1,14 +1,14 @@
-import { Button, EmptyState, Skeleton } from '@hermes/plugin-sdk'
-import { useState } from 'react'
+import { Button, EmptyState } from '@hermes/plugin-sdk'
 import type { ReactNode } from 'react'
 
 import type { DreamConclusion, DreamDetail, RemovedConclusion } from './api.ts'
 import type { Backend } from './backend.ts'
+import { DetailPlaceholder, useShown } from './detail-status.tsx'
 import { typeLabel } from './dream-filters.tsx'
 import { dataOf, errorOf, useResource } from './request.ts'
 
 /** Where a run's links lead. */
-interface DreamLinks {
+export interface DreamLinks {
   /** Opens a conclusion on the Conclusions tab. */
   readonly openConclusion: (conclusion: string) => void
   /** Selects another run, as a removed conclusion's link to the run that removed it does. */
@@ -157,13 +157,6 @@ function Removed({
   )
 }
 
-// The detail to show: the wanted one once it is in, and until then the last one shown
-function useShown(wanted: DreamDetail | undefined): DreamDetail | undefined {
-  const [shown, setShown] = useState(wanted)
-  if (wanted !== undefined && wanted !== shown) setShown(wanted)
-  return wanted ?? shown
-}
-
 function Header({ dream }: { readonly dream: DreamDetail['dream'] }): ReactNode {
   return (
     <header className="honcho-browser-block">
@@ -197,21 +190,7 @@ function DreamDetailView({ backend, workspace, dream, ...links }: DreamDetailPro
   const response = useResource(backend.store, backend.dream, path)
   const detail = useShown(dataOf(response))
   const error = errorOf(response)
-  if (error !== undefined) {
-    return (
-      <p role="alert" className="honcho-browser-status">
-        {error}
-      </p>
-    )
-  }
-  if (detail === undefined) {
-    return (
-      <div aria-busy="true" className="honcho-browser-session">
-        <Skeleton className="honcho-browser-skeleton-title" />
-        <Skeleton className="honcho-browser-skeleton-meta" />
-      </div>
-    )
-  }
+  if (error !== undefined || detail === undefined) return <DetailPlaceholder error={error} />
   return (
     <div className="honcho-browser-session" aria-busy={detail.dream.id !== dream}>
       <Header dream={detail.dream} />

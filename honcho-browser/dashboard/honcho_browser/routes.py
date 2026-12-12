@@ -17,6 +17,7 @@ from .config import Workspace, workspaces
 from .dreams import DreamsQuery, dreams
 from .dreams import detail as dream_detail
 from .honcho import PAGE_SIZE, Listing, created_between, list_all, list_page, segment
+from .profile import profile
 from .search import Search, find, scope_members
 from .session import detail, messages_page, summaries
 from .titles import session_titles
@@ -220,3 +221,9 @@ def list_dreams(query: Annotated[DreamsQuery, Query()]) -> JSONResponse:
 def show_dream(workspace: str, id: str) -> JSONResponse:
     """A dream run with the conclusions it created, their premises, and those it removed."""
     return _json(dream_detail(_workspace(workspace), id))
+
+
+@router.get("/profile")
+def show_profile(workspace: str, peer: str) -> JSONResponse:
+    """The peer's own card and its representation."""
+    return _json(profile(_workspace(workspace), peer))

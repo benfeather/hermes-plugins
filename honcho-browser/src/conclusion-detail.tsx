@@ -1,9 +1,9 @@
-import { Button, EmptyState, Skeleton } from '@hermes/plugin-sdk'
-import { useState } from 'react'
+import { Button, EmptyState } from '@hermes/plugin-sdk'
 import type { ReactNode } from 'react'
 
-import type { CitedMessage, ConclusionDetail, Premise } from './api.ts'
+import type { CitedMessage, Premise } from './api.ts'
 import type { Backend } from './backend.ts'
+import { DetailPlaceholder, useShown } from './detail-status.tsx'
 import { dataOf, errorOf, useResource } from './request.ts'
 
 /** The conclusion to show, and where its links lead. */
@@ -121,13 +121,6 @@ function Sources({
   )
 }
 
-// The detail to show: the wanted one once it is in, and until then the last one shown
-function useShown(wanted: ConclusionDetail | undefined): ConclusionDetail | undefined {
-  const [shown, setShown] = useState(wanted)
-  if (wanted !== undefined && wanted !== shown) setShown(wanted)
-  return wanted ?? shown
-}
-
 /**
  * A conclusion's detail: its content, level, direction, date and how often it was drawn, its
  * premises, and the messages it and its premises cite. While another conclusion loads, the last one
@@ -146,21 +139,7 @@ function ConclusionDetailView({
   const response = useResource(backend.store, backend.conclusion, path)
   const detail = useShown(dataOf(response))
   const error = errorOf(response)
-  if (error !== undefined) {
-    return (
-      <p role="alert" className="honcho-browser-status">
-        {error}
-      </p>
-    )
-  }
-  if (detail === undefined) {
-    return (
-      <div aria-busy="true" className="honcho-browser-session">
-        <Skeleton className="honcho-browser-skeleton-title" />
-        <Skeleton className="honcho-browser-skeleton-meta" />
-      </div>
-    )
-  }
+  if (error !== undefined || detail === undefined) return <DetailPlaceholder error={error} />
   const shown = detail.conclusion
   return (
     <div className="honcho-browser-session" aria-busy={shown.id !== conclusion}>

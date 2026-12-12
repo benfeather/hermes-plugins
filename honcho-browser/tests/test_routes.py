@@ -332,6 +332,7 @@ class RoutesTest(RoutesCase):
                 ),
             ),
             "/dream": lambda: routes.show_dream(key, "d1"),
+            "/profile": lambda: routes.show_profile(key, "sam"),
         }
         dreams = DreamsQuery(
             workspace=key,
@@ -366,6 +367,12 @@ class RoutesTest(RoutesCase):
             made
             | {"id": "cited", "session_id": "lisbon", "source_message_ids": ["m1"]},
         )
+        self.honcho.answers[
+            ("POST", "/v3/workspaces/shared/peers/sam/representation")
+        ] = (
+            200,
+            {"representation": ""},
+        )
         paths = {r.path for r in routes.router.routes if isinstance(r, APIRoute)}
         self.assertEqual(paths, set(calls), "every route is called below")
         with self.environment():
@@ -379,6 +386,9 @@ class RoutesTest(RoutesCase):
             self.assertTrue(
                 allowed, f"{request.method} {request.path} is not allowlisted"
             )
+            # A representation's search query would cost Honcho an embedding call
+            if request.path.endswith("/representation"):
+                self.assertNotIn("search_query", f"{request.query}{request.body}")
 
 
 if __name__ == "__main__":

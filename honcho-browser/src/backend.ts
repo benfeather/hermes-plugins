@@ -6,6 +6,7 @@ import {
   parseDreamDetail,
   parseDreams,
   parsePeers,
+  parseProfile,
   parseScopes,
   parseSessionPage,
   parseSessions,
@@ -18,6 +19,7 @@ import type {
   DreamDetail,
   DreamRow,
   Page,
+  Profile,
   SessionPage,
   SessionRow,
   Workspace,
@@ -79,6 +81,8 @@ export interface Backend {
   readonly dreams: Resource<Page<DreamRow>>
   /** A dream run with what it created and removed. */
   readonly dream: Resource<DreamDetail>
+  /** A peer's own card and its representation. */
+  readonly profile: Resource<Profile>
 }
 
 interface MutableStore extends Store {
@@ -194,5 +198,6 @@ function createBackend(rest: Rest): Backend {
     conclusion: resource(store, rest, parseConclusionDetail),
     dreams: resource(store, rest, parseDreams),
     dream: resource(store, rest, parseDreamDetail),
+    profile: resource(store, rest, parseProfile),
   }
 }

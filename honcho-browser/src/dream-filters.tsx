@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 
-import { DateRange, FilterBar } from './filter-bar.tsx'
+import { DateRange, DirectionPicker, FilterBar } from './filter-bar.tsx'
 import type { DreamsView, HistoryMode } from './location.ts'
 import { Picker } from './scope-bar.tsx'
 
@@ -59,13 +59,10 @@ export function DreamFilters({ view, peer = '', change }: DreamFiltersProps): Re
       }}
       active={panelFiltered(view)}
     >
-      <Picker
-        label="Direction"
-        value={view.direction === 'made' ? 'made' : ALL}
-        choices={[
-          { value: ALL, label: `About ${peer}` },
-          { value: 'made', label: `By ${peer}` },
-        ]}
+      <DirectionPicker
+        direction={view.direction}
+        about={`About ${peer}`}
+        made={`By ${peer}`}
         pick={(direction) => {
           set('direction', direction)
         }}

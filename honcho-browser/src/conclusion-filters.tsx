@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 
-import { DateRange, FilterBar } from './filter-bar.tsx'
+import { DateRange, DirectionPicker, FilterBar } from './filter-bar.tsx'
 import type { ConclusionsView, HistoryMode } from './location.ts'
 import { Picker } from './scope-bar.tsx'
 import type { Choice } from './scope-bar.tsx'
@@ -55,13 +55,10 @@ export function ConclusionFilters({
       }}
       active={panelFiltered(view)}
     >
-      <Picker
-        label="Direction"
-        value={view.direction === 'made' ? 'made' : ALL}
-        choices={[
-          { value: ALL, label: `About ${peer}` },
-          { value: 'made', label: `Made by ${peer}` },
-        ]}
+      <DirectionPicker
+        direction={view.direction}
+        about={`About ${peer}`}
+        made={`Made by ${peer}`}
         pick={(direction) => {
           set('direction', direction)
         }}

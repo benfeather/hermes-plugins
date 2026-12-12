@@ -2,6 +2,7 @@ import { Button, Codicon, Input } from '@hermes/plugin-sdk'
 import { useId } from 'react'
 import type { ReactNode } from 'react'
 
+import { Picker } from './scope-bar.tsx'
 import { useStoredFlag } from './stored-flag.ts'
 
 // Where the panel's open state is kept, so it outlasts a switch of tab and is shared by every tab
@@ -111,5 +112,36 @@ export function DateRange({ from, to, set }: DateRangeProps): ReactNode {
         }}
       />
     </div>
+  )
+}
+
+/** Which of a row's peers the sidebar's peer is, the labels of both choices, and what picking does. */
+export interface DirectionPickerProps {
+  /** `made` for the rows the peer made; otherwise those about the peer. */
+  readonly direction: string | undefined
+  readonly about: string
+  readonly made: string
+  /** Picks `made`, or the empty string for rows about the peer. */
+  readonly pick: (direction: string) => void
+}
+
+/**
+ * A filter panel's Direction picker: rows about the peer, or rows the peer made.
+ * @param props - The direction, the choices' labels, and what picking one does.
+ * @returns The picker.
+ */
+export function DirectionPicker({ direction, about, made, pick }: DirectionPickerProps): ReactNode {
+  return (
+    <Picker
+      label="Direction"
+      value={direction === 'made' ? 'made' : 'about'}
+      choices={[
+        { value: 'about', label: about },
+        { value: 'made', label: made },
+      ]}
+      pick={(picked) => {
+        pick(picked === 'made' ? picked : '')
+      }}
+    />
   )
 }
