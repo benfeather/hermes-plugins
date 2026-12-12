@@ -1,24 +1,16 @@
-import { Skeleton } from '@hermes/plugin-sdk'
 import { useEffect, useSyncExternalStore } from 'react'
 import type { ReactNode } from 'react'
 
 import type { SessionRow } from './api.ts'
 import type { Backend } from './backend.ts'
+import type { HistoryMode, SessionsView } from './location.ts'
 import { dataOf } from './request.ts'
+import type { PagedList } from './request.ts'
+import { RowList } from './row-list.tsx'
 
-const PLACEHOLDER_ROWS = 8
 // How many rows' summaries one request reads: the backend's page size, so each page is one request
 const SUMMARY_BATCH = 50
 const START = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' })
-
-function Placeholders(): ReactNode {
-  return Array.from({ length: PLACEHOLDER_ROWS }, (_, index) => (
-    <li key={index} aria-hidden="true" className="honcho-browser-row">
-      <Skeleton className="honcho-browser-skeleton-title" />
-      <Skeleton className="honcho-browser-skeleton-meta" />
-    </li>
-  ))
-}
 
 function summaryPaths(workspace: string, sessions: readonly SessionRow[]): string[] {
   const paths: string[] = []
@@ -58,8 +50,7 @@ function useSummaries(
 export interface SessionRowsProps {
   readonly backend: Backend
   readonly workspace: string | undefined
-  /** The sessions to show, or undefined while the first page loads. */
-  readonly sessions: readonly SessionRow[] | undefined
+  readonly sessions: readonly SessionRow[]
   readonly selected: string | undefined
   readonly pick: (session: string) => void
 }
@@ -102,7 +93,7 @@ function Row({ session, summary, selected, pick }: RowProps): ReactNode {
  * The sessions as rows: each one's Hermes title (or its start) and start, then its short summary
  * once it arrives, so the rows never wait on the summaries.
  * @param props - The sessions, the selected one, and what picking one does.
- * @returns The rows, or placeholder rows while the first page loads.
+ * @returns The rows.
  */
 export function SessionRows({
   backend,
@@ -111,9 +102,7 @@ export function SessionRows({
   selected,
   pick,
 }: SessionRowsProps): ReactNode {
-  const listed = workspace === undefined ? [] : (sessions ?? [])
-  const summaries = useSummaries(backend, workspace ?? '', listed)
-  if (sessions === undefined) return <Placeholders />
+  const summaries = useSummaries(backend, workspace ?? '', workspace === undefined ? [] : sessions)
   return sessions.map((session) => (
     <Row
       key={session.id}
@@ -123,4 +112,47 @@ export function SessionRows({
       pick={pick}
     />
   ))
+}
+
+/** The Sessions sidebar's list, its view, and what changing the view does. */
+export interface SessionListProps {
+  readonly backend: Backend
+  readonly workspace: string | undefined
+  readonly list: PagedList<SessionRow>
+  readonly view: SessionsView
+  readonly change: (view: SessionsView, mode?: HistoryMode) => void
+}
+
+/**
+ * The Sessions sidebar's list of the peer's sessions, picking one into the view.
+ * @param props - The list, the view, and what changing the view does.
+ * @returns The list.
+ */
+export function SessionList({
+  backend,
+  workspace,
+  list,
+  view,
+  change,
+}: SessionListProps): ReactNode {
+  return (
+    <RowList
+      label="Sessions"
+      list={list}
+      filtered={Boolean(view.scope ?? view.from ?? view.to ?? view.q)}
+      empty={{ filtered: 'No sessions match these filters', unfiltered: 'No sessions yet' }}
+    >
+      {list.items === undefined ? undefined : (
+        <SessionRows
+          backend={backend}
+          workspace={workspace}
+          sessions={list.items}
+          selected={view.session}
+          pick={(session) => {
+            change({ ...view, session, message: undefined })
+          }}
+        />
+      )}
+    </RowList>
+  )
 }

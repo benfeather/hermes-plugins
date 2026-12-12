@@ -1,0 +1,115 @@
+import { Button, Codicon, Input } from '@hermes/plugin-sdk'
+import { useId } from 'react'
+import type { ReactNode } from 'react'
+
+import { useStoredFlag } from './stored-flag.ts'
+
+// Where the panel's open state is kept, so it outlasts a switch of tab and is shared by every tab
+const PANEL_OPEN = 'honcho-browser:filters-open'
+
+/** A sidebar's search text, the panel of its other filters, and what changing the text does. */
+export interface FilterBarProps {
+  /** The name of the filters as a whole, as "Session filters". */
+  readonly label: string
+  readonly searchLabel: string
+  readonly placeholder: string
+  readonly q: string | undefined
+  readonly search: (q: string) => void
+  /** Whether a filter in the panel is set, which the toggle shows while the panel is closed. */
+  readonly active: boolean
+  /** The panel's filters. */
+  readonly children: ReactNode
+}
+
+/**
+ * The filters above a sidebar: a search box, and beside it a toggle for a panel of the other
+ * filters, which shows a dot while the closed panel holds a filter. The panel stays open or closed
+ * across tabs.
+ * @param props - The labels, the search text, whether a panel filter is set, and the panel.
+ * @returns The filters.
+ */
+export function FilterBar({
+  label,
+  searchLabel,
+  placeholder,
+  q,
+  search,
+  active,
+  children,
+}: FilterBarProps): ReactNode {
+  const panelId = useId()
+  const [open, setOpen] = useStoredFlag(PANEL_OPEN)
+  const hiddenFilters = !open && active
+  return (
+    <div role="search" aria-label={label} className="honcho-browser-filters">
+      <div className="honcho-browser-search">
+        <Input
+          type="search"
+          aria-label={searchLabel}
+          placeholder={placeholder}
+          value={q ?? ''}
+          onChange={(event) => {
+            search(event.currentTarget.value)
+          }}
+        />
+        <Button
+          variant="ghost"
+          size="sm"
+          aria-label={hiddenFilters ? 'Filters (some set)' : 'Filters'}
+          title="Filters"
+          aria-expanded={open}
+          aria-controls={panelId}
+          className="honcho-browser-filter-toggle"
+          onClick={() => {
+            setOpen(!open)
+          }}
+        >
+          <Codicon name="filter" aria-hidden="true" />
+          {hiddenFilters ? (
+            <span aria-hidden="true" className="honcho-browser-filter-dot" />
+          ) : undefined}
+        </Button>
+      </div>
+      <div id={panelId} hidden={!open} className="honcho-browser-filter-panel">
+        {children}
+      </div>
+    </div>
+  )
+}
+
+/** A range of days, as `YYYY-MM-DD`, and what changing either end does. */
+export interface DateRangeProps {
+  readonly from: string | undefined
+  readonly to: string | undefined
+  readonly set: (end: 'from' | 'to', day: string) => void
+}
+
+/**
+ * The From and To day pickers of a filter panel, each bounded by the other.
+ * @param props - The range, and what changing either end does.
+ * @returns The pickers.
+ */
+export function DateRange({ from, to, set }: DateRangeProps): ReactNode {
+  return (
+    <div className="honcho-browser-dates">
+      <Input
+        type="date"
+        aria-label="From"
+        value={from ?? ''}
+        max={to}
+        onChange={(event) => {
+          set('from', event.currentTarget.value)
+        }}
+      />
+      <Input
+        type="date"
+        aria-label="To"
+        value={to ?? ''}
+        min={from}
+        onChange={(event) => {
+          set('to', event.currentTarget.value)
+        }}
+      />
+    </div>
+  )
+}
