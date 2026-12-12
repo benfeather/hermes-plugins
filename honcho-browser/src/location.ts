@@ -44,6 +44,23 @@ const CONCLUSIONS_VIEW = ['direction', 'level', 'session', 'from', 'to', 'q', 'c
 // The Conclusions view's parameters carry this prefix, so they never take the Sessions view's
 const CONCLUSIONS_PREFIX = 'conclusions.'
 
+/** The Dreams page's filters and selected run, each undefined when unset. */
+export interface DreamsView {
+  /** `made` for the runs that changed the peer's own representation; otherwise those about it. */
+  readonly direction?: string | undefined
+  /** Honcho's dream type, as `omni` or `card_refresh`. */
+  readonly type?: string | undefined
+  /** The first and last days the runs started, as `YYYY-MM-DD`. */
+  readonly from?: string | undefined
+  readonly to?: string | undefined
+  /** Text a conclusion the run created or removed holds. */
+  readonly q?: string | undefined
+  readonly dream?: string | undefined
+}
+
+const DREAMS_VIEW = ['direction', 'type', 'from', 'to', 'q', 'dream'] as const
+const DREAMS_PREFIX = 'dreams.'
+
 /** What the page shows, as its URL holds it. A pick left out falls back to its default. */
 export interface MemoryLocation {
   readonly workspace: string | undefined
@@ -51,6 +68,7 @@ export interface MemoryLocation {
   readonly tab: Tab
   readonly sessions: SessionsView
   readonly conclusions: ConclusionsView
+  readonly dreams: DreamsView
 }
 
 // Where the last view is kept, for a load whose URL holds none: the Webapp sends a reload of a
@@ -97,6 +115,7 @@ function parse(query: string): MemoryLocation {
     tab: TABS.find((tab) => tab === params.get('tab')) ?? 'sessions',
     sessions: viewOf(params, SESSIONS_VIEW, ''),
     conclusions: viewOf(params, CONCLUSIONS_VIEW, CONCLUSIONS_PREFIX),
+    dreams: viewOf(params, DREAMS_VIEW, DREAMS_PREFIX),
   }
 }
 
@@ -107,6 +126,7 @@ function viewQuery(location: MemoryLocation): string {
   params.set('tab', location.tab)
   setView(params, location.sessions, SESSIONS_VIEW, '')
   setView(params, location.conclusions, CONCLUSIONS_VIEW, CONCLUSIONS_PREFIX)
+  setView(params, location.dreams, DREAMS_VIEW, DREAMS_PREFIX)
   return params.toString()
 }
 

@@ -279,3 +279,124 @@ function sessionDetail(data: unknown): SessionDetail | undefined {
 export function parseSessionPage(data: unknown): SessionPage {
   return { ...page(data, 'messages', message), detail: sessionDetail(data) }
 }
+
+/** A dream run, as the Dreams sidebar lists it. */
+export interface DreamRow {
+  readonly id: string
+  /** Honcho's dream type, as `omni` or `card_refresh`, if the run names one. */
+  readonly type: string | undefined
+  /** The peer whose representation the run changed, and the peer it is about. */
+  readonly observer: string
+  readonly observed: string
+  /** Running, completed, failed or interrupted. */
+  readonly status: string
+  /** When it started, as an ISO 8601 time. */
+  readonly startedAt: string
+  /** How many conclusions it created and removed. */
+  readonly created: number
+  readonly removed: number
+}
+
+function count(entry: unknown, name: string): number {
+  const value = field(entry, name)
+  if (typeof value !== 'number') throw new TypeError('The backend sent a malformed dream run.')
+  return value
+}
+
+function dreamRow(entry: unknown): DreamRow {
+  return {
+    id: text(entry, 'id', 'dream run'),
+    type: optionalText(field(entry, 'type')),
+    observer: text(entry, 'observer', 'dream run'),
+    observed: text(entry, 'observed', 'dream run'),
+    status: text(entry, 'status', 'dream run'),
+    startedAt: text(entry, 'startedAt', 'dream run'),
+    created: count(entry, 'created'),
+    removed: count(entry, 'removed'),
+  }
+}
+
+/**
+ * Reads `/dreams`'s response.
+ * @param data - The response's parsed JSON.
+ * @returns The dream runs and the next page's cursor.
+ * @throws {TypeError} When a run lacks a field its row shows.
+ */
+export function parseDreams(data: unknown): Page<DreamRow> {
+  return page(data, 'dreams', dreamRow)
+}
+
+/** Whether a conclusion a run names is still held, removed by a later run, or gone. */
+export type DreamStatus = 'current' | 'removed' | 'unavailable'
+const DREAM_STATUSES: readonly DreamStatus[] = ['current', 'removed', 'unavailable']
+
+/** A conclusion a run names, its content undefined when it is unavailable. */
+export interface DreamConclusion {
+  readonly id: string
+  readonly content: string | undefined
+  readonly level: string | undefined
+  readonly status: DreamStatus
+  /** The run that removed it, when its status is `removed`. */
+  readonly removedInRun: string | undefined
+}
+
+/** A conclusion a run removed, as it read when removed, and the one that replaced it, if any. */
+export interface RemovedConclusion {
+  readonly id: string
+  readonly content: string
+  readonly level: string | undefined
+  readonly replacedBy: string | undefined
+}
+
+/** A dream run's detail: the run, what it created with the premises of each, and what it removed. */
+export interface DreamDetail {
+  readonly dream: DreamRow & {
+    /** What scheduled it, as `document_threshold` or `manual`. */
+    readonly trigger: string | undefined
+    readonly finishedAt: string | undefined
+  }
+  readonly created: readonly {
+    readonly conclusion: DreamConclusion
+    readonly premises: readonly DreamConclusion[]
+  }[]
+  readonly removed: readonly RemovedConclusion[]
+}
+
+function dreamConclusion(entry: unknown): DreamConclusion {
+  const status = DREAM_STATUSES.find((known) => known === field(entry, 'status'))
+  if (status === undefined) throw new TypeError('The backend sent a malformed dream conclusion.')
+  return {
+    id: text(entry, 'id', 'dream conclusion'),
+    content: optionalText(field(entry, 'content')),
+    level: optionalText(field(entry, 'level')),
+    status,
+    removedInRun: optionalText(field(entry, 'removedInRun')),
+  }
+}
+
+/**
+ * Reads `/dream`'s response.
+ * @param data - The response's parsed JSON.
+ * @returns The run, the conclusions it created with their premises, and those it removed.
+ * @throws {TypeError} When the run or a conclusion it names is malformed.
+ */
+export function parseDreamDetail(data: unknown): DreamDetail {
+  const dream = field(data, 'dream')
+  return {
+    dream: {
+      ...dreamRow(dream),
+      trigger: optionalText(field(dream, 'trigger')),
+      finishedAt: optionalText(field(dream, 'finishedAt')),
+    },
+    created: list(data, 'created').map((entry) => ({
+      conclusion: dreamConclusion(field(entry, 'conclusion')),
+      premises: list(entry, 'premises').map((source) => dreamConclusion(source)),
+    })),
+    removed: list(data, 'removed').map((entry) => ({
+      id: text(entry, 'id', 'removed conclusion'),
+      content: text(entry, 'content', 'removed conclusion'),
+      level: optionalText(field(entry, 'level')),
+      replacedBy: optionalText(field(entry, 'replacedBy')),
+    })),
+  }
+}

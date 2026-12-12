@@ -3,6 +3,8 @@
 import {
   parseConclusionDetail,
   parseConclusions,
+  parseDreamDetail,
+  parseDreams,
   parsePeers,
   parseScopes,
   parseSessionPage,
@@ -13,6 +15,8 @@ import {
 import type {
   ConclusionDetail,
   ConclusionRow,
+  DreamDetail,
+  DreamRow,
   Page,
   SessionPage,
   SessionRow,
@@ -72,6 +76,9 @@ export interface Backend {
   readonly conclusions: Resource<Page<ConclusionRow>>
   /** A conclusion with its premises and the messages they cite. */
   readonly conclusion: Resource<ConclusionDetail>
+  readonly dreams: Resource<Page<DreamRow>>
+  /** A dream run with what it created and removed. */
+  readonly dream: Resource<DreamDetail>
 }
 
 interface MutableStore extends Store {
@@ -185,5 +192,7 @@ function createBackend(rest: Rest): Backend {
     session: resource(store, rest, parseSessionPage),
     conclusions: resource(store, rest, parseConclusions),
     conclusion: resource(store, rest, parseConclusionDetail),
+    dreams: resource(store, rest, parseDreams),
+    dream: resource(store, rest, parseDreamDetail),
   }
 }

@@ -74,7 +74,7 @@ describe(MemoryPage, () => {
     await user.click(within(picker('Peer')).getByRole('option', { name: 'coder' }))
     await user.click(screen.getByRole('tab', { name: 'Dreams' }))
     expect(chosen('Peer')).toBe('coder')
-    expect(screen.getByText('Coming soon')).toBeInstanceOf(HTMLElement)
+    expect(screen.getByRole('tabpanel', { name: 'Dreams' })).toBeInstanceOf(HTMLElement)
     reload(backend)
     expect(selectedTab()).toBe('Dreams')
     expect(chosen('Peer')).toBe('coder')

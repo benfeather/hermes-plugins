@@ -57,7 +57,14 @@ export function useScope(backend: Backend, location: MemoryLocation, go: Go): Sc
       workspace,
       workspaces: workspaces.map((w) => ({ value: w.key, label: w.label })),
       pickWorkspace: (key) => {
-        go({ ...location, workspace: key, peer: undefined, sessions: {}, conclusions: {} })
+        go({
+          ...location,
+          workspace: key,
+          peer: undefined,
+          sessions: {},
+          conclusions: {},
+          dreams: {},
+        })
       },
       peer,
       peers: peerChoices(peers, peer),
@@ -69,6 +76,7 @@ export function useScope(backend: Backend, location: MemoryLocation, go: Go): Sc
           sessions: { ...location.sessions, session: undefined },
           // A session filter names one of the last peer's sessions
           conclusions: { ...location.conclusions, session: undefined, conclusion: undefined },
+          dreams: { ...location.dreams, dream: undefined },
         })
       },
     },

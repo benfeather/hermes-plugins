@@ -1,3 +1,6 @@
+import { dreamOf, dreamsOf } from './fake-dreams.ts'
+import type { FakeDream } from './fake-dreams.ts'
+
 /** One message of a fake session. */
 export interface FakeMessage {
   readonly id: string
@@ -45,6 +48,8 @@ export interface FakeWorkspace {
   readonly sessions?: Readonly<Record<string, readonly FakeSession[]>>
   /** Its conclusions, newest first. */
   readonly conclusions?: readonly FakeConclusion[]
+  /** Its dream runs, newest first. */
+  readonly dreams?: readonly FakeDream[]
 }
 
 /** The plugin's backend in memory, answering `rest` the way its dashboard API does. */
@@ -212,6 +217,11 @@ function answer(workspace: FakeWorkspace, url: URL): unknown {
   if (url.pathname === '/summaries') return summariesOf(workspace, query)
   if (url.pathname === '/conclusions') return conclusionsOf(workspace, query)
   if (url.pathname === '/conclusion') return conclusionOf(workspace, query)
+  if (url.pathname === '/dreams') {
+    const [shown, nextCursor] = page(dreamsOf(workspace.dreams ?? [], query), query.get('cursor'))
+    return { dreams: shown, nextCursor }
+  }
+  if (url.pathname === '/dream') return dreamOf(workspace.dreams ?? [], query.get('id') ?? '')
   throw new Error(`No route for ${url.pathname}`)
 }
 
