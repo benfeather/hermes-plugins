@@ -7,6 +7,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import cast
 
+from .env_file import read_env_file
+
 HOST = "hermes"
 CLOUD_URL = "https://api.honcho.dev"
 DEFAULT_PROFILE = "default"
@@ -39,13 +41,13 @@ class _Profile:
     peer: str | None
 
 
-def _host_key(profile: str, env: Mapping[str, str]) -> str:
+def _host_key(profile: str, env: Mapping[str, str], file: Mapping[str, object]) -> str:
     """The profile's host block, named as Hermes' Honcho plugin names it."""
     explicit = env.get("HERMES_HONCHO_HOST", "").strip()
     if explicit:
         return explicit
     if profile == DEFAULT_PROFILE:
-        return HOST
+        return _text(file, "defaultHost") or HOST
     sanitized = "".join(c if c.isalnum() or c in "_-" else "_" for c in profile).strip(
         "_"
     )
@@ -61,49 +63,77 @@ def _object(value: object) -> Mapping[str, object]:
     return cast("Mapping[str, object]", value) if isinstance(value, dict) else {}
 
 
-def _host_block(home: Path, host: str) -> Mapping[str, object] | None:
+def _config_file(home: Path) -> Mapping[str, object]:
     try:
         file = cast(
             "object", json.loads((home / "honcho.json").read_text(encoding="utf-8-sig"))
         )
     except (OSError, ValueError):
-        return None
-    block = _object(_object(file).get("hosts")).get(host)
+        return {}
+    return _object(file)
+
+
+def _host_block(file: Mapping[str, object], host: str) -> Mapping[str, object] | None:
+    """The host's block, or for a profile's empty or missing one, its legacy `hermes.<name>` block."""
+    hosts = _object(file.get("hosts"))
+    block = hosts.get(host)
+    if not block and host.startswith(f"{HOST}_"):
+        legacy = hosts.get(f"{HOST}.{host.removeprefix(f'{HOST}_')}")
+        if isinstance(legacy, dict):
+            return cast("Mapping[str, object]", legacy)
     return cast("Mapping[str, object]", block) if isinstance(block, dict) else None
 
 
-def _server(block: Mapping[str, object], env: Mapping[str, str]) -> str:
-    url = (
-        _text(block, "baseUrl")
-        or env.get("HONCHO_BASE_URL", "").strip()
+def _env_server(env: Mapping[str, str]) -> str | None:
+    return (
+        env.get("HONCHO_BASE_URL", "").strip()
         or env.get("HONCHO_URL", "").strip()
-        or CLOUD_URL
+        or None
     )
+
+
+def _env_key(env: Mapping[str, str]) -> str | None:
+    return env.get("HONCHO_API_KEY", "").strip() or None
+
+
+def _server(block: Mapping[str, object], env: Mapping[str, str]) -> str:
+    url = _text(block, "baseUrl") or _env_server(env) or CLOUD_URL
     return url.rstrip("/").removesuffix("/v3")
 
 
 def _profile(name: str, home: Path, env: Mapping[str, str]) -> _Profile | None:
-    host = _host_key(name, env)
-    block = _host_block(home, host)
-    if block is None:
+    """The profile's Honcho config: its host block, or its environment alone when it has none."""
+    file = _config_file(home)
+    host = _host_key(name, env, file)
+    found = _host_block(file, host)
+    if found is None and _env_server(env) is None and _env_key(env) is None:
         return None
+    block: Mapping[str, object] = found or {}
     return _Profile(
         name=name,
         home=home,
         base_url=_server(block, env),
         workspace=_text(block, "workspace") or host,
-        api_key=_text(block, "apiKey") or env.get("HONCHO_API_KEY", "").strip() or None,
+        api_key=_text(block, "apiKey") or _env_key(env),
         peer=_text(block, "peerName"),
     )
 
 
-def _profile_homes(env: Mapping[str, str]) -> list[tuple[str, Path]]:
+def _profile_homes(env: Mapping[str, str]) -> list[tuple[str, Path, Mapping[str, str]]]:
+    """Each profile's name, home and environment.
+
+    The backend runs as the default profile, so only that profile sees the process environment;
+    each profile's own `.env` overrides it.
+    """
     root = Path(env.get("HERMES_HOME") or Path.home() / ".hermes")
     profiles = root / "profiles"
     named = (
         sorted(p for p in profiles.iterdir() if p.is_dir()) if profiles.is_dir() else []
     )
-    return [(DEFAULT_PROFILE, root), *((p.name, p) for p in named)]
+    return [
+        (DEFAULT_PROFILE, root, {**env, **read_env_file(root)}),
+        *((p.name, p, read_env_file(p)) for p in named),
+    ]
 
 
 def _merge(profiles: list[_Profile]) -> Workspace:
@@ -123,14 +153,15 @@ def _merge(profiles: list[_Profile]) -> Workspace:
 
 
 def workspaces(env: Mapping[str, str]) -> list[Workspace]:
-    """Every distinct server and workspace a Hermes profile's Honcho config points at.
+    """Every distinct server and workspace a Hermes profile's Honcho config points at, given the
+    backend's process environment.
 
     Reads the files afresh on each call. The default profile comes first, then the named profiles
     by name; profiles sharing a server and workspace merge into one entry, in that order.
     """
     groups: dict[tuple[str, str], list[_Profile]] = {}
-    for name, home in _profile_homes(env):
-        profile = _profile(name, home, env)
+    for name, home, profile_env in _profile_homes(env):
+        profile = _profile(name, home, profile_env)
         if profile is not None:
             groups.setdefault((profile.base_url, profile.workspace), []).append(profile)
     return [_merge(group) for group in groups.values()]

@@ -57,7 +57,8 @@ The page is strictly read-only. It never writes to Honcho, never starts a dream 
 
 The plugin needs no setup of its own. On every request, it reads the Honcho config that Hermes' own Honcho plugin uses: each profile's `honcho.json`, at `$HERMES_HOME/honcho.json` for the default profile and at `$HERMES_HOME/profiles/<name>/honcho.json` for each named profile.
 
-- **Host block:** `hosts.<host>`, where `<host>` is `$HERMES_HONCHO_HOST` when it is set, else `hermes` for the default profile and `hermes_<profile>` for a named one. A profile without its host block is left out.
+- **Environment:** each profile's own `.env`, beside its `honcho.json`. The default profile also sees the backend's process environment, which its `.env` overrides; a named profile sees only its `.env`.
+- **Host block:** `hosts.<host>`, where `<host>` is the profile's `HERMES_HONCHO_HOST` when it is set, else the file's `defaultHost` (or `hermes`) for the default profile and `hermes_<profile>` for a named one. A named profile with an empty or missing block falls back to its legacy `hermes.<profile>` block. A profile with no block is left out, unless its environment sets `HONCHO_API_KEY`, `HONCHO_BASE_URL` or `HONCHO_URL`.
 - **Server:** the block's `baseUrl`, else `HONCHO_BASE_URL`, else `HONCHO_URL`, else `https://api.honcho.dev`. A trailing `/v3` is ignored.
 - **Key:** the block's `apiKey`, else `HONCHO_API_KEY`. With no key, requests go without auth, for a self-hosted Honcho with auth off.
 - **Workspace and peer:** the block's `workspace`, else the host name, and its `peerName` as the default peer.
