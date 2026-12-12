@@ -1,13 +1,11 @@
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@hermes/plugin-sdk'
 import type { ReactNode } from 'react'
 
-/** One choice in a picker: the value it stands for and the text it shows. */
 export interface Choice {
   readonly value: string
   readonly label: string
 }
 
-/** A labelled picker: its label, the picked value, the choices and what picking one does. */
 export interface PickerProps {
   readonly label: string
   readonly value: string | undefined
@@ -42,18 +40,14 @@ export function Picker({ label, value, choices, pick }: PickerProps): ReactNode 
   )
 }
 
-/** A filter's picker: the picked value, or undefined for all; its choices; and what picking does. */
 export interface FilterPickerProps {
   readonly label: string
   readonly value: string | undefined
-  /** The label of the choice that sets no filter, as "All sessions". */
   readonly allLabel: string
   readonly choices: readonly Choice[]
   readonly pick: (value: string | undefined) => void
 }
 
-// The select needs a string for every choice, so each value is tagged, and no value can pass for
-// the "all" choice
 const ALL_CHOICE = 'all'
 const tagged = (value: string): string => `=${value}`
 

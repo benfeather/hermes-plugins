@@ -14,8 +14,6 @@ const headings: readonly StyleRule[] = [
   ['h6', 'font-size:var(--portal-type-body-size,.875rem);line-height:1.25rem'],
 ]
 
-/** The Markdown renderer's rules: the text of Streamdown's default look, its tables, code blocks
- * and rules keeping Streamdown's own frames, and links that follow the Webapp's chat links. */
 export const markdownRules: readonly StyleRule[] = [
   [
     '.ui-markdown',

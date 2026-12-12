@@ -2,7 +2,6 @@ import type { StyleRule } from './styles.ts'
 
 const selected = 'var(--portal-surface-selected,var(--ui-row-active-background))'
 
-/** The row list's rules: rows that highlight on hover and when current, dimmed while a page loads. */
 export const rowListRules: readonly StyleRule[] = [
   ['.ui-rows', 'display:flex;flex-direction:column;gap:1px;margin:0;padding:0;list-style:none'],
   [

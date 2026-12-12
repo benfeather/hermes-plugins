@@ -1,6 +1,5 @@
 import type { StyleRule } from './styles.ts'
 
-/** The empty and placeholder states' rules: placeholder lines shaped like text, errors in red. */
 export const statesRules: readonly StyleRule[] = [
   ['.ui-status', 'margin:0;padding:1rem 0;color:var(--portal-text-danger,var(--ui-red))'],
   [

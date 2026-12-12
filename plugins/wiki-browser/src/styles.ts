@@ -2,9 +2,8 @@ import { uiStyles } from '@hermes-plugins/ui'
 
 const divider = '1px solid var(--portal-stroke-divider,var(--ui-stroke-secondary))'
 
-/** The page's own stylesheet, after the library's: the Webapp's compiled CSS holds only the utility
- * classes its own source uses. A rule that overrides a library rule carries the root class, as the
- * library's rules do, so it weighs as much and comes later. */
+/** The page's own stylesheet, after the library's. The Webapp's compiled CSS holds only the utility
+ * classes its own source uses. */
 export const wikiStyles = `
 ${uiStyles('.wiki-browser')}
 .wiki-browser{container-type:inline-size;display:flex;flex-direction:column;height:100%;min-height:0;font-size:var(--portal-type-body-size,.875rem);line-height:1.25rem}

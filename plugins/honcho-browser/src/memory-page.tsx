@@ -10,7 +10,6 @@ import { ScopeBar } from './scope-bar.tsx'
 import { useScope } from './scope.ts'
 import { TabBody } from './tab-body.tsx'
 
-/** Each tab's label in the tab bar. */
 const TAB_LABELS: Readonly<Record<Tab, string>> = {
   profile: 'Profile',
   sessions: 'Sessions',

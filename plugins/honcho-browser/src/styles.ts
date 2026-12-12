@@ -1,8 +1,6 @@
 import { uiStyles } from '@hermes-plugins/ui'
 
-/** The page's own stylesheet, after the library's. A rule that overrides a library rule on the same
- * element carries the root class, as the library's rules do, so it weighs as much and comes later.
- * Colours and type come only from the Webapp's `--portal-*` and `--ui-*` variables. */
+/** The page's own stylesheet, after the library's. */
 export const memoryStyles = `
 ${uiStyles('.honcho-browser')}
 .honcho-browser{display:flex;flex-direction:column;height:100%;min-height:0;color:var(--portal-text-primary,var(--ui-text-primary));font-size:var(--portal-type-body-size,.875rem)}

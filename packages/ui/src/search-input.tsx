@@ -1,7 +1,6 @@
 import { Input } from '@hermes/plugin-sdk'
 import type { ReactNode } from 'react'
 
-/** A search box's label and text, what typing does, and what Enter does, if anything. */
 export interface SearchInputProps {
   readonly label: string
   readonly placeholder: string

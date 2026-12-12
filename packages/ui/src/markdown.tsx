@@ -8,13 +8,11 @@ const scheme = /^[a-z][\d+.a-z-]*:/iu
 // Browsers drop whitespace and control characters from a URL before reading its scheme
 const ignoredInUrl = /[\s\p{Cc}]/gu
 
-/** A link in a Markdown document. */
 export interface MarkdownLinkProps {
   readonly href: string
   readonly children?: ReactNode
 }
 
-/** A Markdown document and how its relative links render. */
 export interface MarkdownProps {
   readonly children: string
   /** Renders a link with no scheme, such as a link to another note; by default, its text alone. */

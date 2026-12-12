@@ -1,14 +1,11 @@
 import type { KeyboardEvent, ReactNode } from 'react'
 
-/** One tab of a tab bar: the value it selects and its label. */
 export interface PageTab<T extends string> {
   readonly id: T
   readonly label: string
 }
 
-/** A tab bar's tabs, the selected one, and what selecting another does. */
 export interface PageTabsProps<T extends string> {
-  /** The tab list's accessible name. */
   readonly label: string
   readonly tabs: readonly PageTab<T>[]
   readonly value: T

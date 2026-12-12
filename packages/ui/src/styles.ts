@@ -13,7 +13,6 @@ import { topBarRules } from './top-bar-rules.ts'
  * `fallback` rule weighs nothing, so any of the Webapp's own rules for the same element wins. */
 export type StyleRule = readonly [selector: string, declarations: string, weight?: 'fallback']
 
-// One group per component module, in name order
 const ruleGroups: readonly (readonly StyleRule[])[] = [
   dateRangeRules,
   filterBarRules,

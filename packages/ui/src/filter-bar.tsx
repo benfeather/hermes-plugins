@@ -5,9 +5,7 @@ import { FilterToggle } from './icon-button.tsx'
 import { SearchInput } from './search-input.tsx'
 import { useStoredFlag } from './stored-flag.ts'
 
-/** A list's search text, the panel of its other filters, and what changing the text does. */
 export interface FilterBarProps {
-  /** The name of the filters as a whole, as "Session filters". */
   readonly label: string
   readonly searchLabel: string
   readonly placeholder: string
@@ -19,7 +17,6 @@ export interface FilterBarProps {
   readonly active: boolean
   /** The storage key of the panel's open state, which every bar under the same key shares. */
   readonly panelKey: string
-  /** The panel's filters. */
   readonly children: ReactNode
 }
 

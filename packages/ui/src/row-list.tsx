@@ -5,11 +5,9 @@ import { ErrorMessage, PlaceholderLines } from './states.tsx'
 
 const PLACEHOLDER_ROWS = 8
 
-/** Where a paged list stands: its items so far, its request, and how to fetch more. */
 export interface RowListState {
   /** The items of every page loaded so far, or undefined until the first page arrives. */
   readonly items: readonly unknown[] | undefined
-  /** Whether a page of the list is being fetched. */
   readonly loading: boolean
   /** The message of the request that failed, if one did. */
   readonly error: string | undefined
@@ -17,14 +15,11 @@ export interface RowListState {
   readonly loadMore: (() => void) | undefined
 }
 
-/** A paged list, the rows of its items, and what to say when it has none. */
 export interface RowListProps {
-  /** The list's accessible name, as "Sessions". */
   readonly label: string
   readonly list: RowListState
   /** The rows of the items, as `<li>` elements, shown once the first page arrives. */
   readonly children: ReactNode
-  /** The empty state's title. */
   readonly emptyTitle: string
 }
 

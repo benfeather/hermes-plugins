@@ -1,6 +1,5 @@
 import type { StyleRule } from './styles.ts'
 
-/** The sidebar layout's rules: a bounded sidebar and its divider, each part scrolling on its own. */
 export const sidebarLayoutRules: readonly StyleRule[] = [
   [
     '.ui-sidebar-layout',

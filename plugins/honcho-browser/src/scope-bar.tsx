@@ -2,7 +2,6 @@ import { Picker } from '@hermes-plugins/ui'
 import type { Choice } from '@hermes-plugins/ui'
 import type { ReactNode } from 'react'
 
-/** The workspace and peer every page is scoped to, and the choices for each. */
 export interface ScopeBarProps {
   readonly workspace: string | undefined
   readonly workspaces: readonly Choice[]

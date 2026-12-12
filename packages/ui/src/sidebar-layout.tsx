@@ -5,7 +5,6 @@ export interface SidebarLayoutProps {
   /** The sidebar's and the detail's accessible names. */
   readonly sidebar: string
   readonly detail: string
-  /** The sidebar's contents, then the detail. */
   readonly children: readonly [ReactNode, ReactNode]
 }
 

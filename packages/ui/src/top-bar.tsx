@@ -1,12 +1,8 @@
 import type { ReactNode } from 'react'
 
-/** What a page's top bar shows: its title, its tabs after it, and the controls at its end. */
 export interface TopBarProps {
-  /** The page's name, shown first as its heading. */
   readonly title: string
-  /** The page's tabs, after its title. */
   readonly tabs?: ReactNode
-  /** The controls at the bar's end. */
   readonly children?: ReactNode
 }
 

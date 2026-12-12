@@ -4,7 +4,6 @@ import type { ReactNode } from 'react'
 /** The storage key of the filter panels' open state, which every tab shares. */
 export const FILTERS_OPEN = 'honcho-browser:filters-open'
 
-/** Which of a row's peers the sidebar's peer is, the labels of both choices, and what picking does. */
 export interface DirectionPickerProps {
   /** `made` for the rows the peer made; otherwise those about the peer. */
   readonly direction: string | undefined

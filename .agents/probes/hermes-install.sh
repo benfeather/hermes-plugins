@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
 # hermes-install.sh REPO SUBDIR: runs `hermes plugins install file://REPO#SUBDIR` in a throwaway
-# Hermes container, as the user Hermes clones with, and lists what it installed. Further
-# arguments go to `hermes plugins install` (as --force, past the install scan).
+# Hermes container. Further arguments go to `hermes plugins install` (as --force, past the install scan).
 set -euo pipefail
 repo=$(realpath "$1")
 subdir=$2

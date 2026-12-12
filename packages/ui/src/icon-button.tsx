@@ -1,11 +1,9 @@
 import { Button, Codicon } from '@hermes/plugin-sdk'
 import type { ReactNode } from 'react'
 
-/** An icon button's glyph and name, what pressing it does, and what it shows beside the glyph. */
 export interface IconButtonProps {
   /** The codicon's name, as `refresh`. */
   readonly icon: string
-  /** The button's accessible name. */
   readonly label: string
   /** The tooltip, when it differs from the label. */
   readonly title?: string | undefined
@@ -14,7 +12,6 @@ export interface IconButtonProps {
   readonly expanded?: boolean | undefined
   /** The id of the region it shows and hides. */
   readonly controls?: string | undefined
-  /** A mark over the glyph, hidden from assistive technology. */
   readonly children?: ReactNode
 }
 
@@ -58,13 +55,11 @@ export function RefreshButton({ refresh }: { readonly refresh: () => void }): Re
   return <IconButton icon="refresh" label="Refresh" onClick={refresh} />
 }
 
-/** Whether a filter panel is open and holds a set filter, the panel's id, and what toggling does. */
 export interface FilterToggleProps {
   readonly open: boolean
   readonly toggle: (open: boolean) => void
   /** Whether a filter in the panel is set, which the toggle shows with a dot while it is closed. */
   readonly active: boolean
-  /** The panel's id. */
   readonly controls: string
 }
 

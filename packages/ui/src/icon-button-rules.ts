@@ -1,6 +1,5 @@
 import type { StyleRule } from './styles.ts'
 
-/** The icon buttons' rules: the filter toggle's dot sits on the glyph's top right. */
 export const iconButtonRules: readonly StyleRule[] = [
   ['.ui-icon-button', 'position:relative;flex:none'],
   [
