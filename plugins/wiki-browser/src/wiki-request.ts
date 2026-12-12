@@ -5,7 +5,6 @@ export type WikiResponse<T> = { readonly data: T } | { readonly error: string }
 
 interface Settled<T> {
   readonly path: string
-  readonly refresh: number
   readonly response: WikiResponse<T>
 }
 
@@ -14,12 +13,13 @@ function errorMessage(error: unknown): string {
 }
 
 /**
- * Fetches a path from the plugin's backend and parses it, again whenever `refresh` changes.
+ * Fetches a path from the plugin's backend and parses it, again whenever `refresh` changes. A
+ * refresh keeps the path's last response until the new one arrives, so the page keeps its content.
  * @param rest - The Webapp's fetch for the plugin's backend.
  * @param path - The path to fetch, or empty to fetch nothing.
  * @param refresh - A count the page bumps to fetch again.
  * @param parse - Checks the response's JSON and reads it, throwing when it is malformed.
- * @returns The parsed response or its error, or undefined while the request runs or with no path.
+ * @returns The path's latest response or its error, or undefined until its first one or with no path.
  */
 export function useWikiRequest<T>(
   rest: (path: string) => Promise<unknown>,
@@ -32,7 +32,7 @@ export function useWikiRequest<T>(
     if (!path) return undefined
     let current = true
     const settle = (response: WikiResponse<T>): void => {
-      if (current) setSettled({ path, refresh, response })
+      if (current) setSettled({ path, response })
     }
     void (async (): Promise<void> => {
       try {
@@ -44,6 +44,12 @@ export function useWikiRequest<T>(
     return () => {
       current = false
     }
-  }, [rest, path, refresh, parse])
-  return settled?.path === path && settled.refresh === refresh ? settled.response : undefined
+  }, [
+    rest,
+    path,
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- the page bumps it to fetch again
+    refresh,
+    parse,
+  ])
+  return settled?.path === path ? settled.response : undefined
 }

@@ -136,6 +136,40 @@ describe(WikiPage, () => {
     expect((await note()).textContent).toBe('The new plan.')
   })
 
+  it('keeps the listing, the note and the search on screen while a refresh loads', async () => {
+    const user = userEvent.setup()
+    const wiki = fakeWiki(vault)
+    let held: Promise<unknown> | undefined
+    const rest = async (path: string): Promise<unknown> => {
+      await held
+      return wiki.rest(path)
+    }
+    render(<WikiPage rest={rest} />)
+    expect((await note()).textContent).toMatch(/^Welcome\./u)
+    const search = await within(await files()).findByRole('searchbox', { name: 'Find a wiki file' })
+    await user.type(search, 'plan')
+    const { promise, resolve } = Promise.withResolvers<undefined>()
+    held = promise
+    wiki.notes.set('projects/Planning.md', 'More plans.')
+    await user.click(screen.getByRole('button', { name: 'Refresh' }))
+    expect(screen.getByRole('searchbox', { name: 'Find a wiki file' })).toBe(search)
+    expect(search).toHaveProperty('value', 'plan')
+    expect(within(await files()).getByRole('button', { name: 'projects/Plan.md' })).toBeInstanceOf(
+      HTMLElement,
+    )
+    expect((await note()).textContent).toMatch(/^Welcome\./u)
+    expect(document.querySelector('[aria-busy=true]')).toBeNull()
+    await act(async () => {
+      resolve(undefined)
+      await promise
+    })
+    expect(
+      await within(await files()).findByRole('button', { name: 'projects/Planning.md' }),
+    ).toBeInstanceOf(HTMLElement)
+    expect(screen.getByRole('searchbox', { name: 'Find a wiki file' })).toBe(search)
+    expect(search).toHaveProperty('value', 'plan')
+  })
+
   it("says why the vault or a note can't be read", async () => {
     const { unmount } = render(<WikiPage rest={fakeWiki({ 'index.md': 1 }).rest} />)
     expect((await screen.findByRole('alert')).textContent).toBe('The wiki sent a malformed note.')

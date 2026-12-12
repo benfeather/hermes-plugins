@@ -886,7 +886,7 @@ function useWikiRequest(rest, path, refresh, parse) {
     let current = true;
     const settle = (response) => {
       if (current)
-        setSettled({ path, refresh, response });
+        setSettled({ path, response });
     };
     (async () => {
       try {
@@ -898,8 +898,13 @@ function useWikiRequest(rest, path, refresh, parse) {
     return () => {
       current = false;
     };
-  }, [rest, path, refresh, parse]);
-  return settled?.path === path && settled.refresh === refresh ? settled.response : undefined;
+  }, [
+    rest,
+    path,
+    refresh,
+    parse
+  ]);
+  return settled?.path === path ? settled.response : undefined;
 }
 
 // plugins/wiki-browser/src/wiki-page.tsx
