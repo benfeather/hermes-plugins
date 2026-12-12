@@ -18,7 +18,7 @@ dev-stack/scripts/up.sh
 
 The script waits until the Webapp answers, then prints its URL. Sign in as `dev` with the password `dev`.
 
-Each plugin's Webapp page is off until you turn it on, once per browser: open **Settings > Plugins** and turn on the plugin. Hermes keeps that choice in the browser, not on the server.
+Each plugin's Webapp page is off until you turn it on, once per browser: open **Hermes Market › Installed** and turn on the plugin. Hermes keeps that choice in the browser, not on the server.
 
 Set `HERMES_PORT` or `HONCHO_PORT` to move either service to another port.
 
