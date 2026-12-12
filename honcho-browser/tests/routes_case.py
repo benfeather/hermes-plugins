@@ -19,6 +19,8 @@ from fastapi.responses import JSONResponse
 from honcho_browser import routes, titles
 from honcho_browser.routes import SessionsQuery
 
+# Honcho's peer message search, the one call that costs (an embedding per query)
+PAID_SEARCH = re.compile(r"/v3/workspaces/[^/]+/peers/[^/]+/search")
 # Every Honcho call the backend may make (the spec's allowlist, as far as the routes so far need it)
 ALLOWLIST = [
     ("POST", re.compile(r"/v3/workspaces/[^/]+/peers/list")),
@@ -33,6 +35,7 @@ ALLOWLIST = [
     ("GET", re.compile(r"/v3/workspaces/[^/]+/sessions/[^/]+/messages/[^/]+")),
     ("POST", re.compile(r"/v3/workspaces/[^/]+/dreams/list")),
     ("GET", re.compile(r"/v3/workspaces/[^/]+/dreams/[^/]+")),
+    ("POST", PAID_SEARCH),
     ("GET", re.compile(r"/v3/workspaces/[^/]+/peers/[^/]+/card")),
     ("POST", re.compile(r"/v3/workspaces/[^/]+/peers/[^/]+/representation")),
 ]

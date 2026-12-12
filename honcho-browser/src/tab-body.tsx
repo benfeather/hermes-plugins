@@ -1,23 +1,18 @@
-import { EmptyState } from '@hermes/plugin-sdk'
 import type { ReactNode } from 'react'
 
 import type { Backend } from './backend.ts'
 import { ConclusionsPage } from './conclusions-page.tsx'
 import { DreamsPage } from './dreams-page.tsx'
 import type { Go, MemoryLocation } from './location.ts'
-import { TAB_LABELS } from './page-tabs.tsx'
 import { ProfilePage } from './profile-page.tsx'
+import type { Scope } from './scope.ts'
+import { SearchPage } from './search-page.tsx'
 import { SessionsPage } from './sessions-page.tsx'
 
-/** The selected tab's dependencies: the backend, the scope, and the page's location. */
+/** The page's backend, its scope, where it is, and how to go elsewhere. */
 export interface TabBodyProps {
   readonly backend: Backend
-  /** The picked workspace and peer, or the message of the error that stopped picking them. */
-  readonly scope: {
-    readonly workspace: string | undefined
-    readonly peer: string | undefined
-    readonly error: string | undefined
-  }
+  readonly scope: Scope
   readonly location: MemoryLocation
   readonly go: Go
 }
@@ -46,10 +41,32 @@ function DreamsTab({ backend, scope, location, go }: TabBodyProps): ReactNode {
   )
 }
 
+// The Search tab, its rows opening their message on the Sessions tab
+function SearchTab({
+  backend,
+  scope,
+  location,
+  go,
+  openSession,
+}: TabBodyProps & { readonly openSession: (session: string, message: string) => void }): ReactNode {
+  return (
+    <SearchPage
+      backend={backend}
+      workspace={scope.workspace}
+      peer={scope.peer}
+      view={location.search}
+      change={(search, mode) => {
+        go({ ...location, workspace: scope.workspace, peer: scope.peer, search }, mode)
+      }}
+      openSession={openSession}
+    />
+  )
+}
+
 /**
- * The selected tab's page, wired to the location: each page's view and links change it.
- * @param props - The backend, the scope, and the location.
- * @returns The tab's page, or the scope's error.
+ * The selected tab's page, or the scope's error while the scope cannot be read.
+ * @param props - The backend, the scope, the location and how to go elsewhere.
+ * @returns The tab's page.
  */
 export function TabBody({ backend, scope, location, go }: TabBodyProps): ReactNode {
   if (scope.error !== undefined) {
@@ -59,18 +76,22 @@ export function TabBody({ backend, scope, location, go }: TabBodyProps): ReactNo
       </p>
     )
   }
+  const { workspace, peer } = scope
+  const openSession = (session: string, message: string): void => {
+    go({ ...location, workspace, peer, tab: 'sessions', sessions: { session, message } })
+  }
   if (location.tab === 'profile') {
-    return <ProfilePage backend={backend} workspace={scope.workspace} peer={scope.peer} />
+    return <ProfilePage backend={backend} workspace={workspace} peer={peer} />
   }
   if (location.tab === 'sessions') {
     return (
       <SessionsPage
         backend={backend}
-        workspace={scope.workspace}
-        peer={scope.peer}
+        workspace={workspace}
+        peer={peer}
         view={location.sessions}
         change={(sessions, mode) => {
-          go({ ...location, workspace: scope.workspace, peer: scope.peer, sessions }, mode)
+          go({ ...location, workspace, peer, sessions }, mode)
         }}
       />
     )
@@ -79,21 +100,13 @@ export function TabBody({ backend, scope, location, go }: TabBodyProps): ReactNo
     return (
       <ConclusionsPage
         backend={backend}
-        workspace={scope.workspace}
-        peer={scope.peer}
+        workspace={workspace}
+        peer={peer}
         view={location.conclusions}
         change={(conclusions, mode) => {
-          go({ ...location, workspace: scope.workspace, peer: scope.peer, conclusions }, mode)
+          go({ ...location, workspace, peer, conclusions }, mode)
         }}
-        openSession={(session, message) => {
-          go({
-            ...location,
-            workspace: scope.workspace,
-            peer: scope.peer,
-            tab: 'sessions',
-            sessions: { session, message },
-          })
-        }}
+        openSession={openSession}
       />
     )
   }
@@ -101,6 +114,12 @@ export function TabBody({ backend, scope, location, go }: TabBodyProps): ReactNo
     return <DreamsTab backend={backend} scope={scope} location={location} go={go} />
   }
   return (
-    <EmptyState title="Coming soon" description={`${TAB_LABELS[location.tab]} is not built yet.`} />
+    <SearchTab
+      backend={backend}
+      scope={scope}
+      location={location}
+      go={go}
+      openSession={openSession}
+    />
   )
 }

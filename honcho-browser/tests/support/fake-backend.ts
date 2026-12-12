@@ -208,6 +208,34 @@ function conclusionOf(workspace: FakeWorkspace, query: URLSearchParams): unknown
   }
 }
 
+// The peer's messages holding `q`, ignoring case, within the Search page's filters, as `/search`
+// gives them: a stand-in for Honcho's ranked search
+function searchOf(workspace: FakeWorkspace, query: URLSearchParams): unknown {
+  const { peer, q = '', session, scope, from, before, limit } = Object.fromEntries(query)
+  const sessions = allSessions(workspace).filter(
+    (found) => (unset(session) || found.id === session) && (unset(scope) || found.scope === scope),
+  )
+  const messages = sessions.flatMap((found) =>
+    (found.messages ?? [])
+      .filter(
+        (sent) =>
+          sent.peer === peer &&
+          sent.content.toLowerCase().includes(q.toLowerCase()) &&
+          (unset(from) || time(sent.createdAt) >= time(from)) &&
+          (unset(before) || time(sent.createdAt) < time(before)),
+      )
+      .map(({ id, peer: sender, content, createdAt }) => ({
+        id,
+        peer: sender,
+        content,
+        createdAt,
+        sessionId: found.id,
+        title: found.title ?? null,
+      })),
+  )
+  return { messages: messages.slice(0, Number(limit ?? 25)) }
+}
+
 function answer(workspace: FakeWorkspace, url: URL): unknown {
   const query = url.searchParams
   if (url.pathname === '/peers') {
@@ -230,6 +258,7 @@ function answer(workspace: FakeWorkspace, url: URL): unknown {
     return { dreams: shown, nextCursor }
   }
   if (url.pathname === '/dream') return dreamOf(workspace.dreams ?? [], query.get('id') ?? '')
+  if (url.pathname === '/search') return searchOf(workspace, query)
   if (url.pathname === '/profile') {
     const profile = workspace.profiles?.[query.get('peer') ?? '']
     return { card: profile?.card ?? [], representation: profile?.representation ?? '' }

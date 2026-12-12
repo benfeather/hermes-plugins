@@ -8,6 +8,7 @@ import {
   parsePeers,
   parseProfile,
   parseScopes,
+  parseSearchResults,
   parseSessionPage,
   parseSessions,
   parseSummaries,
@@ -19,6 +20,7 @@ import type {
   DreamDetail,
   DreamRow,
   Page,
+  SearchResult,
   Profile,
   SessionPage,
   SessionRow,
@@ -64,6 +66,23 @@ export interface Store {
   readonly refresh: () => void
 }
 
+/** The last request sent to a submitted route, and its response. */
+export interface Submitted<T> {
+  readonly path: string
+  /** The response to this path, or while it loads, to the submission before it. */
+  readonly response: BackendResponse<T> | undefined
+  readonly loading: boolean
+}
+
+/**
+ * A route that costs Honcho something per call, so it is fetched only when the user submits, and
+ * only its last response is kept: a refresh leaves it be.
+ */
+export interface Submission<T> {
+  readonly last: () => Submitted<T> | undefined
+  readonly submit: (path: string) => void
+}
+
 /** The page's backend: its store, and a resource for each route. */
 export interface Backend {
   readonly store: Store
@@ -81,6 +100,8 @@ export interface Backend {
   readonly dreams: Resource<Page<DreamRow>>
   /** A dream run with what it created and removed. */
   readonly dream: Resource<DreamDetail>
+  /** The Search page's last message search. */
+  readonly search: Submission<readonly SearchResult[]>
   /** A peer's own card and its representation. */
   readonly profile: Resource<Profile>
 }
@@ -139,16 +160,23 @@ function createStore(): MutableStore {
   }
 }
 
+async function fetched<T>(
+  rest: Rest,
+  path: string,
+  parse: (data: unknown) => T,
+): Promise<BackendResponse<T>> {
+  try {
+    return { data: parse(await rest(path)) }
+  } catch (error) {
+    return { error: errorMessage(error) }
+  }
+}
+
 function resource<T>(store: MutableStore, rest: Rest, parse: (data: unknown) => T): Resource<T> {
   const settled = new Map<string, { response: BackendResponse<T>; generation: number }>()
   const pending = new Map<string, number>()
   const load = async (path: string, generation: number): Promise<void> => {
-    let response: BackendResponse<T>
-    try {
-      response = { data: parse(await rest(path)) }
-    } catch (error) {
-      response = { error: errorMessage(error) }
-    }
+    const response = await fetched(rest, path, parse)
     if (pending.get(path) === generation) pending.delete(path)
     if (generation >= (settled.get(path)?.generation ?? -1)) {
       settled.set(path, { response, generation })
@@ -164,6 +192,29 @@ function resource<T>(store: MutableStore, rest: Rest, parse: (data: unknown) => 
       if (settled.get(path)?.generation === generation || pending.get(path) === generation) return
       pending.set(path, generation)
       void load(path, generation)
+    },
+  }
+}
+
+function submission<T>(
+  store: MutableStore,
+  rest: Rest,
+  parse: (data: unknown) => T,
+): Submission<T> {
+  let last: Submitted<T> | undefined
+  const load = async (sent: Submitted<T>): Promise<void> => {
+    const response = await fetched(rest, sent.path, parse)
+    // An answer to a submission since replaced is dropped
+    if (last !== sent) return
+    last = { path: sent.path, response, loading: false }
+    store.changed()
+  }
+  return {
+    last: () => last,
+    submit: (path) => {
+      last = { path, response: last?.response, loading: true }
+      store.changed()
+      void load(last)
     },
   }
 }
@@ -198,6 +249,7 @@ function createBackend(rest: Rest): Backend {
     conclusion: resource(store, rest, parseConclusionDetail),
     dreams: resource(store, rest, parseDreams),
     dream: resource(store, rest, parseDreamDetail),
+    search: submission(store, rest, parseSearchResults),
     profile: resource(store, rest, parseProfile),
   }
 }

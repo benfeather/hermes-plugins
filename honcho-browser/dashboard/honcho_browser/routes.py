@@ -17,6 +17,7 @@ from .config import Workspace, workspaces
 from .dreams import DreamsQuery, dreams
 from .dreams import detail as dream_detail
 from .honcho import PAGE_SIZE, Listing, created_between, list_all, list_page, segment
+from .message_search import MessageSearchQuery, search_messages
 from .profile import profile
 from .search import Search, find, scope_members
 from .session import detail, messages_page, summaries
@@ -221,6 +222,12 @@ def list_dreams(query: Annotated[DreamsQuery, Query()]) -> JSONResponse:
 def show_dream(workspace: str, id: str) -> JSONResponse:
     """A dream run with the conclusions it created, their premises, and those it removed."""
     return _json(dream_detail(_workspace(workspace), id))
+
+
+@router.get("/search")
+def find_messages(query: Annotated[MessageSearchQuery, Query()]) -> JSONResponse:
+    """The peer's messages that best match a submitted query, within the Search page's filters."""
+    return _json({"messages": search_messages(_workspace(query.workspace), query)})
 
 
 @router.get("/profile")

@@ -60,6 +60,21 @@ export interface DreamsView {
 
 const DREAMS_VIEW = ['direction', 'type', 'from', 'to', 'q', 'dream'] as const
 const DREAMS_PREFIX = 'dreams.'
+/** The Search page's query text and filters, each undefined when unset. */
+export interface SearchView {
+  /** The text in the search box, which is searched only once submitted. */
+  readonly q?: string | undefined
+  readonly session?: string | undefined
+  readonly scope?: string | undefined
+  /** The first and last days the messages were sent, as `YYYY-MM-DD`. */
+  readonly from?: string | undefined
+  readonly to?: string | undefined
+  /** How many results to ask for: 10, 25, 50 or 100. */
+  readonly limit?: string | undefined
+}
+
+const SEARCH_VIEW = ['q', 'session', 'scope', 'from', 'to', 'limit'] as const
+const SEARCH_PREFIX = 'search.'
 
 /** What the page shows, as its URL holds it. A pick left out falls back to its default. */
 export interface MemoryLocation {
@@ -69,6 +84,7 @@ export interface MemoryLocation {
   readonly sessions: SessionsView
   readonly conclusions: ConclusionsView
   readonly dreams: DreamsView
+  readonly search: SearchView
 }
 
 // Where the last view is kept, for a load whose URL holds none: the Webapp sends a reload of a
@@ -116,6 +132,7 @@ function parse(query: string): MemoryLocation {
     sessions: viewOf(params, SESSIONS_VIEW, ''),
     conclusions: viewOf(params, CONCLUSIONS_VIEW, CONCLUSIONS_PREFIX),
     dreams: viewOf(params, DREAMS_VIEW, DREAMS_PREFIX),
+    search: viewOf(params, SEARCH_VIEW, SEARCH_PREFIX),
   }
 }
 
@@ -127,6 +144,7 @@ function viewQuery(location: MemoryLocation): string {
   setView(params, location.sessions, SESSIONS_VIEW, '')
   setView(params, location.conclusions, CONCLUSIONS_VIEW, CONCLUSIONS_PREFIX)
   setView(params, location.dreams, DREAMS_VIEW, DREAMS_PREFIX)
+  setView(params, location.search, SEARCH_VIEW, SEARCH_PREFIX)
   return params.toString()
 }
 

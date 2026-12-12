@@ -8,12 +8,14 @@ from fastapi.routing import APIRoute
 from honcho_browser import routes
 from honcho_browser.conclusions import ConclusionsQuery
 from honcho_browser.dreams import DreamsQuery
+from honcho_browser.message_search import MessageSearchQuery
 from honcho_browser.routes import SessionsQuery
 from routes_case import (
     ALLOWLIST,
     DETAIL_CALLS,
     LAPTOP_SESSIONS,
     LISBON,
+    PAID_SEARCH,
     PEERS,
     SAM_SESSIONS,
     SESSION_LIST,
@@ -332,6 +334,17 @@ class RoutesTest(RoutesCase):
                 ),
             ),
             "/dream": lambda: routes.show_dream(key, "d1"),
+            "/search": lambda: routes.find_messages(
+                MessageSearchQuery(
+                    workspace=key,
+                    peer="sam",
+                    q="s",
+                    scope="sam-laptop",
+                    limit=10,
+                    start=datetime(2026, 1, 1, tzinfo=UTC),
+                    before=datetime(2027, 1, 1, tzinfo=UTC),
+                )
+            ),
             "/profile": lambda: routes.show_profile(key, "sam"),
         }
         dreams = DreamsQuery(
@@ -357,6 +370,10 @@ class RoutesTest(RoutesCase):
             200,
             {"id": "d1", "created": [], "removed": []},
         )
+        self.honcho.answers[("POST", "/v3/workspaces/shared/peers/sam/search")] = (
+            200,
+            [],
+        )
         made = {"created_at": "2026-12-05T01:50:40Z", "observer_id": "hermes"}
         self.honcho.answers[("GET", "/v3/workspaces/shared/conclusions/derived")] = (
             200,
@@ -375,9 +392,15 @@ class RoutesTest(RoutesCase):
         )
         paths = {r.path for r in routes.router.routes if isinstance(r, APIRoute)}
         self.assertEqual(paths, set(calls), "every route is called below")
+        searched: list[str] = []
         with self.environment():
-            for call in calls.values():
+            for path, call in calls.items():
+                before = len(self.honcho.requests)
                 _ = call()
+                new = self.honcho.requests[before:]
+                if any(PAID_SEARCH.fullmatch(r.path) for r in new):
+                    searched.append(path)
+        self.assertEqual(searched, ["/search"], "only /search runs the paid search")
         self.assertTrue(self.honcho.requests)
         for request in self.honcho.requests:
             allowed = any(

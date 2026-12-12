@@ -5,9 +5,9 @@ import { backendFor } from './backend.ts'
 import type { Rest } from './backend.ts'
 import { useMemoryLocation } from './location.ts'
 import { PageTabs, TAB_LABELS } from './page-tabs.tsx'
-import { TabBody } from './tab-body.tsx'
 import { ScopeBar } from './scope-bar.tsx'
 import { useScope } from './scope.ts'
+import { TabBody } from './tab-body.tsx'
 
 /** The page's one dependency: the Webapp's fetch for the plugin's backend. */
 export interface MemoryPageProps {
