@@ -1,16 +1,16 @@
 import type { StyleRule } from './styles.ts'
 
-/** The top bar's rules: a divider below it, and its controls wrapping under its start when narrow. */
+/** The top bar's rules: one height on every page, a divider below it, and its controls wrapping
+ * under its title and tabs when narrow. */
 export const topBarRules: readonly StyleRule[] = [
+  // The min-height is the controls' row, a 2.25rem picker padded .5rem each side, plus the divider
   [
     '.ui-top-bar',
-    'display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:0 1rem;min-height:3.5rem;padding:0 1rem;border-bottom:1px solid var(--portal-stroke-divider,var(--ui-stroke-secondary))',
+    'display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:0 1rem;min-height:calc(3.25rem + 1px);padding:0 1rem;border-bottom:1px solid var(--portal-stroke-divider,var(--ui-stroke-secondary))',
   ],
   ['.ui-top-bar-start', 'display:flex;align-items:center;gap:1.5rem'],
-  [
-    '.ui-top-bar-title',
-    'margin:0;color:var(--portal-text-primary,var(--ui-text-primary));font-size:var(--portal-type-body-size,inherit);font-weight:var(--portal-weight-semibold,600);white-space:nowrap',
-  ],
+  // The Webapp types a page's h1 as its display title, so the title takes only its spacing here
+  ['.ui-top-bar-title', 'margin:0;white-space:nowrap'],
   // The bar draws the divider, so tabs in it draw none of their own
   ['.ui-top-bar .portal-page-tabs', 'border-bottom:0'],
   [

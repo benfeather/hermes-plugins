@@ -188,13 +188,10 @@ var statesRules = [
 var topBarRules = [
   [
     ".ui-top-bar",
-    "display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:0 1rem;min-height:3.5rem;padding:0 1rem;border-bottom:1px solid var(--portal-stroke-divider,var(--ui-stroke-secondary))"
+    "display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:0 1rem;min-height:calc(3.25rem + 1px);padding:0 1rem;border-bottom:1px solid var(--portal-stroke-divider,var(--ui-stroke-secondary))"
   ],
   [".ui-top-bar-start", "display:flex;align-items:center;gap:1.5rem"],
-  [
-    ".ui-top-bar-title",
-    "margin:0;color:var(--portal-text-primary,var(--ui-text-primary));font-size:var(--portal-type-body-size,inherit);font-weight:var(--portal-weight-semibold,600);white-space:nowrap"
-  ],
+  [".ui-top-bar-title", "margin:0;white-space:nowrap"],
   [".ui-top-bar .portal-page-tabs", "border-bottom:0"],
   [
     ".ui-top-bar-controls",
