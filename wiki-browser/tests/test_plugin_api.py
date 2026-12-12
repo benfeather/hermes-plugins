@@ -99,13 +99,42 @@ class PluginApiTest(unittest.TestCase):
                     _ = api.read_file(path)
                 self.assertEqual(raised.exception.status_code, 404)
 
-    def test_reports_a_missing_checkout_as_unavailable(self) -> None:
-        with (
-            self.environment(WIKI_PATH=str(self.home / "missing")),
-            self.assertRaises(HTTPException) as raised,
-        ):
-            _ = api.list_files()
-        self.assertEqual(raised.exception.status_code, 503)
+    def setup(self, wiki: Path) -> dict[str, object]:
+        with self.environment(WIKI_PATH=str(wiki)):
+            response = body(api.list_files())
+        self.assertNotIn("files", response)
+        setup = cast("dict[str, object]", response["setup"])
+        self.assertEqual(setup["path"], str(wiki))
+        return setup
+
+    def test_explains_how_to_set_up_a_missing_wiki(self) -> None:
+        missing = self.home / "no such wiki"
+        setup = self.setup(missing)
+        self.assertEqual(setup["state"], "missing")
+        self.assertIn("git clone <your wiki's URL> '" + str(missing) + "'", str(setup))
+        self.assertIn("WIKI_PATH", str(setup))
+
+    def test_names_the_home_wiki_when_wiki_path_is_unset(self) -> None:
+        home = self.home / "elsewhere"
+        with self.environment(HOME=str(home)):
+            setup = cast("dict[str, object]", body(api.list_files())["setup"])
+        self.assertEqual(setup["path"], str(home / "wiki"))
+
+    def test_explains_that_the_wiki_must_be_a_git_checkout(self) -> None:
+        folder = self.home / "plain folder"
+        folder.mkdir(exist_ok=True)
+        self.assertEqual(self.setup(folder)["state"], "not-git")
+
+    def test_explains_how_to_commit_the_first_notes(self) -> None:
+        empty = self.home / "empty"
+        if not empty.exists():
+            _ = subprocess.run(["git", "init", "--quiet", str(empty)], check=True)
+        self.assertEqual(self.setup(empty)["state"], "no-commits")
+
+    def test_reports_a_git_failure_with_the_path(self) -> None:
+        broken = self.home / "broken"
+        (broken / ".git").mkdir(parents=True, exist_ok=True)
+        self.assertEqual(self.setup(broken)["state"], "git-error")
 
 
 if __name__ == "__main__":
