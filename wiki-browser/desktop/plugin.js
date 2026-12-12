@@ -7,6 +7,12 @@ var wikiStyles = `
 .wiki-browser-header{display:flex;align-items:center;justify-content:space-between;gap:.5rem;padding:.5rem 1rem;border-bottom:1px solid var(--ui-stroke-secondary)}
 .wiki-browser-title{margin:0;font-size:1rem;line-height:1.5rem;font-weight:600}
 .wiki-browser-status{margin:0;padding:1rem}
+.wiki-browser-setup{align-self:center;width:100%;max-width:40rem;margin-block:auto;padding:2rem 1rem;overflow:auto}
+.wiki-browser-setup-title{margin:0 0 .25rem;font-size:1rem;line-height:1.5rem;font-weight:600}
+.wiki-browser-setup-path{overflow-wrap:anywhere;color:var(--ui-text-secondary)}
+.wiki-browser-setup-steps{display:flex;flex-direction:column;gap:.75rem;margin:1rem 0 0;padding-left:1.25rem;color:var(--ui-text-secondary)}
+.wiki-browser-setup-text{margin:0}
+.wiki-browser-setup-command{margin:.375rem 0 0;padding:.5rem .75rem;border:1px solid var(--ui-stroke-secondary);border-radius:.25rem;background:var(--ui-row-hover-background);color:var(--ui-text-primary);font-size:.8125rem;white-space:pre-wrap;overflow-wrap:anywhere;user-select:all}
 .wiki-browser-body{display:grid;flex:1;min-height:0;grid-template-rows:auto minmax(0,1fr)}
 .wiki-browser-files{display:flex;flex-direction:column;gap:.5rem;max-height:16rem;overflow:auto;padding:.75rem;border-bottom:1px solid var(--ui-stroke-secondary)}
 .wiki-browser-list{margin:0;padding:0;list-style:none}
@@ -33,15 +39,28 @@ var wikiStyles = `
 import { useState as useState3 } from "react";
 
 // wiki-browser/src/api.ts
-function parseFiles(data) {
-  const files = typeof data === "object" && data !== null && "files" in data ? data.files : undefined;
+function isRecord(data) {
+  return typeof data === "object" && data !== null;
+}
+function isStep(step) {
+  return isRecord(step) && typeof step["text"] === "string" && (step["command"] === undefined || typeof step["command"] === "string");
+}
+function isSetup(setup) {
+  return isRecord(setup) && typeof setup["title"] === "string" && typeof setup["path"] === "string" && Array.isArray(setup["steps"]) && setup["steps"].every(isStep);
+}
+function parseListing(data) {
+  if (isRecord(data) && isSetup(data["setup"])) {
+    const { title, path, steps } = data["setup"];
+    return { setup: { title, path, steps } };
+  }
+  const files = isRecord(data) ? data["files"] : undefined;
   if (!Array.isArray(files) || !files.every((file) => typeof file === "string")) {
     throw new TypeError("The wiki sent a malformed file list.");
   }
-  return files;
+  return { files };
 }
 function parseNote(data) {
-  const markdown = typeof data === "object" && data !== null && "markdown" in data ? data.markdown : undefined;
+  const markdown = isRecord(data) ? data["markdown"] : undefined;
   if (typeof markdown !== "string")
     throw new TypeError("The wiki sent a malformed note.");
   return markdown;
@@ -364,6 +383,51 @@ function NoteView({ note, selected, files, openNote }) {
   });
 }
 
+// wiki-browser/src/setup-notice.tsx
+import { useId } from "react";
+import { jsx as jsx4, jsxs as jsxs3 } from "react/jsx-runtime";
+function SetupNotice({ setup }) {
+  const title = useId();
+  return /* @__PURE__ */ jsxs3("section", {
+    "aria-labelledby": title,
+    className: "wiki-browser-setup",
+    children: [
+      /* @__PURE__ */ jsx4("h2", {
+        id: title,
+        className: "wiki-browser-setup-title",
+        children: setup.title
+      }),
+      /* @__PURE__ */ jsxs3("p", {
+        className: "wiki-browser-muted",
+        children: [
+          "Wiki path: ",
+          /* @__PURE__ */ jsx4("code", {
+            className: "wiki-browser-setup-path",
+            children: setup.path
+          })
+        ]
+      }),
+      /* @__PURE__ */ jsx4("ol", {
+        className: "wiki-browser-setup-steps",
+        children: setup.steps.map((step) => /* @__PURE__ */ jsxs3("li", {
+          children: [
+            /* @__PURE__ */ jsx4("p", {
+              className: "wiki-browser-setup-text",
+              children: step.text
+            }),
+            step.command === undefined ? undefined : /* @__PURE__ */ jsx4("pre", {
+              className: "wiki-browser-setup-command",
+              children: /* @__PURE__ */ jsx4("code", {
+                children: step.command
+              })
+            })
+          ]
+        }, step.text))
+      })
+    ]
+  });
+}
+
 // wiki-browser/src/wiki-request.ts
 import { useEffect, useState as useState2 } from "react";
 function errorMessage(error) {
@@ -394,7 +458,7 @@ function useWikiRequest(rest, path, refresh, parse) {
 }
 
 // wiki-browser/src/wiki-page.tsx
-import { jsx as jsx4, jsxs as jsxs3 } from "react/jsx-runtime";
+import { jsx as jsx5, jsxs as jsxs4 } from "react/jsx-runtime";
 function folderOf(path) {
   return path.slice(0, path.lastIndexOf("/") + 1);
 }
@@ -408,13 +472,13 @@ function notePath(selected) {
 }
 function ListingStatus({ listing }) {
   if (listing !== undefined && "error" in listing) {
-    return /* @__PURE__ */ jsx4("p", {
+    return /* @__PURE__ */ jsx5("p", {
       role: "alert",
       className: "wiki-browser-status",
       children: listing.error
     });
   }
-  return /* @__PURE__ */ jsx4("p", {
+  return /* @__PURE__ */ jsx5("p", {
     role: "status",
     className: "wiki-browser-status",
     children: "Loading wiki…"
@@ -433,17 +497,17 @@ function Vault({ rest, files, refresh, navigation }) {
   const { selection, folder, setFolder, openNote } = navigation;
   const selected = chooseNote(selection, files);
   const note = useWikiRequest(rest, notePath(selected), refresh, parseNote);
-  return /* @__PURE__ */ jsxs3("div", {
+  return /* @__PURE__ */ jsxs4("div", {
     className: "wiki-browser-body",
     children: [
-      /* @__PURE__ */ jsx4(FileBrowser, {
+      /* @__PURE__ */ jsx5(FileBrowser, {
         files,
         selected,
         select: openNote,
         folder,
         setFolder
       }),
-      /* @__PURE__ */ jsx4(NoteView, {
+      /* @__PURE__ */ jsx5(NoteView, {
         note,
         selected,
         files,
@@ -452,21 +516,37 @@ function Vault({ rest, files, refresh, navigation }) {
     ]
   });
 }
+function Listing({ rest, listing, refresh, navigation }) {
+  if (listing === undefined || "error" in listing)
+    return /* @__PURE__ */ jsx5(ListingStatus, {
+      listing
+    });
+  if ("setup" in listing.data)
+    return /* @__PURE__ */ jsx5(SetupNotice, {
+      setup: listing.data.setup
+    });
+  return /* @__PURE__ */ jsx5(Vault, {
+    rest,
+    files: listing.data.files,
+    refresh,
+    navigation
+  });
+}
 function WikiPage({ rest }) {
   const [refresh, setRefresh] = useState3(0);
-  const listing = useWikiRequest(rest, "/files", refresh, parseFiles);
+  const listing = useWikiRequest(rest, "/files", refresh, parseListing);
   const navigation = useNavigation();
-  return /* @__PURE__ */ jsxs3("section", {
+  return /* @__PURE__ */ jsxs4("section", {
     className: "wiki-browser",
     children: [
-      /* @__PURE__ */ jsxs3("header", {
+      /* @__PURE__ */ jsxs4("header", {
         className: "wiki-browser-header",
         children: [
-          /* @__PURE__ */ jsx4("h1", {
+          /* @__PURE__ */ jsx5("h1", {
             className: "wiki-browser-title",
             children: "Wiki"
           }),
-          /* @__PURE__ */ jsx4("button", {
+          /* @__PURE__ */ jsx5("button", {
             type: "button",
             className: "wiki-browser-control",
             onClick: () => {
@@ -476,20 +556,18 @@ function WikiPage({ rest }) {
           })
         ]
       }),
-      listing !== undefined && "data" in listing ? /* @__PURE__ */ jsx4(Vault, {
+      /* @__PURE__ */ jsx5(Listing, {
         rest,
-        files: listing.data,
+        listing,
         refresh,
         navigation
-      }) : /* @__PURE__ */ jsx4(ListingStatus, {
-        listing
       })
     ]
   });
 }
 
 // wiki-browser/src/plugin.tsx
-import { jsx as jsx5 } from "react/jsx-runtime";
+import { jsx as jsx6 } from "react/jsx-runtime";
 var path = "/wiki";
 var plugin = {
   id: "wiki-browser",
@@ -503,7 +581,7 @@ var plugin = {
       style.remove();
     });
     ctx.registerMany([
-      { id: "page", area: ROUTES_AREA, data: { path }, render: () => /* @__PURE__ */ jsx5(WikiPage, {
+      { id: "page", area: ROUTES_AREA, data: { path }, render: () => /* @__PURE__ */ jsx6(WikiPage, {
         rest: ctx.rest
       }) },
       { id: "nav", area: SIDEBAR_NAV_AREA, data: { path, label: "Wiki", codicon: "book" } }

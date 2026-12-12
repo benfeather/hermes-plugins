@@ -8,6 +8,8 @@ Plugins for the [Hermes agent](https://github.com/NousResearch/hermes-agent).
 
 The plugin finds the wiki the way Hermes' `llm-wiki` skill does: at `$WIKI_PATH`, or at `~/wiki` when `WIKI_PATH` is unset. Set `WIKI_PATH` in `$HERMES_HOME/.env` to point it elsewhere.
 
+When there is no wiki to show, the page explains how to set one up instead. It names the path it looked at, and the fix for each case: no folder at the path, a folder that is not a Git repository, a repository with no commits, or a Git failure.
+
 The plugin has two halves:
 
 - `dashboard/`: the backend, which serves `/api/plugins/wiki-browser/files` and `/api/plugins/wiki-browser/file?path=<note>`.

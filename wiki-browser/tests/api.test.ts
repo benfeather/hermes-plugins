@@ -1,11 +1,33 @@
 import { describe, expect, it } from 'vitest'
 
-import { parseFiles, parseNote } from '../src/api.ts'
+import { parseListing, parseNote } from '../src/api.ts'
 
-describe(parseFiles, () => {
-  it('reads the file list and rejects a malformed one', () => {
-    expect(parseFiles({ files: ['index.md'] })).toStrictEqual(['index.md'])
-    for (const data of [null, {}, { files: [1] }]) expect(() => parseFiles(data)).toThrow(TypeError)
+const setup = {
+  title: 'No wiki found',
+  path: '/root/wiki',
+  steps: [
+    { text: 'Clone your wiki there:', command: 'git clone <url> /root/wiki' },
+    { text: 'Or not.' },
+  ],
+}
+
+describe(parseListing, () => {
+  it('reads the file list, or how to set the wiki up', () => {
+    expect(parseListing({ files: ['index.md'] })).toStrictEqual({ files: ['index.md'] })
+    expect(parseListing({ setup })).toStrictEqual({ setup })
+  })
+
+  it('rejects a malformed listing', () => {
+    for (const data of [
+      null,
+      {},
+      { files: [1] },
+      { setup: { ...setup, path: 1 } },
+      { setup: { ...setup, steps: [{ command: 'git init' }] } },
+      { setup: { ...setup, steps: [{ text: 'Run:', command: 1 }] } },
+    ]) {
+      expect(() => parseListing(data)).toThrow(TypeError)
+    }
   })
 })
 
