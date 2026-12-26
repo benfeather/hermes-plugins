@@ -1,0 +1,6 @@
+from typing import Protocol
+
+class _TTSProvider(Protocol):
+    def list_voices(self) -> list[dict[str, str]]: ...
+
+def _lookup_plugin_provider(key: str) -> _TTSProvider | None: ...
