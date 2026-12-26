@@ -4,6 +4,7 @@ from fastapi import APIRouter, HTTPException
 from fastapi.responses import FileResponse
 from pydantic import BaseModel
 
+from .clip_routes import router as clip_router
 from .companion_routes import router as companion_router
 from .defaults import AVATAR, clip_file
 from .sessions import current_session, set_current_session
@@ -17,6 +18,7 @@ router = APIRouter()
 router.include_router(companion_router)
 router.include_router(speech_router)
 router.include_router(speech_settings_router)
+router.include_router(clip_router)
 
 
 class CurrentSession(BaseModel):

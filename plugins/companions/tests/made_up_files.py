@@ -38,3 +38,23 @@ def vrm0(
     """A VRM 0.x file with those bones."""
     humanoid = {"humanBones": [{"bone": bone, "node": node} for bone in bones]}
     return glb({"extensions": {"VRM": {"meta": meta or {}, "humanoid": humanoid}}})
+
+
+def vrma(
+    channel: Mapping[str, object] | None = None,
+    spec_version: str | None = "1.0",
+    animations: int = 1,
+    name: str = "",
+) -> BytesIO:
+    """A VRM animation whose one channel turns the head, or targets what it is given."""
+    target = {"node": 0, "path": "rotation"} if channel is None else channel
+    humanoid = {"humanBones": {"head": {"node": 0}}}
+    clip = {"specVersion": spec_version, "humanoid": humanoid}
+    return glb(
+        {
+            "asset": {"generator": name},
+            "extensionsUsed": ["VRMC_vrm_animation"],
+            "extensions": {"VRMC_vrm_animation": clip},
+            "animations": [{"channels": [{"target": target}]}] * animations,
+        }
+    )
