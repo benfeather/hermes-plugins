@@ -15,6 +15,7 @@ export interface Piece {
 // Neighbours further apart than this share of the usual gap are two locks, not one sheet
 const WIDEST_GAP = 2.5
 const LEAST_GAP = 0.05
+const SAME_PLACE = 0.005
 
 const placeOf = (object: Object3D | undefined): Vector3 =>
   object?.getWorldPosition(new Vector3()) ?? new Vector3()
@@ -66,9 +67,28 @@ function split(chains: readonly Object3D[][]): Object3D[][][] {
   return sheets
 }
 
-function kindOf(chain: readonly Object3D[], anchor: Object3D, head: Object3D | null): Piece['kind'] {
+interface Joints {
+  readonly head: Object3D | null
+  readonly hips: Object3D | null
+}
+
+// VRoid rigs a skirt's layers as chains in the same place. Linked to each other they have no length to
+// keep, and shake, so each layer is a ring of its own
+function layersOf(chains: readonly Object3D[][]): Object3D[][][] {
+  const layers: Object3D[][][] = []
+  for (const chain of chains) {
+    const at = placeOf(chain[0])
+    const free = layers.find((layer) => layer.every(([root]) => placeOf(root).distanceTo(at) > SAME_PLACE))
+    if (free) free.push(chain)
+    else layers.push([chain])
+  }
+  return layers
+}
+
+function kindOf(chain: readonly Object3D[], anchor: Object3D, { head, hips }: Joints): Piece['kind'] {
   const [root] = chain
-  if (/skirt/iu.test(root?.name ?? '')) return 'skirt'
+  // Boot cuffs are named skirts too, but hang from the lower legs
+  if (/skirt/iu.test(root?.name ?? '') && anchor === hips) return 'skirt'
   // `aho` are the loose hairs that stand off the rest
   if (anchor !== head || /aho|ear/iu.test(root?.name ?? '')) return 'strands'
   const behind = placeOf(chain.at(-1)).z < placeOf(head).z - 0.01
@@ -80,11 +100,15 @@ function kindOf(chain: readonly Object3D[], anchor: Object3D, head: Object3D | n
  * as strands.
  */
 export function piecesOf(vrm: VRM): Piece[] {
-  const head = vrm.humanoid.getRawBoneNode('head')
+  const node = (name: 'head' | 'hips' | 'leftUpperLeg' | 'rightUpperLeg'): Object3D | null => vrm.humanoid.getRawBoneNode(name)
+  const [head, hips] = [node('head'), node('hips')]
+  const thighs = new Set([node('leftUpperLeg'), node('rightUpperLeg')])
   const groups = new Map<string, { kind: Piece['kind']; anchor: Object3D; chains: Object3D[][] }>()
   for (const chain of chainsOf(vrm)) {
-    const anchor = anchorOf(vrm, chain[0] ?? vrm.scene)
-    const kind = kindOf(chain, anchor, head)
+    const nearest = anchorOf(vrm, chain[0] ?? vrm.scene)
+    // VRoid hangs a skirt's sides from the thighs, but it is one skirt, round the hips
+    const anchor = thighs.has(nearest) && hips ? hips : nearest
+    const kind = kindOf(chain, anchor, { head, hips })
     // Locks of one layer of hair share a parent bone where the maker rigged layers
     const layer = kind === 'back hair' ? chain[0]?.parent?.uuid : ''
     const key = [kind, anchor.uuid, layer].join()
@@ -95,6 +119,7 @@ export function piecesOf(vrm: VRM): Piece[] {
   return [...groups.values()].flatMap(({ kind, anchor, chains }): Piece[] => {
     const centre = kind === 'back hair' ? placeOf(head ?? undefined) : middle(chains)
     const ordered = chains.toSorted((a, b) => heading(placeOf(a[0]), centre) - heading(placeOf(b[0]), centre))
+    if (kind === 'skirt') return layersOf(ordered).map((layer) => ({ kind, anchor, chains: layer }))
     if (kind !== 'back hair') return [{ kind, anchor, chains: ordered }]
     return split(ordered).map((sheet) => ({ kind, anchor, chains: sheet }))
   })

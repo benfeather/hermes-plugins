@@ -22,6 +22,8 @@ export interface Avatar {
   readonly vrm: VRM
   readonly body: Body
   readonly counts: Counts
+  /** The variant's own simulation, for checks that hold the body still. */
+  readonly motion: Motion
   readonly play: (clip: string) => void
   readonly update: (delta: number, watcher: Vector3) => void
   /** Plays the last seconds before a moment, unseen, so hair and cloth are in motion when shown. */
@@ -94,6 +96,7 @@ export async function loadAvatar(
     vrm,
     body,
     counts: motion.counts,
+    motion,
     spent,
     update,
     play: (clip) => {

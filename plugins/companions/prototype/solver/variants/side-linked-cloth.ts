@@ -1,5 +1,6 @@
 import type { VRM } from '@pixiv/three-vrm'
 import { Line3, Matrix4, Quaternion, Vector3 } from 'three'
+import { tuneCloth } from 'smooth-physics'
 import { createThreeCloth } from 'smooth-physics/three'
 import type { ThreeClothSpec, ThreeColliderSpec } from 'smooth-physics/three'
 
@@ -97,10 +98,11 @@ function collidersFor(piece: Piece, capsules: readonly Capsule[]): ThreeCollider
         shape: 'capsule',
         radius: near,
         endRadius: far,
-        // Its length counts both end caps, and it starts where the first cap does
+        // Its length counts both end caps
         length: span + near + far,
-        center: [0, -near, 0],
+        // Its first cap is centred on the object, and the rest runs down the axis unless reversed
         align: 'start',
+        reverse: true,
       },
     ]
   })
@@ -118,7 +120,12 @@ export function sideLinkedCloth(vrm: VRM, air: Air): Motion {
   const capsules = fitCapsules(vrm)
   const pieces = piecesOf(vrm).filter(({ chains }) => !chains.some(([root]) => root && fleshBones.has(root)))
   // What is left in the manager is the flesh, which the plugin's module goes on moving
-  for (const joint of springs.joints) if (!fleshBones.has(joint.bone)) springs.deleteJoint(joint)
+  for (const joint of springs.joints) {
+    if (fleshBones.has(joint.bone)) continue
+    springs.deleteJoint(joint)
+    // three-vrm turns this off for its joints, and the cloth writes a bone's place and turn, not its matrix
+    joint.bone.matrixAutoUpdate = true
+  }
   const body = createSecondaryMotion(vrm, air.wind)
 
   const colliders: ThreeColliderSpec[] = []
@@ -151,8 +158,8 @@ export function sideLinkedCloth(vrm: VRM, air: Air): Motion {
       const { mesh, positions, velocities, axes } = simulation
       for (let particle = 0; particle < simulation.particleCount; particle += 1) {
         if ((mesh.parentIndices[particle] ?? -1) < 0) continue
-        // The solver counts z the other way
-        at.set(positions[particle * 3] ?? 0, positions[particle * 3 + 1] ?? 0, -(positions[particle * 3 + 2] ?? 0))
+        // The solver counts x the other way
+        at.set(-(positions[particle * 3] ?? 0), positions[particle * 3 + 1] ?? 0, positions[particle * 3 + 2] ?? 0)
         const { x, y, z } = air.wind(0, at)
         const push = axes.vectorToSolver([x * pull, y * pull, z * pull])
         for (let axis = 0; axis < 3; axis += 1) velocities[particle * 3 + axis]! += push[axis] ?? 0
@@ -181,7 +188,8 @@ export function sideLinkedCloth(vrm: VRM, air: Air): Motion {
     `strands ${count('strands').reduce((sum, each) => sum + each, 0)}`,
     `left on springs ${fleshChains}`,
   ].join(' · ')
-  Object.assign(vrm.scene.userData, { cloth, pieces, capsules, colliders })
+  // For checks from outside the page, and for trying settings live
+  Object.assign(vrm.scene.userData, { cloth, pieces, capsules, colliders, tuneCloth, WIND })
   return {
     counts: { chains: pieces.reduce((sum, { chains }) => sum + chains.length, fleshChains), along, across, groups },
     update: (delta) => {
