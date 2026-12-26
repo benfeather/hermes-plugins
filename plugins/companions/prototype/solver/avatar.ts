@@ -28,6 +28,8 @@ export interface Avatar {
   readonly update: (delta: number, watcher: Vector3) => void
   /** Plays the last seconds before a moment, unseen, so hair and cloth are in motion when shown. */
   readonly settleTo: (time: number, watcher: Vector3) => void
+  /** Stops the body where it is, or lets it go on, while its hair and cloth keep moving. For checks. */
+  readonly hold: (held: boolean) => void
   /** Milliseconds the last update spent on the body, and on secondary motion. */
   readonly spent: { body: number; motion: number }
   readonly dispose: () => void
@@ -70,11 +72,16 @@ export async function loadAvatar(
   const spent = { body: 0, motion: 0 }
   let playing: AnimationAction | undefined
   let time = 0
+  let held = false
 
   const update = (delta: number, watcher: Vector3): void => {
     const start = performance.now()
     time += delta
     air.time = time
+    if (held) {
+      motion.update(delta)
+      return
+    }
     mixer.update(delta)
     sway(vrm, overlay, time)
     breathe(overlay, time)
@@ -99,6 +106,9 @@ export async function loadAvatar(
     motion,
     spent,
     update,
+    hold: (hold) => {
+      held = hold
+    },
     play: (clip) => {
       const next = actions.get(clip)
       if (!next || next === playing) return
