@@ -51,7 +51,7 @@ files=$(hermes_files)
 agent-browser eval "$(bun build --no-bundle "$here/voice-check.ts"); undefined" >/dev/null
 open_companions
 
-switch_to coder
+pick_profile coder
 open_drawer
 check "the voice field lists the provider's voices" "$(holds "document.querySelector('$field').list.options.length > 100")"
 preview 'the configured voice'
@@ -64,14 +64,14 @@ talk coder
 low=$pitch
 check "coder replies in it: $low Hz" "$(higher "$configured" "$low")"
 
-switch_to default
+pick_profile default
 talk default
 check "default replies in the configured voice: $pitch Hz" "$(higher "$pitch" "$low")"
 choose_voice "$HIGH_VOICE"
 agent-browser press Enter >/dev/null
 talk default
 check "then in a higher one of its own: $pitch Hz" "$(higher "$pitch" "$configured")"
-switch_to coder
+pick_profile coder
 talk coder
 check "while coder keeps its low one: $pitch Hz" "$(higher "$configured" "$pitch")"
 check 'no config or soul was written' "$(is "$(hermes_files)" "$files")"

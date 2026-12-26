@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import BinaryIO, Literal, cast
 from uuid import uuid4
 
-from .storage import database
+from .storage import database, delete_files, files_folder
 
 Kind = Literal["avatar", "backdrop"]
 
@@ -22,11 +22,6 @@ class CompanionFile:
     details: str
 
 
-def _folder(db: sqlite3.Connection) -> Path:
-    main = cast("tuple[int, str, str]", db.execute("PRAGMA database_list").fetchone())
-    return Path(main[2]).parent / "files"
-
-
 def _forget(db: sqlite3.Connection, profile: str, kind: Kind) -> list[Path]:
     """Delete the row of a profile's file. The file itself must outlive the transaction, which may
     yet roll back."""
@@ -37,12 +32,7 @@ def _forget(db: sqlite3.Connection, profile: str, kind: Kind) -> list[Path]:
             (profile, kind),
         ).fetchall(),
     )
-    return [_folder(db) / name for (name,) in rows]
-
-
-def _delete(paths: list[Path]) -> None:
-    for path in paths:
-        path.unlink(missing_ok=True)
+    return [files_folder(db) / name for (name,) in rows]
 
 
 def files_of(profile: str) -> dict[str, CompanionFile]:
@@ -64,7 +54,7 @@ def store_file(
     """Keep a copy of the source as the profile's file of that kind, in place of the last one."""
     name = uuid4().hex
     with database() as db:
-        folder = _folder(db)
+        folder = files_folder(db)
     folder.mkdir(exist_ok=True)
     stored = folder / name
     try:
@@ -81,14 +71,14 @@ def store_file(
         with suppress(OSError):
             stored.unlink()
         raise
-    _delete(replaced)
+    delete_files(replaced)
 
 
 def remove_file(profile: str, kind: Kind) -> None:
     """Return the profile to the default of that kind, deleting its own file if it has one."""
     with database() as db:
         removed = _forget(db, profile, kind)
-    _delete(removed)
+    delete_files(removed)
 
 
 def stored_file(name: str) -> tuple[Path, str] | None:
@@ -99,4 +89,4 @@ def stored_file(name: str) -> tuple[Path, str] | None:
             "SELECT media_type FROM companion_file WHERE file = ?", (name,)
         )
         row = cast("tuple[str] | None", found.fetchone())
-        return (_folder(db) / name, row[0]) if row else None
+        return (files_folder(db) / name, row[0]) if row else None

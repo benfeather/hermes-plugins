@@ -4,6 +4,7 @@ import sqlite3
 from collections.abc import Generator
 from contextlib import closing, contextmanager
 from pathlib import Path
+from typing import cast
 
 MIGRATIONS = Path(__file__).parent / "migrations"
 
@@ -56,3 +57,15 @@ def database(migrations: Path = MIGRATIONS) -> Generator[sqlite3.Connection]:
                 _ = db.execute("ROLLBACK")
             raise
         _ = db.execute("COMMIT")
+
+
+def files_folder(db: sqlite3.Connection) -> Path:
+    """The folder beside the database that holds the files its rows name."""
+    main = cast("tuple[int, str, str]", db.execute("PRAGMA database_list").fetchone())
+    return Path(main[2]).parent / "files"
+
+
+def delete_files(paths: list[Path]) -> None:
+    """Delete files whose rows are gone, once the transaction that removed them has ended."""
+    for path in paths:
+        path.unlink(missing_ok=True)

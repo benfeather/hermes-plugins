@@ -72,13 +72,16 @@ it('takes it away once idle, the turn ended', async () => {
   expect(indicator()).toStrictEqual(gone)
 })
 
-// Nothing puts the page in `listening` yet, so the controls are given the view
+// The controls are given the view, since a recording also ends the turn
 it('has none while listening', () => {
   const conversation: Conversation = {
+    profile: 'default',
     view: () => emptyView,
     follow: () => () => {},
     send: () => Promise.resolve(true),
     startNew: () => Promise.resolve(),
+    interrupt: () => Promise.resolve(),
+    listen: () => {},
   }
   const controls = (state: State) => (
     <ChatControls conversation={conversation} view={{ ...emptyView, state }} />

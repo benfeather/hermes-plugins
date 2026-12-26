@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import BinaryIO, Literal, cast
 from uuid import uuid4
 
-from .storage import database
+from .storage import database, delete_files, files_folder
 
 State = Literal["idle", "listening", "thinking", "talking"]
 
@@ -38,11 +38,6 @@ def is_gesture_name(name: str) -> bool:
     return GESTURE_NAME.fullmatch(name) is not None
 
 
-def _folder(db: sqlite3.Connection) -> Path:
-    main = cast("tuple[int, str, str]", db.execute("PRAGMA database_list").fetchone())
-    return Path(main[2]).parent / "files"
-
-
 def _forget(db: sqlite3.Connection, condition: str, *values: str) -> list[Path]:
     """Delete the rows of some clips. Their files must outlive the transaction, which may yet roll
     back."""
@@ -52,12 +47,7 @@ def _forget(db: sqlite3.Connection, condition: str, *values: str) -> list[Path]:
             f"DELETE FROM clip WHERE {condition} RETURNING file", values
         ).fetchall(),
     )
-    return [_folder(db) / file for (file,) in rows]
-
-
-def _delete(paths: list[Path]) -> None:
-    for path in paths:
-        path.unlink(missing_ok=True)
+    return [files_folder(db) / file for (file,) in rows]
 
 
 def _refuse_taken(db: sqlite3.Connection, profile: str, clip: Clip) -> None:
@@ -94,7 +84,7 @@ def store_clip(
     `TakenError` when another gesture has its name."""
     clip = Clip(uuid4().hex, state, gesture)
     with database() as db:
-        folder = _folder(db)
+        folder = files_folder(db)
     folder.mkdir(exist_ok=True)
     stored = folder / clip.file
     try:
@@ -116,7 +106,7 @@ def store_clip(
         with suppress(OSError):
             stored.unlink()
         raise
-    _delete(replaced)
+    delete_files(replaced)
 
 
 def reassign_clip(profile: str, clip: Clip) -> None:
@@ -136,11 +126,11 @@ def remove_clip(profile: str, file: str) -> None:
     """Delete a clip of the profile's, if it is there. Its state returns to the default."""
     with database() as db:
         removed = _forget(db, "profile = ? AND file = ?", profile, file)
-    _delete(removed)
+    delete_files(removed)
 
 
 def stored_clip(file: str) -> Path | None:
     """A stored clip's path, or None. Only a recorded name matches, so none leaves the folder."""
     with database() as db:
         found = db.execute("SELECT 1 FROM clip WHERE file = ?", (file,))
-        return None if found.fetchone() is None else _folder(db) / file
+        return None if found.fetchone() is None else files_folder(db) / file

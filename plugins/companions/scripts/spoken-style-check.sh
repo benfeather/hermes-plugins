@@ -61,7 +61,7 @@ normal_chat 'a normal chat with the switch off'
 normal_off=$chat
 
 open_companions
-switch_to default
+pick_profile default
 button 'New conversation'
 talk 'from before the switch'
 old=$(current)

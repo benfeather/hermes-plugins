@@ -20,16 +20,6 @@ hermes_files() {
     profiles/coder/config.yaml profiles/coder/SOUL.md'
 }
 
-# The Webapp's list gives the focus back to the picker a moment after it closes, which would take it from
-# a message that is being typed
-switch_to() {
-  pick_profile "$1"
-  if [[ $(holds "document.activeElement.matches('.companions-picker [role=combobox][aria-expanded=false]')" 5) != true ]]; then
-    echo "$0: the list of profiles stayed open" >&2
-    exit 1
-  fi
-}
-
 open_drawer() {
   if [[ $(page 'document.querySelector(".companions-settings") !== null') != true ]]; then
     button 'Companion settings'
