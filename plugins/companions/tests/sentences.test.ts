@@ -1,15 +1,27 @@
 import { expect, it } from 'vitest'
 
+import { readMarkers } from '../src/speech/markers.ts'
 import { createSentenceReader } from '../src/speech/sentences.ts'
+import type { Sentence, SentenceReader } from '../src/speech/sentences.ts'
 
 // What is said of a reply that arrives in pieces of some size, in order
-function said(reply: string, size = 3): readonly string[] {
+function sentencesOf(reply: string, size = 3): readonly Sentence[] {
   const reader = createSentenceReader()
-  const sentences: string[] = []
+  const sentences: Sentence[] = []
   for (let end = size; end < reply.length + size; end += size) {
-    sentences.push(...reader.read(reply.slice(0, end), end >= reply.length, sentences.length === 0))
+    const ended = end >= reply.length
+    const written = readMarkers(reply.slice(0, end), ended)
+    sentences.push(...reader.read(written, ended, sentences.length === 0))
   }
   return sentences
+}
+
+function said(reply: string, size?: number): readonly string[] {
+  return sentencesOf(reply, size).map(({ text }) => text)
+}
+
+function read(reader: SentenceReader, text: string, ended: boolean): readonly string[] {
+  return reader.read({ text, marks: [] }, ended, true).map((sentence) => sentence.text)
 }
 
 it('says each sentence once, in order, however the reply is cut as it arrives', () => {
@@ -26,20 +38,20 @@ it('says each sentence once, in order, however the reply is cut as it arrives', 
 
 it('has a sentence as soon as the next one starts, and the last one only when the reply ends', () => {
   const reader = createSentenceReader()
-  expect(reader.read('The garden is full of flowers.', false, true)).toStrictEqual([])
+  expect(read(reader, 'The garden is full of flowers.', false)).toStrictEqual([])
   const next = 'The garden is full of flowers. And of'
-  expect(reader.read(next, false, true)).toStrictEqual(['The garden is full of flowers.'])
-  expect(reader.read(`${next} bees`, true, true)).toStrictEqual(['And of bees'])
+  expect(read(reader, next, false)).toStrictEqual(['The garden is full of flowers.'])
+  expect(read(reader, `${next} bees`, true)).toStrictEqual(['And of bees'])
 })
 
 it('starts another text after one that ended or was dropped', () => {
   const reader = createSentenceReader()
-  reader.read('The first text is over.', true, true)
-  expect(reader.read('A second one follows. It', false, true)).toStrictEqual([
+  read(reader, 'The first text is over.', true)
+  expect(read(reader, 'A second one follows. It', false)).toStrictEqual([
     'A second one follows.',
   ])
   reader.reset()
-  expect(reader.read('A third one replaces it. It', false, true)).toStrictEqual([
+  expect(read(reader, 'A third one replaces it. It', false)).toStrictEqual([
     'A third one replaces it.',
   ])
 })
@@ -103,4 +115,53 @@ it('cuts a sentence without an end at a pause, the first one sooner', () => {
   expect(second).toMatch(/,$/u)
   expect(first!.length).toBeLessThan(second!.length)
   expect(said(words).join(' ')).toBe(words.trim())
+})
+
+// Each sentence with its emotion, however the reply is cut as it arrives
+function felt(reply: string): readonly (readonly [text: string, emotion: string | undefined])[] {
+  const [whole, ...pieces] = [reply.length, 1, 3, 7].map((size) =>
+    sentencesOf(reply, size).map(({ text, emotion }) => [text, emotion] as const),
+  )
+  for (const cut of pieces) expect(cut).toStrictEqual(whole)
+  return whole!
+}
+
+it('gives a sentence the emotion marked at its start, and the next one none', () => {
+  expect(
+    felt('[face:happy] The garden is full of flowers. Some are yellow today. [face:sad] They will fade.'),
+  ).toStrictEqual([
+    ['The garden is full of flowers.', 'happy'],
+    ['Some are yellow today.', undefined],
+    ['They will fade.', 'sad'],
+  ])
+})
+
+it('says a short sentence by itself when a marker follows it, so that both keep their emotion', () => {
+  expect(felt('[face:surprised] Oh! [face:happy] It works.')).toStrictEqual([
+    ['Oh!', 'surprised'],
+    ['It works.', 'happy'],
+  ])
+})
+
+it('gives a marker inside a sentence to that sentence, without cutting it', () => {
+  expect(felt('1. [face:happy] The garden is [face:sad] full of flowers.')).toStrictEqual([
+    ['1. The garden is full of flowers.', 'happy'],
+  ])
+  expect(
+    sentencesOf('**The garden is full. [face:sad] It is late.** Goodbye for now.', 100),
+  ).toStrictEqual([
+    { text: '**The garden is full. It is late.**', emotion: 'sad' },
+    { text: 'Goodbye for now.', emotion: undefined },
+  ])
+})
+
+it('holds the emotion through every piece of a sentence that is cut for its length', () => {
+  const long = `${'and on it goes, '.repeat(30)}until the end.`
+  const sentences = sentencesOf(`[face:relaxed] ${long} Something else follows it.`)
+  expect(sentences.length).toBeGreaterThan(2)
+  expect(sentences.slice(0, -1).every(({ emotion }) => emotion === 'relaxed')).toBe(true)
+  expect(sentences.at(-1)).toStrictEqual({
+    text: 'Something else follows it.',
+    emotion: undefined,
+  })
 })

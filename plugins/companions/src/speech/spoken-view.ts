@@ -2,6 +2,8 @@ import type { GatewayEvent } from '@hermes/plugin-sdk'
 
 import { emptyView, hear } from '../turn.ts'
 import type { ConversationView } from '../turn.ts'
+import { createMarkerStream, withoutMarkers } from './marker-stream.ts'
+import type { UnmarkedEvent } from './marker-stream.ts'
 import type { Speaker } from './speaker.ts'
 import { createSpeech } from './speech.ts'
 import type { Speech } from './speech.ts'
@@ -26,8 +28,12 @@ export interface SpokenView {
    * the text.
    */
   readonly shown: () => ConversationView
+  /** Shows another view, such as a stored conversation's, whose replies may still hold markers. */
   readonly show: (written: ConversationView) => void
-  /** Moves on by an event of the conversation's session, and says what it added to the reply. */
+  /**
+   * Moves on by an event of the conversation's session, and says what it added to the reply. The
+   * reply's markers are neither shown nor said.
+   */
   readonly hear: (event: GatewayEvent) => void
   /** Stops the sound at once, and says nothing more before the next turn starts. */
   readonly silence: () => void
@@ -103,7 +109,8 @@ export function createSpokenView(
     speaker,
     onChange: refresh,
   })
-  const sayAdded = (event: GatewayEvent, before: ConversationView): void => {
+  const markers = createMarkerStream()
+  const sayAdded = ({ event, marks }: UnmarkedEvent, before: ConversationView): void => {
     if (event.type === 'message.start') {
       // The microphone would hear a turn that starts during a recording, such as the normal chat's
       silenced = address === 'recording'
@@ -114,7 +121,10 @@ export function createSpokenView(
     if (event.payload?.['status'] === 'interrupted') speech.stop()
     else if (!silenced) {
       const added = textAdded(before, written)
-      if (added !== undefined) speech.read(...added)
+      if (added !== undefined) {
+        const [text, ended] = added
+        speech.read({ text, marks }, ended)
+      }
     }
   }
 
@@ -128,13 +138,16 @@ export function createSpokenView(
     written: () => written,
     shown: () => shown,
     show: (next) => {
-      written = next
+      written = { ...next, entries: withoutMarkers(next.entries) }
+      if (!next.open) markers.reset()
       refresh()
     },
     hear: (event) => {
-      const before = written
-      written = hear(before, event)
-      sayAdded(event, before)
+      for (const unmarked of markers.read(event)) {
+        const before = written
+        written = hear(before, unmarked.event)
+        sayAdded(unmarked, before)
+      }
       refresh()
     },
     silence,

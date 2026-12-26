@@ -1,7 +1,8 @@
 import type { Spectrum } from './lip-sync.ts'
+import type { Emotion } from './markers.ts'
 
-/** Plays a sound from its start, and resolves when it has ended or was stopped. */
-export type Sound = () => Promise<void>
+/** Plays a sound from its start, said with an emotion, and resolves when it has ended or was stopped. */
+export type Sound = (emotion?: Emotion) => Promise<void>
 
 /** Plays sounds, one at a time. */
 export interface Speaker {
@@ -13,6 +14,8 @@ export interface Speaker {
   readonly stop: () => void
   /** What is heard at this moment, or undefined while nothing plays. */
   readonly heard: () => Spectrum | undefined
+  /** The emotion of what is heard at this moment, or undefined for none. */
+  readonly emotion: () => Emotion | undefined
 }
 
 // Long enough to tell formants 23 Hz apart at 48 kHz
@@ -46,6 +49,7 @@ function latencyOf(context: AudioContext): number {
 export function createSpeaker(): Speaker {
   let opened: Graph | undefined
   let playing: AudioBufferSourceNode | undefined
+  let felt: Emotion | undefined
   const samples = new Float32Array(WINDOW)
   const levels = new Float32Array(WINDOW / 2)
   const graph = (): Graph => {
@@ -53,7 +57,7 @@ export function createSpeaker(): Speaker {
     return opened
   }
 
-  const play = async (buffer: AudioBuffer): Promise<void> => {
+  const play = async (buffer: AudioBuffer, emotion?: Emotion): Promise<void> => {
     const { context, delay } = graph()
     if (context.state !== 'running') {
       throw new Error('The browser blocks sound until you click or type in the page.')
@@ -63,6 +67,7 @@ export function createSpeaker(): Speaker {
     source.connect(context.destination)
     source.connect(delay)
     playing = source
+    felt = emotion
     const { promise, resolve } = Promise.withResolvers<void>()
     source.addEventListener('ended', () => {
       if (playing === source) playing = undefined
@@ -78,7 +83,7 @@ export function createSpeaker(): Speaker {
     },
     load: async (file) => {
       const buffer = await graph().context.decodeAudioData(file)
-      return () => play(buffer)
+      return (emotion) => play(buffer, emotion)
     },
     stop: () => {
       playing?.stop()
@@ -90,5 +95,6 @@ export function createSpeaker(): Speaker {
       opened.analyser.getFloatFrequencyData(levels)
       return { samples, levels, sampleRate: opened.context.sampleRate }
     },
+    emotion: () => (playing === undefined ? undefined : felt),
   }
 }
