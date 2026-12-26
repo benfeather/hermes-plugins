@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>PROTOTYPE: secondary-motion solver</title>
+    <style>
+      html, body { margin: 0; height: 100%; background: #d9dce3; font: 13px/1.5 ui-sans-serif, system-ui; overflow: hidden; }
+      #stage { position: fixed; inset: 0; touch-action: none; }
+      #stage canvas { display: block; }
+      #readout { position: fixed; top: 12px; left: 12px; margin: 0; padding: 10px 14px; border-radius: 8px; background: #14161ce6; color: #e8eaf0; font: 12px/1.6 ui-monospace, monospace; white-space: pre; pointer-events: none; }
+      #bar { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); display: flex; gap: 14px; align-items: center; padding: 8px 14px; border-radius: 999px; background: #14161c; color: #fff; box-shadow: 0 6px 24px #0006; white-space: nowrap; }
+      #bar button { font: inherit; font-size: 16px; color: #fff; background: #333846; border: 0; border-radius: 999px; width: 32px; height: 28px; cursor: pointer; }
+      #bar b { min-width: 190px; text-align: center; }
+      #bar label { display: flex; gap: 6px; align-items: center; }
+      #bar select { max-width: 210px; }
+    </style>
+  </head>
+  <body>
+    <div id="stage"></div>
+    <pre id="readout">loading…</pre>
+    <div id="bar">
+      <button id="previous" aria-label="Previous variant">←</button>
+      <b id="variant"></b>
+      <button id="next" aria-label="Next variant">→</button>
+      <label>Model <select id="model"></select></label>
+      <label>Clip <select id="clip"></select></label>
+      <label>Wind <input id="wind" type="range" min="0" max="2" step="0.05" /><span id="wind-value"></span></label>
+    </div>
+    <script type="module" src="./page.ts"></script>
+  </body>
+</html>

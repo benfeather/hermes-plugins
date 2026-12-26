@@ -1,0 +1,11 @@
+{
+  "name": "companions-solver-prototype",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "./start.sh"
+  },
+  "dependencies": {
+    "smooth-physics": "0.1.0"
+  }
+}
