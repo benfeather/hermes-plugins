@@ -137,6 +137,8 @@ pick_profile coder
 button 'New conversation'
 record 'coder, whose STT works'
 check "coder's own STT hears the question" "$(holds "$asked" 30)"
+# The turn ends before the model is taken away, which would leave it waiting for hours
+check 'and it is answered' "$(holds "$answered" 30)"
 use_stt local
 broken=
 
