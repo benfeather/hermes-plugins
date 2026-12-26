@@ -64,7 +64,7 @@ function Page({ ctx }: { readonly ctx: PluginContext }) {
 
   const fetchModel = async () => {
     const start = performance.now()
-    const { response, how } = await backend('/model?profile=default')
+    const { response, how } = await backend('/model')
     const data = await response.arrayBuffer()
     const got = performance.now()
     const drawn = await draw(canvas.current!, data)
@@ -93,9 +93,9 @@ function Page({ ctx }: { readonly ctx: PluginContext }) {
 
   const speechPath = (voice: string) =>
     `text=${encodeURIComponent(TEXT)}&voice=${voice}&companion=${profile}`
-  const speakFetch = async (voice: string, scope = 'default') => {
+  const speakFetch = async (voice: string, scope = '') => {
     const player = new Player()
-    const { response } = await backend(`/speak?${speechPath(voice)}&profile=${scope}`)
+    const { response } = await backend(`/speak?${speechPath(voice)}${scope && `&profile=${scope}`}`)
     const rate = Number(response.headers.get('X-Sample-Rate'))
     const reader = response.body!.getReader()
     for (let read = await reader.read(); !read.done; read = await reader.read())
@@ -144,10 +144,10 @@ function Page({ ctx }: { readonly ctx: PluginContext }) {
     const out = (await host.request('session.resume', {
       session_id: made.current.stored,
       profile: made.current.profile,
-    })) as { session_id: string; messages: { role: string; text?: string }[] }
+    })) as { session_id: string; messages: Record<string, unknown>[] }
     live.current = out.session_id
     setProfile(made.current.profile)
-    return `live ${out.session_id}, ${out.messages.length} messages: ${out.messages.map((m) => `${m.role}: ${(m.text ?? '').slice(0, 60)}`).join(' | ')}`
+    return `live ${out.session_id}, ${out.messages.length} messages: ${out.messages.map((m) => `${String(m['role'])}: ${JSON.stringify(m['text'] ?? m['content'] ?? Object.keys(m)).slice(0, 60)}`).join(' | ')}`
   }
   const stored = async () =>
     JSON.stringify(
@@ -233,6 +233,8 @@ function Page({ ctx }: { readonly ctx: PluginContext }) {
       {button('where', 'Where ctx.rest lands', async () =>
         JSON.stringify({
           unpinned: await ctx.rest('/where'),
+          emptyPin: await ctx.rest('/where?profile=').catch(String),
+          ownFetch: await (await backend('/where')).response.json(),
           pinnedDefault: await ctx.rest('/where?profile=default'),
           coder: await ctx.rest('/where?profile=coder'),
           focused: host.state.profile.get(),

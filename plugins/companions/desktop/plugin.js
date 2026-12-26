@@ -38148,7 +38148,7 @@ function Page({ ctx }) {
   });
   const fetchModel = async () => {
     const start = performance.now();
-    const { response, how } = await backend("/model?profile=default");
+    const { response, how } = await backend("/model");
     const data = await response.arrayBuffer();
     const got = performance.now();
     const drawn = await draw(canvas.current, data);
@@ -38171,9 +38171,9 @@ function Page({ ctx }) {
   };
   const directRest = async () => `ctx.rest on the binary route gave ${typeof await ctx.rest("/model?profile=default")}`;
   const speechPath = (voice) => `text=${encodeURIComponent(TEXT)}&voice=${voice}&companion=${profile}`;
-  const speakFetch = async (voice, scope = "default") => {
+  const speakFetch = async (voice, scope = "") => {
     const player = new Player;
-    const { response } = await backend(`/speak?${speechPath(voice)}&profile=${scope}`);
+    const { response } = await backend(`/speak?${speechPath(voice)}${scope && `&profile=${scope}`}`);
     const rate = Number(response.headers.get("X-Sample-Rate"));
     const reader = response.body.getReader();
     for (let read = await reader.read();!read.done; read = await reader.read())
@@ -38223,7 +38223,7 @@ function Page({ ctx }) {
     });
     live.current = out.session_id;
     setProfile(made.current.profile);
-    return `live ${out.session_id}, ${out.messages.length} messages: ${out.messages.map((m) => `${m.role}: ${(m.text ?? "").slice(0, 60)}`).join(" | ")}`;
+    return `live ${out.session_id}, ${out.messages.length} messages: ${out.messages.map((m) => `${String(m["role"])}: ${JSON.stringify(m["text"] ?? m["content"] ?? Object.keys(m)).slice(0, 60)}`).join(" | ")}`;
   };
   const stored = async () => JSON.stringify(await ctx.rest(`/stored?id=${made.current.stored}&of=${made.current.profile}&profile=default`), null, 1);
   const record = async () => {
@@ -38305,6 +38305,8 @@ function Page({ ctx }) {
       }),
       button("where", "Where ctx.rest lands", async () => JSON.stringify({
         unpinned: await ctx.rest("/where"),
+        emptyPin: await ctx.rest("/where?profile=").catch(String),
+        ownFetch: await (await backend("/where")).response.json(),
         pinnedDefault: await ctx.rest("/where?profile=default"),
         coder: await ctx.rest("/where?profile=coder"),
         focused: host.state.profile.get()

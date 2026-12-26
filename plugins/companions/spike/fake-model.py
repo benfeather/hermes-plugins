@@ -6,6 +6,9 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 
 class Handler(BaseHTTPRequestHandler):
+    def log_message(self, *_args):
+        pass
+
     def do_GET(self):
         self.reply({"object": "list", "data": [{"id": "mock-model", "object": "model"}]})
 
@@ -19,6 +22,9 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+        if "messages" not in body:
+            self.send_error(404)
+            return
         messages = body["messages"]
         section = "COMPANION-SPIKE-SECTION" in json.dumps(messages[0])
         last = messages[-1]

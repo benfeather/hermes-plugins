@@ -189,7 +189,10 @@ def stored(id: str, of: str) -> dict:
         conn.row_factory = sqlite3.Row
         row = conn.execute("SELECT * FROM sessions WHERE id = ?", (id,)).fetchone()
         rows = conn.execute("SELECT role, content FROM messages WHERE session_id = ? ORDER BY id", (id,)).fetchall()
-    prompt = (row["system_prompt"] if row else "") or ""
+        prompt = (row["system_prompt"] if row else "") or ""
+        if row and not prompt:
+            kept = conn.execute("SELECT prompt FROM system_prompts WHERE hash = ?", (row["system_prompt_hash"],))
+            prompt = (kept.fetchone() or [""])[0]
     at = prompt.find("COMPANION-SPIKE-SECTION")
     return {
         "found": row is not None,

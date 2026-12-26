@@ -38,6 +38,7 @@
       "dependencies": {
         "@hermes-plugins/ui": "workspace:*",
         "@pixiv/three-vrm": "3.7.0",
+        "@pixiv/three-vrm-animation": "3.7.0",
         "three": "0.188.0",
       },
       "devDependencies": {
@@ -226,6 +227,8 @@
 
     "@pixiv/three-vrm": ["@pixiv/three-vrm@3.7.0", "", { "dependencies": { "@pixiv/three-vrm-core": "3.7.0", "@pixiv/three-vrm-materials-hdr-emissive-multiplier": "3.7.0", "@pixiv/three-vrm-materials-mtoon": "3.7.0", "@pixiv/three-vrm-materials-v0compat": "3.7.0", "@pixiv/three-vrm-node-constraint": "3.7.0", "@pixiv/three-vrm-springbone": "3.7.0" }, "peerDependencies": { "three": ">=0.137" } }, "sha512-6kqa1kBMoQ7667ZYs3d1qPRR2z82xCIAIwDAW6D+vR2VhF1Ol82FFjugM5/54CKDtMdORIL9ySJoIAU2c3HODg=="],
 
+    "@pixiv/three-vrm-animation": ["@pixiv/three-vrm-animation@3.7.0", "", { "dependencies": { "@pixiv/three-vrm-core": "3.7.0", "@pixiv/types-vrmc-vrm-1.0": "3.7.0", "@pixiv/types-vrmc-vrm-animation-1.0": "3.7.0" }, "peerDependencies": { "three": ">=0.137" } }, "sha512-J/LZI3oAvr67Pf06o3MP/4gRBHsqyZH6Oi08w+iL+LIhMICZgfHoYxVcm44mmwFFqV/BpEaZ2dvzQUwHJrDxHg=="],
+
     "@pixiv/three-vrm-core": ["@pixiv/three-vrm-core@3.7.0", "", { "dependencies": { "@pixiv/types-vrm-0.0": "3.7.0", "@pixiv/types-vrmc-vrm-1.0": "3.7.0" }, "peerDependencies": { "three": ">=0.137" } }, "sha512-Cq3Go03qN3F+BCgm+aHwKZDwE5+jCpQulAXqpVNkwVeneMvTXSEcOJwwtlws99XauS2HScbIXmj0UMbfZER06g=="],
 
     "@pixiv/three-vrm-materials-hdr-emissive-multiplier": ["@pixiv/three-vrm-materials-hdr-emissive-multiplier@3.7.0", "", { "dependencies": { "@pixiv/types-vrmc-materials-hdr-emissive-multiplier-1.0": "3.7.0" }, "peerDependencies": { "three": ">=0.137" } }, "sha512-6lBS0+wy+aSwsq43HHMqrcLI56XdAE7XvWNlTKlZszRE1DUGkvIwj9wxwoEOqlEuTLOUjPdRyBjkCXoT2Z5gZg=="],
@@ -253,6 +256,8 @@
     "@pixiv/types-vrmc-springbone-limit-1.0": ["@pixiv/types-vrmc-springbone-limit-1.0@3.7.0", "", {}, "sha512-CkRh9w6rc8yec8HoFNQOUUKPsQluNXE7S55VjN/hC+rOAqDhiyZUrCEvVsnOUfO0W4XrnFrNn1KDwm1BQvDp+A=="],
 
     "@pixiv/types-vrmc-vrm-1.0": ["@pixiv/types-vrmc-vrm-1.0@3.7.0", "", {}, "sha512-u39m7mu4dr9ngeStZW5WJ9/fGwcm2umAQUOddeTgxHtf1M6FwhlTTMZFpCblRrbx0/Q1i72g97ije34KvitMtg=="],
+
+    "@pixiv/types-vrmc-vrm-animation-1.0": ["@pixiv/types-vrmc-vrm-animation-1.0@3.7.0", "", { "dependencies": { "@pixiv/types-vrmc-vrm-1.0": "3.7.0" } }, "sha512-gSRAmLBoD3gc+gnV734QDAxA6YQqFmqY6+7UYP7TtG6xfZu1Rs6+o2KJ9mdU/GVZ87mKBl+1LpjM9yS6TmJs8A=="],
 
     "@rolldown/binding-android-arm-eabi": ["@rolldown/binding-android-arm-eabi@1.4.0", "", { "os": "android", "cpu": "arm" }, "sha512-XvouOmCwiV6erLhn4u3gtzT3RE/tXmtG+0HS4r7t1sbUmSLzK4ZUsi8/dexfb/jGEgmjdh+9vWjsOz6pjpHw0Q=="],
 
