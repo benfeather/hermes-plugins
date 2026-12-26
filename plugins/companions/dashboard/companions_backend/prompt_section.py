@@ -3,6 +3,8 @@
 from collections.abc import Callable, Mapping, Sequence
 from typing import cast
 
+from .markers import EMOTIONS
+from .sessions import record_companion_session
 from .speech_settings import wants_spoken_style
 from .storage import database
 
@@ -16,12 +18,25 @@ SPOKEN_STYLE = (
     "long path, say in words what it does instead."
 )
 
+FACE = (
+    "In this conversation you have an animated face. To show an emotion while a sentence is spoken, "
+    f"put one of these markers at its start: {', '.join(f'[face:{name}]' for name in EMOTIONS)}. For "
+    'example: "[face:happy] The build is green again!" A sentence without a marker has a neutral '
+    "face. Mark the sentences that carry a feeling, not every one, and write a marker exactly as it "
+    "is here. The user never sees or hears the markers, so do not mention them. They are also taken "
+    "out of your earlier replies: keep using them, though you see none there."
+)
+
+
+def _face(_: str) -> str:
+    return FACE
+
 
 def _spoken_style(profile: str) -> str | None:
     return SPOKEN_STYLE if wants_spoken_style(profile) else None
 
 
-PARTS: Sequence[Part] = (_spoken_style,)
+PARTS: Sequence[Part] = (_face, _spoken_style)
 
 
 def section_text(profile: str, parts: Sequence[Part] = PARTS) -> str:
@@ -61,6 +76,8 @@ def companion_section(session: Mapping[str, str]) -> str:
         return ""
     stored = _stored_section(session["conversation_id"])
     if stored is not None:
+        if stored:
+            record_companion_session(session["session_id"])
         return stored
     profile = _companion_of(session["session_id"])
     if profile is None:
@@ -71,4 +88,5 @@ def companion_section(session: Mapping[str, str]) -> str:
             "INSERT OR IGNORE INTO conversation_section VALUES (?, ?)",
             (session["conversation_id"], text),
         )
+    record_companion_session(session["session_id"])
     return text

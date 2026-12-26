@@ -15,6 +15,17 @@ interface Session {
   said: string | undefined
   /** An interrupted turn ends only when the agent notices, after the call has answered. */
   interrupted: boolean
+  /** The approvals its turn waits for, oldest first, as their events carried them. */
+  approvals: Payload[]
+  /** The tool calls of the running turn that have no result, by their IDs. */
+  readonly calls: Map<string, string>
+}
+
+/** An answer to an approval, as the page sent it. */
+export interface Answer {
+  readonly id: string
+  readonly choice: unknown
+  readonly include?: unknown
 }
 
 /** A stored session, as a check reads it back. */
@@ -32,6 +43,12 @@ export interface FakeGateway extends Pick<typeof host, 'request' | 'onEvent'> {
   readonly say: (text: string) => void
   /** Ends the running turn, storing its reply. */
   readonly finish: (payload?: Payload) => void
+  /** Makes the running turn wait for the user's approval of a tool call. */
+  readonly ask: (id: string, request?: Payload) => void
+  /** Ends a wait for an approval with no answer from the page, which may miss the event that says so. */
+  readonly withdraw: (id: string, heard?: boolean) => void
+  /** The page's answers to approvals, oldest first. */
+  readonly answers: () => readonly Answer[]
   /** Stores a message as the normal chat would. */
   readonly store: (storedId: string, message: Payload) => void
   readonly remove: (storedId: string) => void
@@ -47,6 +64,7 @@ export interface FakeGateway extends Pick<typeof host, 'request' | 'onEvent'> {
 interface State {
   readonly sessions: Session[]
   readonly listeners: Set<readonly [type: string, listener: Listener]>
+  readonly answers: Answer[]
   made: number
   latest: Session | undefined
 }
@@ -82,6 +100,17 @@ function latestOf(state: State): Session {
   return state.latest
 }
 
+function settle(state: State, session: Session, id: unknown): void {
+  session.approvals = session.approvals.filter((approval) => approval['prompt_id'] !== id)
+  emitTo(state, session, 'approval.settled', { prompt_id: id })
+}
+
+// The calls that wait for a result, as a model's message holds them
+function openCalls({ calls }: Session): readonly Payload[] {
+  const made = [...calls].map(([id, name]) => ({ id, type: 'function', function: { name } }))
+  return made.length === 0 ? [] : [{ role: 'assistant', content: '', tool_calls: made }]
+}
+
 function startTurn(state: State, session: Session, user: string): void {
   session.messages.push({ role: 'user', text: user })
   session.said = ''
@@ -91,6 +120,8 @@ function startTurn(state: State, session: Session, user: string): void {
 function endTurn(state: State, session: Session, payload: Payload): void {
   session.said = undefined
   session.interrupted = false
+  session.approvals = []
+  session.calls.clear()
   emitTo(state, session, 'message.complete', payload)
 }
 
@@ -103,6 +134,8 @@ const methods: Readonly<Record<string, (state: State, params: Payload) => unknow
       liveId: undefined,
       said: undefined,
       interrupted: false,
+      approvals: [],
+      calls: new Map(),
     }
     state.sessions.push(session)
     return { session_id: goLive(state, session), stored_session_id: session.storedId }
@@ -116,10 +149,24 @@ const methods: Readonly<Record<string, (state: State, params: Payload) => unknow
     return {
       session_id: goLive(state, session),
       // As stored, where only the display projection has a `text`
-      messages: session.messages.map(({ text, ...row }) => ({ ...row, content: text })),
+      messages: [
+        ...session.messages.map(({ text, ...row }) => ({ ...row, content: text })),
+        ...openCalls(session),
+      ],
       display_messages: params['display_projection'] === true ? [...session.messages] : undefined,
       running: session.said !== undefined,
+      prompts: [...session.approvals],
     }
+  },
+  'approval.respond': (state, params) => {
+    const session = liveSession(state, params)
+    const { request_id: id, choice, include } = params
+    if (!session.approvals.some((approval) => approval['prompt_id'] === id)) {
+      return { status: 'already_resolved', prompt_id: id }
+    }
+    state.answers.push({ id: String(id), choice, ...(include === undefined ? {} : { include }) })
+    settle(state, session, id)
+    return { status: 'resolved', prompt_id: id }
   },
   'session.interrupt': (state, params) => {
     const session = liveSession(state, params)
@@ -142,12 +189,46 @@ const methods: Readonly<Record<string, (state: State, params: Payload) => unknow
   },
 }
 
+function noteCall({ calls }: Session, type: string, payload: Payload = {}): void {
+  const id = String(payload['tool_id'])
+  if (type === 'tool.start') calls.set(id, String(payload['name']))
+  if (type === 'tool.complete') calls.delete(id)
+}
+
+function eventsOf(state: State): Pick<FakeGateway, 'emit' | 'ask' | 'withdraw' | 'answers'> {
+  return {
+    emit: (type, payload) => {
+      const session = latestOf(state)
+      noteCall(session, type, payload)
+      emitTo(state, session, type, payload)
+    },
+    ask: (id, request) => {
+      const session = latestOf(state)
+      const approval = { kind: 'approval', prompt_id: id, choices: ['once', 'deny'], ...request }
+      session.approvals.push(approval)
+      emitTo(state, session, 'approval.request', approval)
+    },
+    withdraw: (id, heard = true) => {
+      const session = latestOf(state)
+      if (heard) settle(state, session, id)
+      else session.approvals = session.approvals.filter((one) => one['prompt_id'] !== id)
+    },
+    answers: () => state.answers,
+  }
+}
+
 /**
  * Creates a gateway with no sessions.
  * @returns The gateway.
  */
 export function fakeGateway(): FakeGateway {
-  const state: State = { sessions: [], listeners: new Set(), made: 0, latest: undefined }
+  const state: State = {
+    sessions: [],
+    listeners: new Set(),
+    answers: [],
+    made: 0,
+    latest: undefined,
+  }
   const { sessions, listeners } = state
   const failures = new Map<string, string>()
   return {
@@ -166,9 +247,7 @@ export function fakeGateway(): FakeGateway {
         listeners.delete(entry)
       }
     },
-    emit: (type, payload) => {
-      emitTo(state, latestOf(state), type, payload)
-    },
+    ...eventsOf(state),
     say: (text) => {
       const session = latestOf(state)
       if (session.said !== undefined) session.said += text

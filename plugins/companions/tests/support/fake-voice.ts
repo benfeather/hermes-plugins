@@ -1,4 +1,5 @@
 import type { Spectrum } from '../../src/speech/lip-sync.ts'
+import type { Emotion } from '../../src/speech/markers.ts'
 import type { Speaker } from '../../src/speech/speaker.ts'
 import type { Voice } from '../../src/speech/voice.ts'
 
@@ -34,7 +35,9 @@ export function fakeVoice(heard?: Spectrum): FakeVoice {
   const asked: (readonly [string, string])[] = []
   const waiting: ((error?: Error) => void)[] = []
   const played: string[] = []
-  let current: { readonly text: string; readonly end: () => void } | undefined
+  let current:
+    | { readonly text: string; readonly emotion: Emotion | undefined; readonly end: () => void }
+    | undefined
   const end = (): void => {
     current?.end()
     current = undefined
@@ -64,15 +67,16 @@ export function fakeVoice(heard?: Spectrum): FakeVoice {
     speaker: {
       unlock: () => {},
       load: (file) =>
-        Promise.resolve(() => {
+        Promise.resolve((emotion) => {
           const { promise, resolve } = Promise.withResolvers<void>()
           const text = new TextDecoder().decode(file)
           played.push(text)
-          current = { text, end: resolve }
+          current = { text, emotion, end: resolve }
           return promise
         }),
       stop: end,
       heard: () => (current === undefined ? undefined : heard),
+      emotion: () => current?.emotion,
     },
   }
 }

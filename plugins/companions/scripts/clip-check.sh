@@ -98,6 +98,8 @@ delete_all
 follow_forearm
 open_companions
 pick_profile coder
+# An earlier check may have left a turn in hand, and the thinking clip is the one the gesture plays
+button 'New conversation'
 open_drawer
 new_name fold
 refuses "$made/text.vrma" 'not a VRM animation'

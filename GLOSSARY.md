@@ -21,7 +21,7 @@ The image behind an **Avatar** on the **Stage**. A **Companion** without one sho
 _Avoid_: Background, wallpaper, scene
 
 **Clip**:
-One body animation, a `.vrma` file.
+One body animation: a `.vrma` file, or an `.fbx` downloaded from Mixamo, which is fitted to the **Avatar** that plays it.
 _Avoid_: Motion, animation
 
 **Arm offset**:

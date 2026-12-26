@@ -1,4 +1,6 @@
+import type { Emotion, MarkedText } from './markers.ts'
 import { createSentenceReader } from './sentences.ts'
+import type { Sentence } from './sentences.ts'
 import type { Sound, Speaker } from './speaker.ts'
 import type { Utterance } from './voice.ts'
 
@@ -6,9 +8,9 @@ import type { Utterance } from './voice.ts'
 export interface Speech {
   /**
    * Reads on in a text that grows from call to call, and says each new sentence after those before
-   * it. The call after one with `ended` starts another text.
+   * it, with the emotion its marker names. The call after one with `ended` starts another text.
    */
-  readonly read: (text: string, ended: boolean) => void
+  readonly read: (written: MarkedText, ended: boolean) => void
   /** Stops the sound at once, and drops what is still to be said, and the last failure with it. */
   readonly stop: () => void
   /** The sentence that is being heard, or undefined in silence. */
@@ -35,6 +37,7 @@ interface Made {
 
 interface Line {
   readonly text: string
+  readonly emotion: Emotion | undefined
   /** Set once the voice was asked for it. */
   made?: Promise<Made>
   ready: boolean
@@ -53,7 +56,7 @@ async function make(line: Line, say: SpeechParts['say'], speaker: Speaker): Prom
 
 /** The sentences still to be said, the first of which may be sounding. */
 interface Queue extends Pick<Speech, 'sentence' | 'failure' | 'stop'> {
-  readonly add: (sentences: readonly string[]) => void
+  readonly add: (sentences: readonly Sentence[]) => void
   readonly isEmpty: () => boolean
 }
 
@@ -72,10 +75,11 @@ function createQueue({ say, speaker, onChange }: SpeechParts): Queue {
   }
   // `lines` is replaced when the speech stops, which leaves the calls in hand nothing to go on with
   const sayNext = async (mine: Line[]): Promise<void> => {
-    const made = await mine[0]?.made
+    const line = mine[0]
+    const made = await line?.made
     if (made === undefined || mine !== lines) return
     if (made.play !== undefined) {
-      const ended = made.play()
+      const ended = made.play(line?.emotion)
       sentence = made.spoken
       onChange()
       await ended
@@ -105,7 +109,7 @@ function createQueue({ say, speaker, onChange }: SpeechParts): Queue {
   return {
     add: (sentences) => {
       const starts = lines.length === 0 && sentences.length > 0
-      lines.push(...sentences.map((text) => ({ text, ready: false })))
+      lines.push(...sentences.map((said) => ({ ...said, ready: false })))
       makeAhead()
       if (starts) void sayAll(lines)
     },
@@ -130,8 +134,8 @@ export function createSpeech(parts: SpeechParts): Speech {
   const reader = createSentenceReader()
   const queue = createQueue(parts)
   return {
-    read: (text, ended) => {
-      const sentences = reader.read(text, ended, queue.isEmpty())
+    read: (written, ended) => {
+      const sentences = reader.read(written, ended, queue.isEmpty())
       if (queue.failure() === undefined) queue.add(sentences)
     },
     stop: () => {

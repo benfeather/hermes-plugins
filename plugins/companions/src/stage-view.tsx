@@ -6,6 +6,7 @@ import { loadFile } from './backend.ts'
 import { Backdrop } from './backdrop.tsx'
 import type { Companion, State } from './companion.ts'
 import type { Spectrum } from './speech/lip-sync.ts'
+import type { Emotion } from './speech/markers.ts'
 import type { CreateStage, Stage } from './stage/stage.ts'
 
 /** The companion on the stage, what is behind it, what it is doing, and what draws it. */
@@ -18,6 +19,8 @@ export interface StageViewProps {
   readonly createStage: CreateStage
   /** Gives what is heard of the avatar's voice at this moment, for its mouth to follow. */
   readonly heard: () => Spectrum | undefined
+  /** Gives the emotion of what is heard at this moment, for its face to follow. */
+  readonly emotion: () => Emotion | undefined
   /** Told of the stage once it is made, for what plays on it. It must stay the same function. */
   readonly onStage?: (stage: Stage | undefined) => void
 }
@@ -74,6 +77,7 @@ export function StageView({
   state,
   createStage,
   heard,
+  emotion,
   onStage,
 }: StageViewProps): ReactNode {
   const { container, stage } = useStage(createStage)
@@ -84,6 +88,9 @@ export function StageView({
   useEffect(() => {
     stage?.followVoice(heard)
   }, [stage, heard])
+  useEffect(() => {
+    stage?.followEmotion(emotion)
+  }, [stage, emotion])
   useEffect(() => {
     onStage?.(stage)
   }, [stage, onStage])

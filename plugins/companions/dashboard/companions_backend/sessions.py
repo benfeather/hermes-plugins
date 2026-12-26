@@ -27,3 +27,20 @@ def set_current_session(profile: str, session_id: str | None) -> None:
                 + "ON CONFLICT (profile) DO UPDATE SET session_id = excluded.session_id",
                 (profile, session_id),
             )
+
+
+def record_companion_session(session_id: str) -> None:
+    """Remember that a session is a companion's, also once it is no profile's current one."""
+    with database() as db:
+        _ = db.execute(
+            "INSERT OR IGNORE INTO companion_session VALUES (?)", (session_id,)
+        )
+
+
+def is_companion_session(session_id: str) -> bool:
+    """Whether the session's prompt has the companions' section."""
+    with database() as db:
+        found = db.execute(
+            "SELECT 1 FROM companion_session WHERE session_id = ?", (session_id,)
+        )
+        return found.fetchone() is not None

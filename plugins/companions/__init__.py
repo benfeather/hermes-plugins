@@ -1,5 +1,5 @@
-"""The companions' part in Hermes' own process: what they add to their sessions' system prompts. The
-page's backend and the page load from dashboard/ and desktop/."""
+"""The companions' part in Hermes' own process: what they add to their sessions' system prompts, and
+take out of their replies. The page's backend and the page load from dashboard/ and desktop/."""
 
 from collections.abc import Callable, Mapping
 from typing import Protocol
@@ -14,6 +14,23 @@ class PluginContext(Protocol):
         """Have Hermes add what the function returns for a session to that session's prompt."""
         ...
 
+    def register_hook(
+        self, hook_name: str, callback: Callable[[str, str], str | None]
+    ) -> object:
+        """Have Hermes call the function at that point of a turn, with its arguments by name."""
+        ...
+
+    def register_middleware(
+        self,
+        kind: str,
+        callback: Callable[
+            [Mapping[str, object], Callable[[Mapping[str, object]], object], str],
+            object,
+        ],
+    ) -> object:
+        """Have Hermes make that kind of call through the function, with its arguments by name."""
+        ...
+
 
 def _companion_section(session: Mapping[str, str]) -> str:
     # The backend's package loads FastAPI, which every `hermes` command would otherwise wait for
@@ -22,6 +39,25 @@ def _companion_section(session: Mapping[str, str]) -> str:
     return companion_section(session)
 
 
+def _strip_final_reply(response_text: str, session_id: str) -> str | None:
+    from .dashboard.companions_backend.reply_hooks import strip_final_reply
+
+    return strip_final_reply(response_text, session_id)
+
+
+def _strip_beside_tool_calls(
+    request: Mapping[str, object],
+    next_call: Callable[[Mapping[str, object]], object],
+    session_id: str,
+) -> object:
+    from .dashboard.companions_backend.reply_hooks import strip_beside_tool_calls
+
+    return strip_beside_tool_calls(request, next_call, session_id)
+
+
 def register(ctx: PluginContext) -> None:
-    """Add the companions' section to the system prompts of the sessions their page creates."""
+    """Add the companions' section to the system prompts of the sessions their page creates, and take
+    the markers it asks for out of their stored replies."""
     _ = ctx.register_system_prompt_section("companions", _companion_section)
+    _ = ctx.register_hook("transform_llm_output", _strip_final_reply)
+    _ = ctx.register_middleware("llm_execution", _strip_beside_tool_calls)

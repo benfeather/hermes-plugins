@@ -1,5 +1,6 @@
 import type { Companion, State } from '../../src/companion.ts'
 import type { Spectrum } from '../../src/speech/lip-sync.ts'
+import type { Emotion } from '../../src/speech/markers.ts'
 import type { CreateStage, Stage } from '../../src/stage/stage.ts'
 
 /** A stage that draws nothing, and records what the page asked of it. */
@@ -13,6 +14,8 @@ export interface FakeStage {
   readonly live: () => number
   /** What the mouth is given to follow at this moment. */
   readonly heard: () => Spectrum | undefined
+  /** The emotion the face is given to follow at this moment. */
+  readonly emotion: () => Emotion | undefined
   /** Ends the load in hand, with an error if it failed. */
   readonly finish: (error?: Error) => void
 }
@@ -27,6 +30,7 @@ export function fakeStage(): FakeStage {
   const gestures: string[] = []
   let live = 0
   let voice: Parameters<Stage['followVoice']>[0] | undefined
+  let feeling: Parameters<Stage['followEmotion']>[0] | undefined
   let finish: ((error?: Error) => void) | undefined
   return {
     shown,
@@ -34,6 +38,7 @@ export function fakeStage(): FakeStage {
     gestures,
     live: () => live,
     heard: () => voice?.(),
+    emotion: () => feeling?.(),
     finish: (error) => {
       finish?.(error)
     },
@@ -58,6 +63,9 @@ export function fakeStage(): FakeStage {
         },
         followVoice: (heard) => {
           voice = heard
+        },
+        followEmotion: (emotion) => {
+          feeling = emotion
         },
         dispose: () => {
           live -= 1

@@ -1,12 +1,22 @@
 // Cuts a reply into the sentences to speak while it is still being written. Hermes cleans each one of
 // its Markdown before it speaks, but it sees one at a time: a mark and its closing half must reach it
 // together, and a code block or a table must not reach it at all.
+import type { Emotion, Mark, MarkedText } from './markers.ts'
+
+/** A sentence to say. */
+export interface Sentence {
+  readonly text: string
+  /** What its marker has the face show while it is heard, or undefined for neutral. */
+  readonly emotion: Emotion | undefined
+}
 
 /** What to say next from a text, and how much of the text that takes up. */
 interface Cut {
   /** Empty when what comes next is a block that is not spoken. */
   readonly sentence: string
   readonly length: number
+  /** Whether what comes after it is the rest of the same sentence. */
+  readonly goesOn: boolean
 }
 
 // Below this a sentence is joined to the next one, so that "Hi!" or "2." is not a call of its own
@@ -19,6 +29,11 @@ const LONGEST_FIRST = 120
 const FENCE = /^[ \t]*(?<mark>`{3,}|~{3,})/u
 const TABLE_ROW = /^[ \t]*\|/u
 const PAUSES = /[,;:—]["')\]]*\s/gu
+const SENTENCE_END = /(?:[.!?…]|\n)["'”’)\]*_~\s]*$/u
+// What closes a quote or a mark after a sentence. At the end of a line still being written, the other
+// half of a mark may follow
+const CLOSING = /^(?:[*_~`"'”’)\]]+(?=\s|$)\s*)?/u
+const CLOSING_SO_FAR = /^(?:[*_~`"'”’)\]]+(?=\s)\s*)?/u
 const segmenter = new Intl.Segmenter(undefined, { granularity: 'sentence' })
 
 // A line with its break, or undefined while it is still being written
@@ -67,20 +82,25 @@ function shortened(text: string, longest: number): number {
 }
 
 // How much of a paragraph's line is its next sentence, or undefined while that is unknown
-function sentenceLength(line: string, complete: boolean, longest: number): number | undefined {
+function sentenceLength(
+  line: string,
+  complete: boolean,
+  longest: number,
+): Pick<Cut, 'length' | 'goesOn'> | undefined {
   let length = 0
   const segments = [...segmenter.segment(line)]
   for (const [index, { segment }] of segments.entries()) {
     // The one being written may go on
     if (index === segments.length - 1 && !complete) break
     length += segment.length
-    // What closes a quote or a mark belongs to the sentence before it
-    length += /^(?:[*_~`"'”’)\]]+(?=\s|$)\s*)?/u.exec(line.slice(length))?.[0].length ?? 0
+    // It belongs to the sentence before it
+    length += (complete ? CLOSING : CLOSING_SO_FAR).exec(line.slice(length))?.[0].length ?? 0
     if (length > longest) break
     if (length === line.length || (length >= SHORTEST && isWhole(line.slice(0, length))))
-      return length
+      return { length, goesOn: false }
   }
-  return line.length > longest ? shortened(line, longest) : undefined
+  if (line.length <= longest) return undefined
+  return { length: shortened(line, longest), goesOn: true }
 }
 
 // The next sentence of what follows the last cut, or undefined when more must be written first
@@ -90,22 +110,37 @@ function cutNext(text: string, first: boolean, ended: boolean): Cut | undefined 
   if (rest.trim() === '') return undefined
   const silent = silentLength(rest, ended)
   if (silent === undefined) return undefined
-  if (silent > 0) return { sentence: '', length: blank + silent }
+  if (silent > 0) return { sentence: '', length: blank + silent, goesOn: false }
   const line = lineAt(rest, 0, ended)
-  const length = sentenceLength(line ?? rest, line !== undefined, first ? LONGEST_FIRST : LONGEST)
-  if (length === undefined) return undefined
-  return { sentence: rest.slice(0, length).trim(), length: blank + length }
+  const next = sentenceLength(line ?? rest, line !== undefined, first ? LONGEST_FIRST : LONGEST)
+  if (next === undefined) return undefined
+  const { length, goesOn } = next
+  return { sentence: rest.slice(0, length).trim(), length: blank + length, goesOn }
+}
+
+// Where a marker next starts a sentence, which ends the one before it, however short that is
+function nextMarked({ text, marks }: MarkedText, from: number): number | undefined {
+  const startsOne = ({ at }: Mark): boolean => {
+    const before = text.slice(from, at)
+    return SENTENCE_END.test(before) && /\p{L}/u.test(before) && isWhole(before)
+  }
+  return marks.find((mark) => mark.at > from && startsOne(mark))?.at
+}
+
+// What the first marker in a part of a text names
+function emotionIn(marks: readonly Mark[], start: number, end: number): Emotion | undefined {
+  return marks.find(({ at }) => at >= start && at < end)?.emotion
 }
 
 /** Finds the sentences to say in a text that grows from call to call. */
 export interface SentenceReader {
   /**
    * Reads on in the text, all of it so far, and gives the sentences not given before.
-   * @param text - The text. The call after one with `ended` starts another.
+   * @param written - The text and its markers. The call after one with `ended` starts another.
    * @param ended - Whether the text is complete.
    * @param waiting - Whether the voice has nothing else to say, so the first sentence may be shorter.
    */
-  readonly read: (text: string, ended: boolean, waiting: boolean) => readonly string[]
+  readonly read: (written: MarkedText, ended: boolean, waiting: boolean) => readonly Sentence[]
   /** Drops the text in hand. */
   readonly reset: () => void
 }
@@ -116,20 +151,30 @@ export interface SentenceReader {
  */
 export function createSentenceReader(): SentenceReader {
   let at = 0
+  // The emotion of the sentence whose rest is still to be read
+  let held: Emotion | undefined
+  const reset = (): void => {
+    at = 0
+    held = undefined
+  }
   return {
-    read: (text, ended, waiting) => {
-      const sentences: string[] = []
-      const cut = (): Cut | undefined =>
-        cutNext(text.slice(at), waiting && sentences.length === 0, ended)
-      for (let next = cut(); next !== undefined; next = cut()) {
-        at += next.length
-        if (next.sentence !== '') sentences.push(next.sentence)
+    read: (written, ended, waiting) => {
+      const sentences: Sentence[] = []
+      const cut = (): Cut | undefined => {
+        const end = nextMarked(written, at)
+        const rest = written.text.slice(at, end)
+        return cutNext(rest, waiting && sentences.length === 0, ended || end !== undefined)
       }
-      if (ended) at = 0
+      for (let next = cut(); next !== undefined; next = cut()) {
+        const start = at
+        at += next.length
+        const emotion = held ?? emotionIn(written.marks, start, at)
+        held = next.goesOn ? emotion : undefined
+        if (next.sentence !== '') sentences.push({ text: next.sentence, emotion })
+      }
+      if (ended) reset()
       return sentences
     },
-    reset: () => {
-      at = 0
-    },
+    reset,
   }
 }
