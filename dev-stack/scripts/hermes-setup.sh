@@ -49,12 +49,19 @@ use_keyless_speech() {
   hermes "$@" config set stt.local.model base >/dev/null
 }
 
-install_plugins "$HERMES_HOME"
-install_plugins "$profile_home" -p "$profile"
-use_mock_model
-use_mock_model -p "$profile"
-use_keyless_speech
-use_keyless_speech -p "$profile"
+setup_profile() {
+  local home=$1
+  shift
+  install_plugins "$home" "$@"
+  use_mock_model "$@"
+  use_keyless_speech "$@"
+}
+
+# Each `hermes` call takes seconds, and the profiles share no config, so they are set up together
+setup_profile "$HERMES_HOME" &
+default_setup=$!
+setup_profile "$profile_home" -p "$profile"
+wait "$default_setup"
 
 # Writes a profile's honcho.json: one schema-2 host block on the shared workspace, as
 # `hermes memory setup honcho` writes it for a self-hosted server with auth off.

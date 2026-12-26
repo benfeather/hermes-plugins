@@ -1,4 +1,4 @@
-name: hermes-plugins-dev
+name: ${COMPOSE_PROJECT_NAME:-hermes-plugins-dev}
 
 # Upstream images, pinned by digest. Honcho's is the build of plastic-labs/honcho@da42e7b, Hermes'
 # of NousResearch/hermes-agent@4f19896 (1.1.1).
