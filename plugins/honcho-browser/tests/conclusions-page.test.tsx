@@ -4,8 +4,9 @@ import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it } from 'vitest'
 
 import { MemoryPage } from '../src/memory-page.tsx'
-import { fakeBackend, PAGE_SIZE } from './support/fake-backend.ts'
+import { fakeBackend } from './support/fake-backend.ts'
 import type { FakeBackend, FakeConclusion, FakeWorkspace } from './support/fake-backend.ts'
+import { fill } from './support/fill.ts'
 
 const runs: FakeConclusion = {
   id: 'c-runs',
@@ -106,12 +107,12 @@ describe('the Conclusions sidebar', () => {
 
   it('appends the next page with "Load more"', async () => {
     const user = userEvent.setup()
-    const many = Array.from({ length: PAGE_SIZE + 2 }, (_, index) => ({
+    const many = Array.from({ length: 3 }, (_, index) => ({
       ...lisbon,
       id: `c-${String(index)}`,
     }))
-    open(undefined, [{ ...shared, conclusions: many }])
-    await listed(many.slice(0, PAGE_SIZE).map(({ id }) => id))
+    open(undefined, [{ ...shared, conclusions: many, pageSize: 2 }])
+    await listed(many.slice(0, 2).map(({ id }) => id))
     await user.click(screen.getByRole('button', { name: 'Load more' }))
     await listed(many.map(({ id }) => id))
     expect(screen.queryByRole('button', { name: 'Load more' })).toBeNull()
@@ -141,7 +142,7 @@ describe('the Conclusions sidebar', () => {
     await listed([trams.id])
     expect(rowButtons()[0]?.textContent).toContain('sam → hermes')
     await user.click(await option('Direction', 'About sam'))
-    await user.type(screen.getByLabelText('Search conclusions'), 'SOURDOUGH')
+    fill('Search conclusions', 'SOURDOUGH')
     await listed([bread.id])
     expect(window.location.hash).toContain('conclusions.q=SOURDOUGH')
   })
@@ -155,9 +156,9 @@ describe('the Conclusions sidebar', () => {
     await listed([lisbon.id])
     expect(window.location.hash).toContain('conclusions.session=lisbon')
     await user.click(await option('Session', 'All sessions'))
-    await user.type(screen.getByLabelText('From'), '2026-10-01')
+    fill('From', '2026-10-01')
     await listed([runs.id, lisbon.id])
-    await user.type(screen.getByLabelText('To'), '2026-10-31')
+    fill('To', '2026-10-31')
     await listed([lisbon.id])
   })
 
