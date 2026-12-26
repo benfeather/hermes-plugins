@@ -78,10 +78,16 @@ open_companions() {
   agent-browser wait '.companions-picker button:not([disabled])' >/dev/null
 }
 
+# The Webapp's list gives the focus back to the picker a moment after it closes, which would take it from
+# a message that is typed next, whose Enter would then open the list again
 pick_profile() {
   agent-browser find role combobox click --name Profile >/dev/null
   until_shows "option \"$1\""
   agent-browser find role option click --name "$1" >/dev/null
+  if [[ $(holds "document.activeElement.matches('.companions-picker [role=combobox][aria-expanded=false]')" 5) != true ]]; then
+    echo "$0: the list of profiles stayed open" >&2
+    exit 1
+  fi
 }
 
 send_message() {

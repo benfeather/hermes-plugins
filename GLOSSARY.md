@@ -53,8 +53,11 @@ What the user and the agent said in the **Current session**, with the tools the 
 _Avoid_: History, log
 
 **Voice**:
-What a **Companion** says its replies aloud with: the speech its profile's Hermes config names.
+What a **Companion** says its replies aloud with: the voice the user chose for it, of the speech provider its profile's Hermes config names, or else the one that config names.
 _Avoid_: Speaker, TTS
+
+**Spoken style**:
+A **Companion**'s option that asks its profile for replies written to be said aloud. It rides in a section the plugin adds to the system prompt of a session the page creates, and holds for that conversation from its start.
 
 **Subtitle**:
 The sentence of a reply that is being heard, shown over the **Stage**.

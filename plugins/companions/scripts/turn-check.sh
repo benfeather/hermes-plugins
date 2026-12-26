@@ -45,7 +45,7 @@ check 'and the indicator is gone once the turn ends' \
   "$(holds "!document.querySelector('.companions-thinking-dots')" 2)"
 states=$(page 'chatCheck.states()' | jq --compact-output .)
 check "the states followed the turn: $states" "$([[ $states == \
-  '["thinking","talking","thinking","talking","idle"]' ]] && echo true)"
+  '["listening","thinking","talking","thinking","talking","idle"]' ]] && echo true)"
 
 start_over
 send_message 'first'

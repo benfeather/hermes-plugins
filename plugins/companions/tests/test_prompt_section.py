@@ -1,0 +1,162 @@
+import importlib.util
+import shutil
+import sys
+import tempfile
+import unittest
+from collections.abc import Callable, Generator, Mapping
+from contextlib import contextmanager
+from pathlib import Path
+from typing import cast, override
+from unittest import mock
+
+from companions_backend.prompt_section import section_text
+from companions_backend.routes import CurrentSession, write_current_session
+from companions_backend.speech_settings_routes import (
+    SpokenStyle,
+    read_spoken_style,
+    write_spoken_style,
+)
+from companions_backend.storage import MIGRATIONS, database
+from hermes_modules import hermes_homes
+
+PLUGIN = Path(__file__).parent.parent
+
+type Section = Callable[[Mapping[str, str]], str]
+type Register = Callable[[Context], None]
+
+
+def start_companion(session_id: str, profile: str = "coder") -> None:
+    """As the page does, before the session's first message."""
+    _ = write_current_session(profile, CurrentSession(session_id=session_id))
+
+
+def switch(on: bool, profile: str = "coder") -> None:
+    _ = write_spoken_style(profile, SpokenStyle(on=on))
+
+
+def nothing(_: object) -> str:
+    return ""
+
+
+class Context:
+    """What Hermes hands the plugin. It keeps the section that was registered."""
+
+    section: Section | None = None
+
+    def register_system_prompt_section(self, id: str, content: Section) -> None:
+        assert id
+        self.section = content
+
+
+@contextmanager
+def registered_section() -> Generator[Section]:
+    """Load the plugin as Hermes does, and take what it registers."""
+    spec = importlib.util.spec_from_file_location(
+        "companions_plugin",
+        PLUGIN / "__init__.py",
+        submodule_search_locations=[str(PLUGIN)],
+    )
+    assert spec is not None and spec.loader is not None
+    plugin = importlib.util.module_from_spec(spec)
+    context = Context()
+    with mock.patch.dict(sys.modules, {"companions_plugin": plugin}):
+        spec.loader.exec_module(plugin)
+        cast("Register", plugin.__dict__["register"])(context)
+        assert context.section is not None
+        yield context.section
+
+
+class PromptSectionTest(unittest.TestCase):
+    render: Section = staticmethod(nothing)
+
+    @override
+    def setUp(self) -> None:
+        _ = self.enterContext(hermes_homes())
+        self.render = self.enterContext(registered_section())
+
+    def prompt(
+        self, session_id: str, conversation_id: str = "", platform: str = "tui"
+    ) -> str:
+        return self.render(
+            {
+                "session_id": session_id,
+                "conversation_id": conversation_id or session_id,
+                "platform": platform,
+            }
+        )
+
+    def test_a_new_companion_session_has_it_with_the_switch_on(self) -> None:
+        switch(True)
+        start_companion("companion")
+        self.assertIn("spoken", self.prompt("companion"))
+
+    def test_none_has_it_with_the_switch_off(self) -> None:
+        self.assertFalse(read_spoken_style("coder").on)
+        start_companion("never on")
+        self.assertEqual(self.prompt("never on"), "")
+        switch(True)
+        switch(False)
+        start_companion("off again")
+        self.assertEqual(self.prompt("off again"), "")
+
+    def test_each_profile_has_its_own_switch(self) -> None:
+        switch(True, "coder")
+        start_companion("of default", "default")
+        self.assertEqual(self.prompt("of default"), "")
+
+    def test_a_normal_chat_never_has_it(self) -> None:
+        start_companion("companion")
+        for on in (False, True):
+            switch(on, "default")
+            switch(on, "coder")
+            with self.subTest(on=on):
+                self.assertEqual(self.prompt(f"normal {on}"), "")
+
+    def test_a_subagent_never_has_it(self) -> None:
+        for on in (False, True):
+            switch(on)
+            start_companion(f"companion {on}")
+            _ = self.prompt(f"companion {on}")
+            with self.subTest(on=on):
+                self.assertEqual(
+                    self.prompt(f"child {on}", f"companion {on}", "subagent"), ""
+                )
+
+    def test_a_session_keeps_what_it_started_with(self) -> None:
+        """Hermes renders the section again after it compresses a conversation."""
+        for on in (False, True):
+            switch(on)
+            start_companion(f"companion {on}")
+            first = self.prompt(f"companion {on}")
+            switch(not on)
+            start_companion("a newer one")
+            with self.subTest(on=on):
+                self.assertEqual(self.prompt(f"companion {on}"), first)
+                self.assertEqual(self.prompt("compressed", f"companion {on}"), first)
+
+    def test_a_session_from_before_the_plugin_had_sections_never_gains_one(
+        self,
+    ) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            for name in ("0001_create_current_session", "0002_create_companion_file"):
+                _ = shutil.copy(MIGRATIONS / f"{name}.sql", folder)
+            with database(Path(folder)) as db:
+                _ = db.execute("INSERT INTO current_session VALUES ('coder', 'old')")
+        switch(True)
+        self.assertEqual(self.prompt("old"), "")
+
+
+def greeting(profile: str) -> str | None:
+    return f"Hello, {profile}." if profile == "coder" else None
+
+
+def farewell(_: str) -> str | None:
+    return "Goodbye."
+
+
+class SectionTextTest(unittest.TestCase):
+    def test_it_joins_the_parts_a_profile_has(self) -> None:
+        parts = [greeting, farewell]
+        self.assertEqual(section_text("coder", parts), "Hello, coder.\n\nGoodbye.")
+        self.assertEqual(section_text("default", parts), "Goodbye.")
+        self.assertEqual(section_text("default", [greeting]), "")

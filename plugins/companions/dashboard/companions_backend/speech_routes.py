@@ -5,7 +5,8 @@ from base64 import b64encode
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 
-from .speech import SpeechError, speak
+from .hermes_tts import SpeechError
+from .speech import speak
 
 router = APIRouter()
 
@@ -26,7 +27,7 @@ class SpokenText(BaseModel):
 
 @router.post("/speech")
 def speak_text(request: SpeechRequest) -> SpokenText:
-    """Say a text in the voice that profile's Hermes config names."""
+    """Say a text in the voice of that profile's companion."""
     try:
         speech = speak(request.companion, request.text)
     except SpeechError as error:

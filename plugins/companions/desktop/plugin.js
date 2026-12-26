@@ -1194,7 +1194,7 @@ function uiStyles(rootClass) {
 `);
 }
 // plugins/companions/src/companions-page.tsx
-import { useEffect as useEffect8, useState as useState9 } from "react";
+import { useEffect as useEffect10, useState as useState13 } from "react";
 
 // plugins/companions/src/subtitle.tsx
 import { jsx as jsx5 } from "react/jsx-runtime";
@@ -1599,7 +1599,7 @@ function companionWith(avatar) {
 }
 
 // plugins/companions/src/settings/settings-drawer.tsx
-import { useId as useId4, useState as useState5 } from "react";
+import { useId as useId5, useState as useState9 } from "react";
 
 // plugins/companions/src/settings/file-control.tsx
 import { Button as Button4 } from "@hermes/plugin-sdk";
@@ -1777,27 +1777,323 @@ function BackdropBody({ settings, setFile }) {
 }
 var backdropSection = { title: "Backdrop", Body: BackdropBody };
 
+// plugins/companions/src/settings/spoken-style-section.tsx
+import { useState as useState7 } from "react";
+
+// plugins/companions/src/settings/speech-context.tsx
+import { createContext as createContext2, use, useMemo } from "react";
+import { jsx as jsx14 } from "react/jsx-runtime";
+var SpeechContext = createContext2(undefined);
+function SpeechProvider({
+  profile,
+  speechSettings,
+  output,
+  isBusy,
+  children
+}) {
+  const tools = useMemo(() => ({ profile, speechSettings, output, isBusy }), [profile, speechSettings, output, isBusy]);
+  return /* @__PURE__ */ jsx14(SpeechContext, {
+    value: tools,
+    children
+  });
+}
+function useSpeechTools() {
+  const tools = use(SpeechContext);
+  if (tools === undefined)
+    throw new Error("A speech section needs a SpeechProvider around it.");
+  return tools;
+}
+
+// plugins/companions/src/settings/use-attempt.ts
+import { useState as useState5 } from "react";
+function useAttempt() {
+  const [isRunning, setIsRunning] = useState5(false);
+  const [error, setError] = useState5();
+  return {
+    isRunning,
+    error,
+    run: async (action) => {
+      setIsRunning(true);
+      setError(undefined);
+      try {
+        await action();
+      } catch (error_) {
+        setError(error_ instanceof Error ? error_.message : String(error_));
+      }
+      setIsRunning(false);
+    }
+  };
+}
+
+// plugins/companions/src/settings/use-loaded.ts
+import { useEffect as useEffect5, useState as useState6 } from "react";
+function useLoaded(load, profile) {
+  const [loaded, setLoaded] = useState6({});
+  useEffect5(() => {
+    let current = true;
+    const read = async () => {
+      let result;
+      try {
+        result = { value: await load(profile) };
+      } catch (error) {
+        result = { error: error instanceof Error ? error.message : String(error) };
+      }
+      if (current)
+        setLoaded(result);
+    };
+    read();
+    return () => {
+      current = false;
+    };
+  }, [load, profile]);
+  return loaded;
+}
+
+// plugins/companions/src/settings/spoken-style-section.tsx
+import { jsx as jsx15, jsxs as jsxs11, Fragment as Fragment7 } from "react/jsx-runtime";
+function SpokenStyleSwitch({ startsOn }) {
+  const { profile, speechSettings } = useSpeechTools();
+  const [isOn, setIsOn] = useState7(startsOn);
+  const { isRunning, error, run } = useAttempt();
+  return /* @__PURE__ */ jsxs11(Fragment7, {
+    children: [
+      /* @__PURE__ */ jsxs11("label", {
+        className: "companions-switch",
+        children: [
+          /* @__PURE__ */ jsx15("input", {
+            type: "checkbox",
+            role: "switch",
+            checked: isOn,
+            disabled: isRunning,
+            onChange: ({ currentTarget }) => {
+              const { checked } = currentTarget;
+              run(async () => {
+                await speechSettings.setSpokenStyle(profile, checked);
+                setIsOn(checked);
+              });
+            }
+          }),
+          "Ask for spoken-style replies"
+        ]
+      }),
+      /* @__PURE__ */ jsx15("p", {
+        children: "Asks the agent for natural spoken English, without Markdown, lists or code. A change applies from the next conversation, and leaves this one as it is."
+      }),
+      error !== undefined && /* @__PURE__ */ jsx15(ErrorMessage, {
+        children: error
+      })
+    ]
+  });
+}
+function SpokenStyleBody() {
+  const { profile, speechSettings } = useSpeechTools();
+  const { value, error } = useLoaded(speechSettings.readSpokenStyle, profile);
+  if (error !== undefined)
+    return /* @__PURE__ */ jsx15(ErrorMessage, {
+      children: error
+    });
+  if (value === undefined)
+    return /* @__PURE__ */ jsx15(StatusMessage, {
+      children: "Loading the style…"
+    });
+  return /* @__PURE__ */ jsx15(SpokenStyleSwitch, {
+    startsOn: value
+  });
+}
+var spokenStyleSection = { title: "Spoken style", Body: SpokenStyleBody };
+
+// plugins/companions/src/settings/voice-section.tsx
+import { Button as Button5 } from "@hermes/plugin-sdk";
+
+// plugins/companions/src/settings/use-preview.ts
+import { useEffect as useEffect6, useRef as useRef4 } from "react";
+var PREVIEW = "Hello, this is how I will sound when we talk.";
+function usePreview() {
+  const { profile, output, isBusy } = useSpeechTools();
+  const mayPlay = useRef4(false);
+  const isPlaying = useRef4(false);
+  useEffect6(() => {
+    mayPlay.current = !isBusy;
+    return () => {
+      mayPlay.current = false;
+    };
+  }, [isBusy]);
+  useEffect6(() => () => {
+    if (isPlaying.current)
+      output.speaker.stop();
+  }, [output]);
+  return async () => {
+    const { audio } = await output.voice(profile, PREVIEW);
+    const play = await output.speaker.load(audio);
+    if (!mayPlay.current)
+      return;
+    isPlaying.current = true;
+    try {
+      await play();
+    } finally {
+      isPlaying.current = false;
+    }
+  };
+}
+
+// plugins/companions/src/settings/voice-field.tsx
+import { Input as Input3 } from "@hermes/plugin-sdk";
+import { useId as useId4, useRef as useRef5, useState as useState8 } from "react";
+import { jsx as jsx16, jsxs as jsxs12, Fragment as Fragment8 } from "react/jsx-runtime";
+function VoiceField({ provider, voice, onChange, onDone }) {
+  const { profile, speechSettings } = useSpeechTools();
+  const { value: voices = [] } = useLoaded(speechSettings.listVoices, profile);
+  const id = useId4();
+  return /* @__PURE__ */ jsxs12(Fragment8, {
+    children: [
+      /* @__PURE__ */ jsx16(Input3, {
+        "aria-label": "Voice",
+        "aria-describedby": `${id}-hint`,
+        placeholder: "Hermes’ configured voice",
+        list: `${id}-voices`,
+        value: voice,
+        onChange: ({ currentTarget }) => {
+          onChange(currentTarget.value);
+        },
+        onBlur: onDone,
+        onKeyDown: ({ key }) => {
+          if (key === "Enter")
+            onDone();
+        }
+      }),
+      /* @__PURE__ */ jsx16("datalist", {
+        id: `${id}-voices`,
+        children: voices.map((listed) => /* @__PURE__ */ jsx16("option", {
+          value: listed.id,
+          children: listed.label
+        }, listed.id))
+      }),
+      /* @__PURE__ */ jsxs12("p", {
+        id: `${id}-hint`,
+        children: [
+          voices.length > 0 ? `Pick one of the ${voices.length} voices of ${provider}, or type a voice’s ID.` : `Type the ID of a voice of ${provider}.`,
+          " ",
+          "Empty is the voice Hermes is configured with."
+        ]
+      })
+    ]
+  });
+}
+function useVoiceDraft(kept, keep) {
+  const [voice, setVoice] = useState8(kept);
+  const last = useRef5({
+    voice: kept,
+    saved: Promise.resolve()
+  });
+  return {
+    voice,
+    setVoice,
+    save: async () => {
+      const chosen = voice.trim();
+      if (chosen !== last.current.voice)
+        last.current = { voice: chosen, saved: keep(chosen) };
+      const mine = last.current;
+      try {
+        await mine.saved;
+      } catch (error) {
+        if (last.current === mine)
+          last.current = { saved: Promise.resolve() };
+        throw error;
+      }
+    }
+  };
+}
+
+// plugins/companions/src/settings/voice-section.tsx
+import { jsx as jsx17, jsxs as jsxs13, Fragment as Fragment9 } from "react/jsx-runtime";
+function VoiceControls({ settings }) {
+  const { provider, refusal } = settings;
+  const { profile, speechSettings, output, isBusy } = useSpeechTools();
+  const canPick = provider !== undefined && refusal === undefined;
+  const { voice, setVoice, save } = useVoiceDraft(settings.voice ?? "", async (chosen) => {
+    if (canPick)
+      await speechSettings.chooseVoice(profile, provider, chosen);
+  });
+  const saving = useAttempt();
+  const preview = useAttempt();
+  const play = usePreview();
+  const error = preview.error ?? saving.error;
+  return /* @__PURE__ */ jsxs13(Fragment9, {
+    children: [
+      canPick ? /* @__PURE__ */ jsx17(VoiceField, {
+        provider,
+        voice,
+        onChange: setVoice,
+        onDone: () => {
+          saving.run(save);
+        }
+      }) : /* @__PURE__ */ jsx17("p", {
+        children: refusal
+      }),
+      /* @__PURE__ */ jsx17("div", {
+        children: /* @__PURE__ */ jsx17(Button5, {
+          variant: "outline",
+          size: "sm",
+          disabled: isBusy || preview.isRunning,
+          onClick: () => {
+            output.speaker.unlock();
+            preview.run(async () => {
+              await save();
+              await play();
+            });
+          },
+          children: "Preview voice"
+        })
+      }),
+      error !== undefined && /* @__PURE__ */ jsx17(ErrorMessage, {
+        children: error
+      })
+    ]
+  });
+}
+function VoiceBody() {
+  const { profile, speechSettings } = useSpeechTools();
+  const { value, error } = useLoaded(speechSettings.readVoice, profile);
+  if (error !== undefined)
+    return /* @__PURE__ */ jsx17(ErrorMessage, {
+      children: error
+    });
+  if (value === undefined)
+    return /* @__PURE__ */ jsx17(StatusMessage, {
+      children: "Loading the voice…"
+    });
+  return /* @__PURE__ */ jsx17(VoiceControls, {
+    settings: value
+  });
+}
+var voiceSection = { title: "Voice", Body: VoiceBody };
+
 // plugins/companions/src/settings/settings-drawer.tsx
-import { jsx as jsx14, jsxs as jsxs11 } from "react/jsx-runtime";
-var sections = [avatarSection, backdropSection];
+import { jsx as jsx18, jsxs as jsxs14 } from "react/jsx-runtime";
+var sections = [
+  avatarSection,
+  backdropSection,
+  voiceSection,
+  spokenStyleSection
+];
 function SettingsPanel({
   id,
   configured
 }) {
   const { settings, setFile } = configured;
-  return /* @__PURE__ */ jsx14("section", {
+  return /* @__PURE__ */ jsx18("section", {
     id,
     "aria-label": "Companion settings",
     className: "companions-settings companions-surface",
-    children: settings === undefined ? /* @__PURE__ */ jsx14(StatusMessage, {
+    children: settings === undefined ? /* @__PURE__ */ jsx18(StatusMessage, {
       children: "Loading the settings…"
-    }) : sections.map(({ title, Body }) => /* @__PURE__ */ jsxs11("section", {
+    }) : sections.map(({ title, Body }) => /* @__PURE__ */ jsxs14("section", {
       "aria-label": title,
       children: [
-        /* @__PURE__ */ jsx14("h2", {
+        /* @__PURE__ */ jsx18("h2", {
           children: title
         }),
-        /* @__PURE__ */ jsx14(Body, {
+        /* @__PURE__ */ jsx18(Body, {
           settings,
           setFile
         })
@@ -1806,12 +2102,12 @@ function SettingsPanel({
   });
 }
 function SettingsDrawer({ configured }) {
-  const [open, setOpen] = useState5(false);
-  const id = useId4();
-  return /* @__PURE__ */ jsxs11("div", {
+  const [open, setOpen] = useState9(false);
+  const id = useId5();
+  return /* @__PURE__ */ jsxs14("div", {
     className: "companions-configure",
     children: [
-      /* @__PURE__ */ jsx14(IconButton, {
+      /* @__PURE__ */ jsx18(IconButton, {
         icon: "settings-gear",
         label: "Companion settings",
         expanded: open,
@@ -1820,13 +2116,13 @@ function SettingsDrawer({ configured }) {
           setOpen(!open);
         }
       }),
-      configured.error !== undefined && /* @__PURE__ */ jsx14("div", {
+      configured.error !== undefined && /* @__PURE__ */ jsx18("div", {
         className: "companions-settings companions-surface",
-        children: /* @__PURE__ */ jsx14(ErrorMessage, {
+        children: /* @__PURE__ */ jsx18(ErrorMessage, {
           children: configured.error
         })
       }),
-      open && configured.error === undefined && /* @__PURE__ */ jsx14(SettingsPanel, {
+      open && configured.error === undefined && /* @__PURE__ */ jsx18(SettingsPanel, {
         id,
         configured
       })
@@ -1835,7 +2131,7 @@ function SettingsDrawer({ configured }) {
 }
 
 // plugins/companions/src/stage-view.tsx
-import { useEffect as useEffect6, useRef as useRef4, useState as useState7 } from "react";
+import { useEffect as useEffect8, useRef as useRef6, useState as useState11 } from "react";
 
 // plugins/companions/src/backend.ts
 function webappGlobal(name) {
@@ -1885,11 +2181,11 @@ async function uploadToBackend(rest, path, file) {
 }
 
 // plugins/companions/src/backdrop.tsx
-import { useEffect as useEffect5, useState as useState6 } from "react";
-import { jsx as jsx15 } from "react/jsx-runtime";
+import { useEffect as useEffect7, useState as useState10 } from "react";
+import { jsx as jsx19 } from "react/jsx-runtime";
 function useImage(path) {
-  const [loaded, setLoaded] = useState6();
-  useEffect5(() => {
+  const [loaded, setLoaded] = useState10();
+  useEffect7(() => {
     let current = true;
     let url;
     const load = async (from) => {
@@ -1920,14 +2216,14 @@ function Backdrop({ path }) {
   if (image === undefined)
     return;
   if ("error" in image) {
-    return /* @__PURE__ */ jsx15("div", {
+    return /* @__PURE__ */ jsx19("div", {
       className: "companions-status",
-      children: /* @__PURE__ */ jsx15(ErrorMessage, {
+      children: /* @__PURE__ */ jsx19(ErrorMessage, {
         children: image.error
       })
     });
   }
-  return /* @__PURE__ */ jsx15("img", {
+  return /* @__PURE__ */ jsx19("img", {
     className: "companions-backdrop",
     src: image.url,
     alt: ""
@@ -1935,11 +2231,11 @@ function Backdrop({ path }) {
 }
 
 // plugins/companions/src/stage-view.tsx
-import { jsx as jsx16, jsxs as jsxs12, Fragment as Fragment7 } from "react/jsx-runtime";
+import { jsx as jsx20, jsxs as jsxs15, Fragment as Fragment10 } from "react/jsx-runtime";
 function useStage(createStage) {
-  const container = useRef4(null);
-  const [stage, setStage] = useState7();
-  useEffect6(() => {
+  const container = useRef6(null);
+  const [stage, setStage] = useState11();
+  useEffect8(() => {
     if (container.current === null)
       return;
     const created = createStage(container.current, loadFile);
@@ -1951,8 +2247,8 @@ function useStage(createStage) {
   return { container, stage };
 }
 function useShowing(stage, companion) {
-  const [showing, setShowing] = useState7("loading");
-  useEffect6(() => {
+  const [showing, setShowing] = useState11("loading");
+  useEffect8(() => {
     let current = true;
     const show = async (on, next) => {
       setShowing("loading");
@@ -1982,28 +2278,28 @@ function StageView({
 }) {
   const { container, stage } = useStage(createStage);
   const showing = useShowing(stage, companion);
-  useEffect6(() => {
+  useEffect8(() => {
     stage?.setState(state);
   }, [stage, state]);
-  useEffect6(() => {
+  useEffect8(() => {
     stage?.followVoice(heard);
   }, [stage, heard]);
-  return /* @__PURE__ */ jsxs12(Fragment7, {
+  return /* @__PURE__ */ jsxs15(Fragment10, {
     children: [
-      /* @__PURE__ */ jsx16(Backdrop, {
+      /* @__PURE__ */ jsx20(Backdrop, {
         path: backdrop
       }),
-      /* @__PURE__ */ jsx16("div", {
+      /* @__PURE__ */ jsx20("div", {
         ref: container,
         className: "companions-stage"
       }),
-      /* @__PURE__ */ jsxs12("div", {
+      /* @__PURE__ */ jsxs15("div", {
         className: "companions-status",
         children: [
-          showing === "loading" && /* @__PURE__ */ jsx16(StatusMessage, {
+          showing === "loading" && /* @__PURE__ */ jsx20(StatusMessage, {
             children: "Loading the avatar…"
           }),
-          typeof showing === "object" && /* @__PURE__ */ jsx16(ErrorMessage, {
+          typeof showing === "object" && /* @__PURE__ */ jsx20(ErrorMessage, {
             children: showing.error
           })
         ]
@@ -2013,11 +2309,11 @@ function StageView({
 }
 
 // plugins/companions/src/use-companion.ts
-import { useCallback, useEffect as useEffect7, useMemo, useRef as useRef5, useState as useState8 } from "react";
+import { useCallback, useEffect as useEffect9, useMemo as useMemo2, useRef as useRef7, useState as useState12 } from "react";
 function useCompanion(profile, store) {
-  const [known, setKnown] = useState8();
-  const shown = useRef5(profile);
-  useEffect7(() => {
+  const [known, setKnown] = useState12();
+  const shown = useRef7(profile);
+  useEffect9(() => {
     shown.current = profile;
     let current = true;
     const read = async (from) => {
@@ -2045,7 +2341,7 @@ function useCompanion(profile, store) {
   }, [profile, store]);
   const avatar = known?.settings?.avatar?.path;
   const isKnown = known !== undefined;
-  const companion = useMemo(() => isKnown ? companionWith(avatar) : undefined, [isKnown, avatar]);
+  const companion = useMemo2(() => isKnown ? companionWith(avatar) : undefined, [isKnown, avatar]);
   const own = known?.profile === profile ? known : undefined;
   return {
     companion,
@@ -2057,24 +2353,32 @@ function useCompanion(profile, store) {
 }
 
 // plugins/companions/src/configured-stage.tsx
-import { jsx as jsx17, jsxs as jsxs13, Fragment as Fragment8 } from "react/jsx-runtime";
+import { jsx as jsx21, jsxs as jsxs16, Fragment as Fragment11 } from "react/jsx-runtime";
 function ConfiguredStage({
   profile,
   isWithoutProfile,
   companions,
+  speechSettings,
+  output,
   ...stage
 }) {
   const configured = useCompanion(profile, companions);
-  return /* @__PURE__ */ jsxs13(Fragment8, {
+  return /* @__PURE__ */ jsxs16(Fragment11, {
     children: [
-      /* @__PURE__ */ jsx17(StageView, {
+      /* @__PURE__ */ jsx21(StageView, {
         ...stage,
         companion: isWithoutProfile ? defaultCompanion : configured.companion,
         backdrop: configured.backdrop
       }),
-      profile !== undefined && /* @__PURE__ */ jsx17(SettingsDrawer, {
-        configured
-      }, profile)
+      profile !== undefined && /* @__PURE__ */ jsx21(SpeechProvider, {
+        profile,
+        speechSettings,
+        output,
+        isBusy: stage.state !== "idle",
+        children: /* @__PURE__ */ jsx21(SettingsDrawer, {
+          configured
+        }, profile)
+      })
     ]
   });
 }
@@ -2096,7 +2400,7 @@ function parseProfiles(data) {
 }
 
 // plugins/companions/src/use-conversation.ts
-import { useMemo as useMemo2, useSyncExternalStore } from "react";
+import { useMemo as useMemo3, useSyncExternalStore } from "react";
 
 // plugins/companions/src/transcript.ts
 function isRow(value) {
@@ -2655,16 +2959,16 @@ function createConversation(profile, gateway, sessions, output) {
 var followNothing = () => () => {};
 var viewNothing = () => emptyView;
 function useConversation(profile, gateway, sessions, output) {
-  const conversation = useMemo2(() => profile === undefined ? undefined : createConversation(profile, gateway, sessions, output), [profile, gateway, sessions, output]);
+  const conversation = useMemo3(() => profile === undefined ? undefined : createConversation(profile, gateway, sessions, output), [profile, gateway, sessions, output]);
   const view = useSyncExternalStore(conversation?.follow ?? followNothing, conversation?.view ?? viewNothing);
   return { conversation, view };
 }
 
 // plugins/companions/src/companions-page.tsx
-import { jsx as jsx18, jsxs as jsxs14 } from "react/jsx-runtime";
+import { jsx as jsx22, jsxs as jsxs17 } from "react/jsx-runtime";
 function useProfiles(listProfiles) {
-  const [profiles, setProfiles] = useState9({ names: [] });
-  useEffect8(() => {
+  const [profiles, setProfiles] = useState13({ names: [] });
+  useEffect10(() => {
     let current = true;
     const read = async () => {
       let result;
@@ -2689,36 +2993,39 @@ function CompanionsPage({
   gateway,
   sessions,
   companions,
-  output
+  output,
+  speechSettings
 }) {
   const profiles = useProfiles(listProfiles);
-  const [picked, setPicked] = useState9();
+  const [picked, setPicked] = useState13();
   const profile = picked ?? ("names" in profiles ? profiles.names[0] : undefined);
   const { conversation, view } = useConversation(profile, gateway, sessions, output);
-  return /* @__PURE__ */ jsxs14("div", {
+  return /* @__PURE__ */ jsxs17("div", {
     className: "companions",
     "data-state": view.state,
     children: [
-      /* @__PURE__ */ jsx18(ConfiguredStage, {
+      /* @__PURE__ */ jsx22(ConfiguredStage, {
         profile,
         isWithoutProfile: "error" in profiles,
         companions,
         createStage,
         state: view.state,
-        heard: output.speaker.heard
+        heard: output.speaker.heard,
+        speechSettings,
+        output
       }),
-      /* @__PURE__ */ jsx18("div", {
+      /* @__PURE__ */ jsx22("div", {
         className: "companions-picker",
-        children: "error" in profiles ? /* @__PURE__ */ jsx18(ErrorMessage, {
+        children: "error" in profiles ? /* @__PURE__ */ jsx22(ErrorMessage, {
           children: profiles.error
-        }) : /* @__PURE__ */ jsx18(Picker, {
+        }) : /* @__PURE__ */ jsx22(Picker, {
           label: "Profile",
           value: profile,
           choices: profiles.names.map((name) => ({ value: name, label: name })),
           onChange: setPicked
         })
       }),
-      conversation !== undefined && /* @__PURE__ */ jsx18(ChatControls, {
+      conversation !== undefined && /* @__PURE__ */ jsx22(ChatControls, {
         conversation,
         view
       })
@@ -2794,6 +3101,66 @@ function createCurrentSessions(rest) {
     write: async (profile, storedId) => {
       const body = { session_id: storedId ?? null };
       await callBackend(rest, pathOf2(profile), { method: "PUT", body });
+    }
+  };
+}
+
+// plugins/companions/src/settings/speech-settings.ts
+function malformed2() {
+  return new TypeError("The backend sent malformed speech settings.");
+}
+function optionalText(value) {
+  if (value === null)
+    return;
+  if (typeof value !== "string")
+    throw malformed2();
+  return value;
+}
+function voiceOf(data) {
+  if (typeof data !== "object" || data === null)
+    throw malformed2();
+  if (!(("provider" in data) && ("voice" in data) && ("refusal" in data)))
+    throw malformed2();
+  return {
+    provider: optionalText(data.provider),
+    voice: optionalText(data.voice),
+    refusal: optionalText(data.refusal)
+  };
+}
+function listedVoiceOf(data) {
+  if (typeof data === "object" && data !== null && "id" in data && "label" in data) {
+    const { id, label } = data;
+    if (typeof id === "string" && typeof label === "string")
+      return { id, label };
+  }
+  throw malformed2();
+}
+function isOn(data) {
+  if (typeof data === "object" && data !== null && "on" in data && typeof data.on === "boolean") {
+    return data.on;
+  }
+  throw malformed2();
+}
+function pathOf3(profile, setting) {
+  return `/speech-settings/${encodeURIComponent(profile)}/${setting}`;
+}
+function createSpeechSettings(rest) {
+  return {
+    readVoice: async (profile) => voiceOf(await callBackend(rest, pathOf3(profile, "voice"))),
+    chooseVoice: async (profile, provider, voice) => {
+      const body = { provider, voice };
+      await callBackend(rest, pathOf3(profile, "voice"), { method: "PUT", body });
+    },
+    listVoices: async (profile) => {
+      const voices = await callBackend(rest, pathOf3(profile, "voices"));
+      if (!Array.isArray(voices))
+        throw malformed2();
+      return voices.map((voice) => listedVoiceOf(voice));
+    },
+    readSpokenStyle: async (profile) => isOn(await callBackend(rest, pathOf3(profile, "spoken-style"))),
+    setSpokenStyle: async (profile, on) => {
+      const body = { on };
+      await callBackend(rest, pathOf3(profile, "spoken-style"), { method: "PUT", body });
     }
   };
 }
@@ -72641,6 +73008,12 @@ var settingsRules = [
   [".companions-file-control", "display:flex;flex-wrap:wrap;gap:.25rem"]
 ];
 
+// plugins/companions/src/settings/speech-rules.ts
+var speechRules = [
+  [".companions-switch", "display:flex;align-items:center;gap:.5rem;cursor:pointer"],
+  [".companions-switch input", "margin:0;accent-color:var(--ui-accent)"]
+];
+
 // plugins/companions/src/styles.ts
 var ROOT = ".companions";
 var pageRules = [
@@ -72732,6 +73105,7 @@ var thinkingKeyframes = "@keyframes companions-thinking{0%,60%,100%{opacity:.35;
 var companionsStyles = [
   uiStyles(ROOT),
   scopeRules(ROOT, [...pageRules, ...chatRules, ...settingsRules]),
+  scopeRules(ROOT, speechRules),
   scopeRules(ROOT, thinkingRules),
   scopeRules(ROOT, thinkingMotionRules, "@media (prefers-reduced-motion:no-preference)"),
   thinkingKeyframes
@@ -72739,7 +73113,7 @@ var companionsStyles = [
 `);
 
 // plugins/companions/src/plugin.tsx
-import { jsx as jsx19 } from "react/jsx-runtime";
+import { jsx as jsx23 } from "react/jsx-runtime";
 var COMPANIONS_PATH = "/companions";
 var plugin = {
   id: "companions",
@@ -72754,19 +73128,21 @@ var plugin = {
     });
     const sessions = createCurrentSessions(ctx.rest);
     const companions = createCompanionStore(ctx.rest);
+    const speechSettings = createSpeechSettings(ctx.rest);
     const output = { voice: createVoice(ctx.rest), speaker: createSpeaker() };
     ctx.registerMany([
       {
         id: "page",
         area: ROUTES_AREA,
         data: { path: COMPANIONS_PATH },
-        render: () => /* @__PURE__ */ jsx19(CompanionsPage, {
+        render: () => /* @__PURE__ */ jsx23(CompanionsPage, {
           listProfiles: host.profiles.list,
           createStage,
           gateway: host,
           sessions,
           companions,
-          output
+          output,
+          speechSettings
         })
       },
       {
