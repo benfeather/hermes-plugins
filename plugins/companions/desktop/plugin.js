@@ -70345,7 +70345,7 @@ function interceptControlUp(event) {
 // plugins/companions/src/stage/framing.ts
 var FIELD_OF_VIEW = 30;
 var HEADROOM = 0.08;
-var FOOTROOM = 0.04;
+var FOOTROOM = 0.08;
 var HEIGHT_PER_DISTANCE = 2 * Math.tan(FIELD_OF_VIEW * Math.PI / 360);
 function distanceToShow(top, bottom, footroom = 0) {
   return (top - bottom) / (1 - HEADROOM - footroom) / HEIGHT_PER_DISTANCE;

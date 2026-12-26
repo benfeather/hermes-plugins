@@ -22,7 +22,7 @@ export const FIELD_OF_VIEW = 30
 
 // Shares of the frame's height left empty above the head and below the feet
 const HEADROOM = 0.08
-const FOOTROOM = 0.04
+const FOOTROOM = 0.08
 
 const HEIGHT_PER_DISTANCE = 2 * Math.tan((FIELD_OF_VIEW * Math.PI) / 360)
 
