@@ -1,10 +1,12 @@
-import type { Companion } from '../../src/companion.ts'
+import type { Companion, State } from '../../src/companion.ts'
 import type { CreateStage } from '../../src/stage/stage.ts'
 
 /** A stage that draws nothing, and records what the page asked of it. */
 export interface FakeStage {
   readonly createStage: CreateStage
   readonly shown: readonly Companion[]
+  /** The states the page set, in order. */
+  readonly states: readonly State[]
   readonly live: () => number
   /** Ends the load in hand, with an error if it failed. */
   readonly finish: (error?: Error) => void
@@ -16,10 +18,12 @@ export interface FakeStage {
  */
 export function fakeStage(): FakeStage {
   const shown: Companion[] = []
+  const states: State[] = []
   let live = 0
   let finish: ((error?: Error) => void) | undefined
   return {
     shown,
+    states,
     live: () => live,
     finish: (error) => {
       finish?.(error)
@@ -36,7 +40,9 @@ export function fakeStage(): FakeStage {
           }
           return promise
         },
-        setState: () => {},
+        setState: (state) => {
+          states.push(state)
+        },
         dispose: () => {
           live -= 1
         },

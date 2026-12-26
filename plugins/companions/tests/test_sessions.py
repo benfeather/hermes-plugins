@@ -5,8 +5,10 @@ from typing import override
 from companions_backend.routes import (
     CurrentSession,
     read_current_session,
+    router,
     write_current_session,
 )
+from fastapi.routing import APIRoute
 from hermes_modules import HermesHomes, hermes_homes
 
 
@@ -46,3 +48,12 @@ class CurrentSessionTest(unittest.TestCase):
         write("coder", "of coder")
         self.homes.home = self.homes.root
         self.assertEqual(read("coder"), "of coder")
+
+
+class RoutesTest(unittest.TestCase):
+    def test_no_route_takes_the_name_hermes_reads_its_own_profile_from(self) -> None:
+        for route in router.routes:
+            if isinstance(route, APIRoute):
+                params = [*route.dependant.path_params, *route.dependant.query_params]
+                with self.subTest(route=route.path):
+                    self.assertNotIn("profile", [param.name for param in params])

@@ -1,11 +1,15 @@
 // The one module that knows how to reach the plugin's backend.
 //
-// `ctx.rest` parses every response as JSON, so a file comes through the page's own `fetch`. That
+// JSON goes through `ctx.rest`, which parses every response, so a file comes through the page's own
+// `fetch`. That
 // rests on three Webapp internals, read here alone: `__HERMES_BASE_PATH__`, `__HERMES_AUTH_REQUIRED__`
 // and the session token's key in `sessionStorage`.
 //
 // Hermes runs a call for the profile its `?profile=` names, and buffers it in another process unless
-// that is the launch profile. So no call here names one: a companion's profile needs another name.
+// that is the launch profile. `ctx.rest` names the focused agent's when a path names none, so a JSON
+// call pins the launch profile with an empty one. A companion's profile needs another name, in a
+// route's path too.
+import type { PluginContext } from '@hermes/plugin-sdk'
 
 function webappGlobal(name: string): unknown {
   return Reflect.get(window, name)
@@ -36,4 +40,22 @@ export async function loadFile(path: string): Promise<ArrayBuffer> {
   })
   if (!response.ok) throw new Error(`The backend answered ${response.status} for ${path}.`)
   return response.arrayBuffer()
+}
+
+/** The Webapp's door to a plugin's backend, as it hands it to the plugin. */
+export type Rest = PluginContext['rest']
+
+/**
+ * Calls a JSON route of the plugin's backend, as the launch profile.
+ * @param rest - The plugin's `ctx.rest`.
+ * @param path - The route's path under the backend, with its query, if any.
+ * @param options - The method and the body, for a call that is not a plain GET.
+ * @returns The response's parsed JSON.
+ */
+export function callBackend(
+  rest: Rest,
+  path: string,
+  options?: Parameters<Rest>[1],
+): Promise<unknown> {
+  return rest(`${path}${path.includes('?') ? '&' : '?'}profile=`, options)
 }

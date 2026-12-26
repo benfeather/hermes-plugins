@@ -1,0 +1,75 @@
+#!/usr/bin/env python3
+"""slow-model.py: an OpenAI-compatible model for the dev stack that streams slowly enough to watch. It
+calls the `terminal` tool for a message with "use a tool", and fails for one with "fail now"."""
+
+import json
+import time
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from typing import cast, override
+
+WORD_SECONDS = 0.08
+COMMAND = "sleep 3; echo done"
+REPLY = "This is a slow reply, streamed word by word. " * 6
+
+
+def chunk(delta: dict[str, object], finish: str | None = None) -> bytes:
+    choice = {"index": 0, "delta": delta, "finish_reason": finish}
+    body = {"id": "slow", "object": "chat.completion.chunk", "choices": [choice]}
+    return f"data: {json.dumps(body | {'created': 0, 'model': 'slow'})}\n\n".encode()
+
+
+class Handler(BaseHTTPRequestHandler):
+    @override
+    def log_message(self, format: str, *args: object) -> None:
+        pass
+
+    def send_json(self, status: int, body: dict[str, object]) -> None:
+        data = json.dumps(body).encode()
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        _ = self.wfile.write(data)
+
+    def do_GET(self) -> None:
+        self.send_json(200, {"object": "list", "data": [{"id": "mock-model"}]})
+
+    def do_POST(self) -> None:
+        length = int(self.headers["Content-Length"])
+        body = cast("dict[str, object]", json.loads(self.rfile.read(length)))
+        last = cast("list[dict[str, object]]", body["messages"])[-1]
+        asked = json.dumps(last.get("content")) if last.get("role") == "user" else ""
+        if "fail now" in asked:
+            self.send_json(400, {"error": {"message": "The slow model failed."}})
+        elif not body.get("stream"):
+            message = {"role": "assistant", "content": "A slow title"}
+            choice = {"index": 0, "message": message, "finish_reason": "stop"}
+            self.send_json(200, {"object": "chat.completion", "choices": [choice]})
+        else:
+            self.stream(call_tool="use a tool" in asked)
+
+    def stream(self, *, call_tool: bool) -> None:
+        self.send_response(200)
+        self.send_header("Content-Type", "text/event-stream")
+        self.end_headers()
+        try:
+            for word in ("Let me look. " if call_tool else REPLY).split(" "):
+                _ = self.wfile.write(chunk({"content": f"{word} "}))
+                time.sleep(WORD_SECONDS)
+            if call_tool:
+                function = {
+                    "name": "terminal",
+                    "arguments": json.dumps({"command": COMMAND}),
+                }
+                call = {"index": 0, "id": f"call_{time.time_ns()}", "type": "function"}
+                calls = [call | {"function": function}]
+                _ = self.wfile.write(chunk({"tool_calls": calls}))
+            _ = self.wfile.write(chunk({}, "tool_calls" if call_tool else "stop"))
+            _ = self.wfile.write(b"data: [DONE]\n\n")
+        except (BrokenPipeError, ConnectionResetError):
+            # Hermes hangs up on an interrupted reply
+            return
+
+
+if __name__ == "__main__":
+    ThreadingHTTPServer(("0.0.0.0", 8000), Handler).serve_forever()

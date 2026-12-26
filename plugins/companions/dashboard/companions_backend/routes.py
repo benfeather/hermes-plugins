@@ -7,6 +7,9 @@ from pydantic import BaseModel
 from .defaults import AVATAR, clip_file
 from .sessions import current_session, set_current_session
 
+# No route may name a parameter `profile`, in its path or its query. Hermes wraps each route in a
+# dependency with a parameter of that name, which it runs the call as: for any but the launch profile,
+# that is a 404.
 router = APIRouter()
 
 
@@ -38,14 +41,14 @@ def read_default_clip(name: str) -> FileResponse:
     return gltf_file(str(path))
 
 
-@router.get("/current-sessions/{profile}")
-def read_current_session(profile: str) -> CurrentSession:
-    """The session the profile's companion resumes."""
-    return CurrentSession(session_id=current_session(profile))
+@router.get("/current-sessions/{companion}")
+def read_current_session(companion: str) -> CurrentSession:
+    """The session the companion of that profile resumes."""
+    return CurrentSession(session_id=current_session(companion))
 
 
-@router.put("/current-sessions/{profile}")
-def write_current_session(profile: str, current: CurrentSession) -> CurrentSession:
-    """Set the session the profile's companion resumes, or none for a new conversation."""
-    set_current_session(profile, current.session_id)
+@router.put("/current-sessions/{companion}")
+def write_current_session(companion: str, current: CurrentSession) -> CurrentSession:
+    """Set the session the companion of that profile resumes, or none for a new conversation."""
+    set_current_session(companion, current.session_id)
     return current

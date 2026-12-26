@@ -3,12 +3,13 @@ import { useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 
 import { loadFile } from './backend.ts'
-import type { Companion } from './companion.ts'
+import type { Companion, State } from './companion.ts'
 import type { CreateStage, Stage } from './stage/stage.ts'
 
-/** The companion on the stage, and what draws it. */
+/** The companion on the stage, what it is doing, and what draws it. */
 export interface StageViewProps {
   readonly companion: Companion
+  readonly state: State
   readonly createStage: CreateStage
 }
 
@@ -55,12 +56,15 @@ function useShowing(stage: Stage | undefined, companion: Companion): Showing {
 
 /**
  * The stage, filling the page, with a status over it until its avatar shows.
- * @param props - The companion to show, and what creates the stage.
+ * @param props - The companion to show, its state, and what creates the stage.
  * @returns The stage.
  */
-export function StageView({ companion, createStage }: StageViewProps): ReactNode {
+export function StageView({ companion, state, createStage }: StageViewProps): ReactNode {
   const { container, stage } = useStage(createStage)
   const showing = useShowing(stage, companion)
+  useEffect(() => {
+    stage?.setState(state)
+  }, [stage, state])
   return (
     <>
       <div ref={container} className="companions-stage" />

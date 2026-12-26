@@ -67,10 +67,22 @@ declare module '@hermes/plugin-sdk' {
   export const host: {
     /** Opens a path of the Webapp's hash router, as `/memory?tab=sessions`. */
     readonly navigate: (path: string) => void
+    /** Calls a gateway JSON-RPC method. It rejects with the gateway's `code` on the error. */
+    readonly request: (method: string, params?: Record<string, unknown>) => Promise<unknown>
+    /** Hears the gateway's events of a type, or all of them for `*`, until the disposer it returns runs. */
+    readonly onEvent: (type: string, listener: (event: GatewayEvent) => void) => () => void
     readonly profiles: {
       /** Lists the user's Hermes profiles: resolves to `GET /api/profiles`'s parsed JSON. */
       readonly list: () => Promise<unknown>
     }
+  }
+
+  /** One event of the gateway's stream, such as a piece of a reply. */
+  export interface GatewayEvent {
+    readonly type: string
+    /** The live ID of the session it belongs to, which may differ from its stored ID. */
+    readonly session_id?: string
+    readonly payload?: Readonly<Record<string, unknown>>
   }
 
   /** An entry a plugin adds to one of the Webapp's areas. */
@@ -84,7 +96,10 @@ declare module '@hermes/plugin-sdk' {
   /** What the Webapp hands a plugin as it registers. */
   export interface PluginContext {
     /** Fetches a path under the plugin's own backend, resolving to its parsed JSON. */
-    readonly rest: (path: string) => Promise<unknown>
+    readonly rest: (
+      path: string,
+      options?: { readonly method?: string; readonly body?: unknown },
+    ) => Promise<unknown>
     readonly onDispose: (dispose: () => void) => void
     readonly registerMany: (entries: readonly PluginEntry[]) => void
   }

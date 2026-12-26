@@ -10,6 +10,7 @@
       "types": "./src/plugin-sdk.d.ts"
     },
     "./testing": "./tests/support/plugin-sdk.tsx",
+    "./testing/gateway": "./tests/support/gateway.ts",
     "./testing/markdown-look": "./tests/support/markdown-look.tsx",
     "./testing/style-values": "./tests/support/style-values.ts"
   },

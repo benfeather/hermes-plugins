@@ -730,6 +730,34 @@ import { useId as useId3 } from "react";
 
 // packages/ui/src/icon-button.tsx
 import { Button, Codicon } from "@hermes/plugin-sdk";
+import { jsx, jsxs } from "react/jsx-runtime";
+function IconButton({
+  icon,
+  label,
+  title = label,
+  onClick,
+  expanded,
+  controls,
+  children
+}) {
+  return /* @__PURE__ */ jsxs(Button, {
+    variant: "ghost",
+    size: "sm",
+    "aria-label": label,
+    title,
+    "aria-expanded": expanded,
+    "aria-controls": controls,
+    className: "ui-icon-button",
+    onClick,
+    children: [
+      /* @__PURE__ */ jsx(Codicon, {
+        name: icon,
+        "aria-hidden": "true"
+      }),
+      children
+    ]
+  });
+}
 
 // packages/ui/src/search-input.tsx
 import { Input as Input2 } from "@hermes/plugin-sdk";
@@ -737,18 +765,90 @@ import { useId as useId2 } from "react";
 
 // packages/ui/src/stored-flag.ts
 import { useState } from "react";
+function stored(key) {
+  try {
+    return window.localStorage.getItem(key) === "true";
+  } catch {
+    return false;
+  }
+}
+function store(key, value) {
+  try {
+    window.localStorage.setItem(key, String(value));
+  } catch {}
+}
+function useStoredFlag(key) {
+  const [value, setValue] = useState(() => stored(key));
+  const set = (next) => {
+    setValue(next);
+    store(key, next);
+  };
+  return [value, set];
+}
 // packages/ui/src/markdown.tsx
 import { Streamdown } from "@hermes/plugin-sdk";
 import { createContext, useContext } from "react";
+import { jsx as jsx2 } from "react/jsx-runtime";
+var noRehypePlugins = [];
+var webLink = /^(?:https?:\/\/|mailto:)/iu;
+var scheme = /^[a-z][\d+.a-z-]*:/iu;
+var ignoredInUrl = /[\s\p{Cc}]/gu;
 var noResolver = () => {
   return;
 };
 var ResolverContext = createContext(noResolver);
+function Link({ href = "", children }) {
+  const resolve = useContext(ResolverContext);
+  const bare = href.replaceAll(ignoredInUrl, "");
+  if (webLink.test(bare)) {
+    return /* @__PURE__ */ jsx2("a", {
+      href,
+      target: "_blank",
+      rel: "noopener noreferrer",
+      className: "ui-markdown-link",
+      children
+    });
+  }
+  const open = scheme.test(bare) ? undefined : resolve(href);
+  if (open === undefined)
+    return /* @__PURE__ */ jsx2("span", {
+      children
+    });
+  return /* @__PURE__ */ jsx2("button", {
+    type: "button",
+    className: "ui-markdown-link",
+    onClick: open,
+    children
+  });
+}
+function ImageAlt({ alt }) {
+  return /* @__PURE__ */ jsx2("span", {
+    children: alt
+  });
+}
+var components = { a: Link, img: ImageAlt };
+function Markdown({ children, resolveLink = noResolver }) {
+  return /* @__PURE__ */ jsx2(ResolverContext.Provider, {
+    value: resolveLink,
+    children: /* @__PURE__ */ jsx2("div", {
+      className: "ui-markdown",
+      children: /* @__PURE__ */ jsx2(Streamdown, {
+        mode: "static",
+        controls: false,
+        parseIncompleteMarkdown: false,
+        skipHtml: true,
+        rehypePlugins: noRehypePlugins,
+        components,
+        children
+      })
+    })
+  });
+}
 // packages/ui/src/page-tabs.tsx
 import { useLayoutEffect, useRef } from "react";
 // packages/ui/src/picker.tsx
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@hermes/plugin-sdk";
-import { jsx, jsxs } from "react/jsx-runtime";
+import { jsx as jsx3, jsxs as jsxs2 } from "react/jsx-runtime";
 var UNSET = "unset";
 function selectValue(props, value) {
   return props.unsetLabel === undefined ? value : `=${value}`;
@@ -766,37 +866,37 @@ function selected(props) {
 }
 function Picker(props) {
   const { label, choices, unsetLabel } = props;
-  return /* @__PURE__ */ jsxs("div", {
+  return /* @__PURE__ */ jsxs2("div", {
     role: "group",
     "aria-label": label,
     className: "ui-picker",
     children: [
-      /* @__PURE__ */ jsx("span", {
+      /* @__PURE__ */ jsx3("span", {
         "aria-hidden": "true",
         className: "ui-field-label",
         children: label
       }),
-      /* @__PURE__ */ jsxs(Select, {
+      /* @__PURE__ */ jsxs2(Select, {
         value: selected(props),
         onValueChange: (picked) => {
           report(props, picked);
         },
         disabled: choices.length === 0 && unsetLabel === undefined,
         children: [
-          /* @__PURE__ */ jsx(SelectTrigger, {
+          /* @__PURE__ */ jsx3(SelectTrigger, {
             "aria-label": label,
             className: "ui-picker-trigger",
-            children: /* @__PURE__ */ jsx(SelectValue, {
+            children: /* @__PURE__ */ jsx3(SelectValue, {
               placeholder: "…"
             })
           }),
-          /* @__PURE__ */ jsxs(SelectContent, {
+          /* @__PURE__ */ jsxs2(SelectContent, {
             children: [
-              unsetLabel === undefined ? undefined : /* @__PURE__ */ jsx(SelectItem, {
+              unsetLabel === undefined ? undefined : /* @__PURE__ */ jsx3(SelectItem, {
                 value: UNSET,
                 children: unsetLabel
               }),
-              choices.map((choice) => /* @__PURE__ */ jsx(SelectItem, {
+              choices.map((choice) => /* @__PURE__ */ jsx3(SelectItem, {
                 value: selectValue(props, choice.value),
                 children: choice.label
               }, choice.value))
@@ -812,9 +912,9 @@ import { Button as Button2, EmptyState } from "@hermes/plugin-sdk";
 
 // packages/ui/src/states.tsx
 import { Skeleton } from "@hermes/plugin-sdk";
-import { jsx as jsx2, jsxs as jsxs2, Fragment } from "react/jsx-runtime";
+import { jsx as jsx4, jsxs as jsxs3, Fragment } from "react/jsx-runtime";
 function ErrorMessage({ children }) {
-  return /* @__PURE__ */ jsx2("p", {
+  return /* @__PURE__ */ jsx4("p", {
     role: "alert",
     className: "ui-status",
     "data-tone": "danger",
@@ -822,7 +922,7 @@ function ErrorMessage({ children }) {
   });
 }
 function StatusMessage({ children, tone }) {
-  return /* @__PURE__ */ jsx2("p", {
+  return /* @__PURE__ */ jsx4("p", {
     role: "status",
     className: "ui-status",
     "data-tone": tone,
@@ -1094,7 +1194,173 @@ function uiStyles(rootClass) {
 `);
 }
 // plugins/companions/src/companions-page.tsx
-import { useEffect as useEffect2, useState as useState3 } from "react";
+import { useEffect as useEffect2, useState as useState4 } from "react";
+
+// plugins/companions/src/subtitle.tsx
+import { jsx as jsx5 } from "react/jsx-runtime";
+var sentences = new Intl.Segmenter(undefined, { granularity: "sentence" });
+function lastSentence(text) {
+  return [...sentences.segment(text.trimEnd())].at(-1)?.segment.trim() ?? "";
+}
+function Subtitle({ reply }) {
+  const sentence = lastSentence(reply);
+  return sentence !== "" && /* @__PURE__ */ jsx5("p", {
+    className: "companions-subtitle companions-surface",
+    children: sentence
+  });
+}
+
+// plugins/companions/src/text-box.tsx
+import { useState as useState2 } from "react";
+import { jsx as jsx6, jsxs as jsxs4 } from "react/jsx-runtime";
+function TextBox({ onSend }) {
+  const [text, setText] = useState2("");
+  const send = async () => {
+    if (text.trim() === "")
+      return;
+    setText("");
+    const taken = await onSend(text);
+    if (!taken)
+      setText((typedSince) => typedSince || text);
+  };
+  const onKeyDown = (event) => {
+    if (event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing)
+      return;
+    event.preventDefault();
+    send();
+  };
+  return /* @__PURE__ */ jsxs4("div", {
+    className: "companions-text-box companions-surface",
+    children: [
+      /* @__PURE__ */ jsx6("textarea", {
+        "aria-label": "Message",
+        placeholder: "Say something…",
+        rows: 1,
+        value: text,
+        onChange: (event) => {
+          setText(event.target.value);
+        },
+        onKeyDown
+      }),
+      /* @__PURE__ */ jsx6(IconButton, {
+        icon: "send",
+        label: "Send",
+        onClick: () => {
+          send();
+        }
+      })
+    ]
+  });
+}
+
+// plugins/companions/src/transcript-panel.tsx
+import { Codicon as Codicon3 } from "@hermes/plugin-sdk";
+import { memo } from "react";
+import { jsx as jsx7, jsxs as jsxs5 } from "react/jsx-runtime";
+function ToolLine({ call }) {
+  return /* @__PURE__ */ jsxs5("p", {
+    className: "companions-tool",
+    children: [
+      /* @__PURE__ */ jsx7(Codicon3, {
+        name: call.running ? "loading" : "tools",
+        className: call.running ? "codicon-modifier-spin" : undefined,
+        "aria-hidden": "true"
+      }),
+      call.name,
+      call.running && " (running)"
+    ]
+  });
+}
+function EntryBody({ entry }) {
+  if (entry.role === "tool")
+    return /* @__PURE__ */ jsx7(ToolLine, {
+      call: entry
+    });
+  if (entry.role === "user")
+    return /* @__PURE__ */ jsx7("p", {
+      className: "companions-user",
+      children: entry.text
+    });
+  return /* @__PURE__ */ jsx7(Markdown, {
+    children: entry.text
+  });
+}
+var EntryItem = memo(function EntryItem({ entry }) {
+  return /* @__PURE__ */ jsx7("li", {
+    "data-role": entry.role,
+    children: /* @__PURE__ */ jsx7(EntryBody, {
+      entry
+    })
+  });
+});
+var TRANSCRIPT_ID = "companions-transcript";
+function TranscriptPanel({ entries }) {
+  return /* @__PURE__ */ jsx7("section", {
+    id: TRANSCRIPT_ID,
+    "aria-label": "Transcript",
+    className: "companions-transcript companions-surface",
+    children: entries.length === 0 ? /* @__PURE__ */ jsx7("p", {
+      className: "companions-nothing-said",
+      children: "Nothing said yet."
+    }) : /* @__PURE__ */ jsx7("ol", {
+      children: entries.map((entry, index) => /* @__PURE__ */ jsx7(EntryItem, {
+        entry
+      }, index))
+    })
+  });
+}
+
+// plugins/companions/src/chat-controls.tsx
+import { jsx as jsx8, jsxs as jsxs6 } from "react/jsx-runtime";
+function ChatControls({ conversation, view }) {
+  const [hidden, setHidden] = useStoredFlag("companions.transcript-hidden");
+  return /* @__PURE__ */ jsxs6("div", {
+    className: "companions-chat",
+    children: [
+      /* @__PURE__ */ jsxs6("div", {
+        className: "companions-tools",
+        children: [
+          /* @__PURE__ */ jsx8(IconButton, {
+            icon: "add",
+            label: "New conversation",
+            onClick: () => {
+              conversation.startNew();
+            }
+          }),
+          /* @__PURE__ */ jsx8(IconButton, {
+            icon: "comment-discussion",
+            label: "Transcript",
+            expanded: !hidden,
+            controls: TRANSCRIPT_ID,
+            onClick: () => {
+              setHidden(!hidden);
+            }
+          })
+        ]
+      }),
+      !hidden && /* @__PURE__ */ jsx8(TranscriptPanel, {
+        entries: view.entries
+      }),
+      /* @__PURE__ */ jsxs6("div", {
+        className: "companions-foot",
+        children: [
+          view.error !== undefined && /* @__PURE__ */ jsx8("div", {
+            className: "companions-error companions-surface",
+            children: /* @__PURE__ */ jsx8(ErrorMessage, {
+              children: view.error
+            })
+          }),
+          /* @__PURE__ */ jsx8(Subtitle, {
+            reply: view.reply
+          }),
+          /* @__PURE__ */ jsx8(TextBox, {
+            onSend: conversation.send
+          })
+        ]
+      })
+    ]
+  });
+}
 
 // plugins/companions/src/companion.ts
 var defaultCompanion = {
@@ -1124,7 +1390,7 @@ function parseProfiles(data) {
 }
 
 // plugins/companions/src/stage-view.tsx
-import { useEffect, useRef as useRef2, useState as useState2 } from "react";
+import { useEffect, useRef as useRef2, useState as useState3 } from "react";
 
 // plugins/companions/src/backend.ts
 function webappGlobal(name) {
@@ -1147,12 +1413,15 @@ async function loadFile(path) {
     throw new Error(`The backend answered ${response.status} for ${path}.`);
   return response.arrayBuffer();
 }
+function callBackend(rest, path, options) {
+  return rest(`${path}${path.includes("?") ? "&" : "?"}profile=`, options);
+}
 
 // plugins/companions/src/stage-view.tsx
-import { jsx as jsx3, jsxs as jsxs3, Fragment as Fragment2 } from "react/jsx-runtime";
+import { jsx as jsx9, jsxs as jsxs7, Fragment as Fragment2 } from "react/jsx-runtime";
 function useStage(createStage) {
   const container = useRef2(null);
-  const [stage, setStage] = useState2();
+  const [stage, setStage] = useState3();
   useEffect(() => {
     if (container.current === null)
       return;
@@ -1165,7 +1434,7 @@ function useStage(createStage) {
   return { container, stage };
 }
 function useShowing(stage, companion) {
-  const [showing, setShowing] = useState2("loading");
+  const [showing, setShowing] = useState3("loading");
   useEffect(() => {
     let current = true;
     const show = async (on) => {
@@ -1187,22 +1456,25 @@ function useShowing(stage, companion) {
   }, [stage, companion]);
   return showing;
 }
-function StageView({ companion, createStage }) {
+function StageView({ companion, state, createStage }) {
   const { container, stage } = useStage(createStage);
   const showing = useShowing(stage, companion);
-  return /* @__PURE__ */ jsxs3(Fragment2, {
+  useEffect(() => {
+    stage?.setState(state);
+  }, [stage, state]);
+  return /* @__PURE__ */ jsxs7(Fragment2, {
     children: [
-      /* @__PURE__ */ jsx3("div", {
+      /* @__PURE__ */ jsx9("div", {
         ref: container,
         className: "companions-stage"
       }),
-      /* @__PURE__ */ jsxs3("div", {
+      /* @__PURE__ */ jsxs7("div", {
         className: "companions-status",
         children: [
-          showing === "loading" && /* @__PURE__ */ jsx3(StatusMessage, {
+          showing === "loading" && /* @__PURE__ */ jsx9(StatusMessage, {
             children: "Loading the avatar…"
           }),
-          typeof showing === "object" && /* @__PURE__ */ jsx3(ErrorMessage, {
+          typeof showing === "object" && /* @__PURE__ */ jsx9(ErrorMessage, {
             children: showing.error
           })
         ]
@@ -1211,10 +1483,274 @@ function StageView({ companion, createStage }) {
   });
 }
 
+// plugins/companions/src/use-conversation.ts
+import { useMemo, useSyncExternalStore } from "react";
+
+// plugins/companions/src/transcript.ts
+function isRow(value) {
+  return typeof value === "object" && value !== null;
+}
+function stringOf(row, key) {
+  const value = row[key];
+  return typeof value === "string" ? value : "";
+}
+var USERS_OWN_KINDS = new Set(["", "skill_invocation"]);
+function entryOf(row) {
+  const text = stringOf(row, "text");
+  const kind = stringOf(row, "display_kind");
+  switch (row["role"]) {
+    case "user":
+      return text.trim() === "" || !USERS_OWN_KINDS.has(kind) ? undefined : { role: "user", text };
+    case "assistant":
+      return text.trim() === "" || kind === "hidden" ? undefined : { role: "agent", text };
+    case "tool":
+      return { role: "tool", name: stringOf(row, "name") || "tool", running: false };
+    default:
+      return;
+  }
+}
+function parseTranscript(messages) {
+  if (!Array.isArray(messages))
+    throw new TypeError("Hermes sent no list of messages.");
+  return messages.filter((message) => isRow(message)).map((row) => entryOf(row)).filter((entry) => entry !== undefined);
+}
+
+// plugins/companions/src/turn.ts
+var emptyView = {
+  entries: [],
+  state: "idle",
+  reply: "",
+  error: undefined,
+  turn: "none",
+  open: false
+};
+function withToolsEnded(entries) {
+  return entries.map((entry) => entry.role === "tool" && entry.running ? { ...entry, running: false } : entry);
+}
+function withText(view, text) {
+  const before = view.open ? view.entries.slice(0, -1) : view.entries;
+  return { ...view, entries: [...before, { role: "agent", text }], reply: text, open: true };
+}
+var hearText = (view, payload) => {
+  const text = (view.open ? view.reply : "") + stringOf(payload, "text");
+  return text.trim() === "" ? view : { ...withText(view, text), state: "talking" };
+};
+var hearInterim = (view, payload) => {
+  const text = stringOf(payload, "text");
+  const unheard = payload["already_streamed"] !== true && !view.open && text.trim() !== "";
+  return { ...unheard ? withText(view, text) : view, open: false };
+};
+var startTool = (view, payload) => {
+  const id = stringOf(payload, "tool_id");
+  const call = { role: "tool", name: stringOf(payload, "name"), id, running: true };
+  return { ...view, entries: [...view.entries, call], state: "thinking", open: false };
+};
+var endTool = (view, payload) => {
+  const id = stringOf(payload, "tool_id");
+  const entries = view.entries.map((entry) => entry.role === "tool" && entry.id === id ? { ...entry, running: false } : entry);
+  return { ...view, entries };
+};
+function endTurn(view) {
+  const entries = withToolsEnded(view.entries);
+  return { ...view, entries, state: "idle", turn: "none", open: false };
+}
+var complete = (view, payload) => {
+  const text = stringOf(payload, "text");
+  if (payload["status"] === "error") {
+    const error = stringOf(payload, "error") || text || "The reply failed.";
+    return { ...endTurn(view), error };
+  }
+  if (payload["status"] === "interrupted" || text.trim() === "")
+    return endTurn(view);
+  const delivered = payload["response_previewed"] === true || payload["response_reused"] === true;
+  return endTurn(view.open || !delivered ? withText(view, text) : view);
+};
+var steps = {
+  "message.delta": hearText,
+  "message.interim": hearInterim,
+  "message.complete": complete,
+  "tool.start": startTool,
+  "tool.complete": endTool
+};
+function hear(view, event) {
+  const payload = event.payload ?? {};
+  if (event.type === "message.start")
+    return { ...view, state: "thinking", turn: "running" };
+  if (event.type === "error") {
+    return { ...endTurn(view), error: stringOf(payload, "message") || "Hermes reported an error." };
+  }
+  const heard = view.turn === "running" || payload["status"] === "error";
+  return heard ? steps[event.type]?.(view, payload) ?? view : view;
+}
+function send(view, said) {
+  const entries = [...withToolsEnded(view.entries), said];
+  return { ...emptyView, entries, state: "thinking", turn: "awaited" };
+}
+function fail(view, error) {
+  const message = error instanceof Error ? error.message : String(error);
+  return { ...endTurn(view), error: message };
+}
+
+// plugins/companions/src/session.ts
+var NOT_FOUND = new Set([4001, 4007]);
+function isNotFound(error) {
+  return error instanceof Error && "code" in error && NOT_FOUND.has(error.code);
+}
+function record(value) {
+  if (typeof value !== "object" || value === null) {
+    throw new TypeError("Hermes sent a malformed session.");
+  }
+  return { ...value };
+}
+function idOf(session, key) {
+  const id = stringOf(session, key);
+  if (id === "")
+    throw new TypeError("Hermes sent a session without its ID.");
+  return id;
+}
+function viewOf(resumed) {
+  const entries = parseTranscript(resumed["display_messages"] ?? resumed["messages"]);
+  const view = { ...emptyView, entries };
+  return resumed["running"] === true ? { ...view, state: "thinking", turn: "running" } : view;
+}
+function createProfileSession(profile, gateway, sessions) {
+  let liveId;
+  const resume = async () => {
+    liveId = undefined;
+    const storedId = await sessions.read(profile);
+    if (storedId === undefined)
+      return emptyView;
+    try {
+      const params = { profile, session_id: storedId, display_projection: true };
+      const resumed = record(await gateway.request("session.resume", params));
+      const view = viewOf(resumed);
+      liveId = idOf(resumed, "session_id");
+      return view;
+    } catch (error) {
+      if (isNotFound(error))
+        return emptyView;
+      throw error;
+    }
+  };
+  const create = async () => {
+    const created = record(await gateway.request("session.create", { profile }));
+    await sessions.write(profile, idOf(created, "stored_session_id"));
+    return idOf(created, "session_id");
+  };
+  const submit = async (text) => {
+    liveId ??= await create();
+    await gateway.request("prompt.submit", { session_id: liveId, text, queued: true });
+  };
+  return {
+    owns: (event) => liveId !== undefined && event.session_id === liveId,
+    isOpen: () => liveId !== undefined,
+    resume,
+    deliver: async (text, interrupting) => {
+      try {
+        if (interrupting)
+          await gateway.request("session.interrupt", { session_id: liveId });
+        await submit(text);
+      } catch (error) {
+        if (!isNotFound(error))
+          throw error;
+        await resume();
+        await submit(text);
+      }
+    },
+    leave: async () => {
+      await sessions.write(profile, undefined);
+      liveId = undefined;
+    }
+  };
+}
+
+// plugins/companions/src/conversation.ts
+function createQueue() {
+  let last = Promise.resolve();
+  return async (call) => {
+    const before = last;
+    const { promise, resolve } = Promise.withResolvers();
+    last = promise;
+    await before;
+    try {
+      await call();
+    } finally {
+      resolve();
+    }
+  };
+}
+function createConversation(profile, gateway, sessions) {
+  const session = createProfileSession(profile, gateway, sessions);
+  const inOrder = createQueue();
+  let view = emptyView;
+  let changed;
+  const show = (next) => {
+    view = next;
+    changed?.();
+  };
+  const attempt = async (call) => {
+    try {
+      await inOrder(call);
+      return true;
+    } catch (error) {
+      show(fail(view, error));
+      return false;
+    }
+  };
+  const open = async () => {
+    show(await session.resume());
+  };
+  const leave = async () => {
+    await session.leave();
+    show(emptyView);
+  };
+  const sendNow = async (text) => {
+    if (!session.isOpen())
+      await open();
+    const said = { role: "user", text };
+    const interrupting = view.turn !== "none";
+    show(send(view, said));
+    try {
+      await session.deliver(text, interrupting);
+    } catch (error) {
+      show({ ...view, entries: view.entries.filter((entry) => entry !== said) });
+      throw error;
+    }
+  };
+  return {
+    view: () => view,
+    follow: (onChange) => {
+      changed = onChange;
+      const stopHearing = gateway.onEvent("*", (event) => {
+        if (session.owns(event))
+          show(hear(view, event));
+      });
+      attempt(open);
+      return () => {
+        changed = undefined;
+        stopHearing();
+      };
+    },
+    send: (text) => attempt(() => sendNow(text)),
+    startNew: async () => {
+      await attempt(leave);
+    }
+  };
+}
+
+// plugins/companions/src/use-conversation.ts
+var followNothing = () => () => {};
+var viewNothing = () => emptyView;
+function useConversation(profile, gateway, sessions) {
+  const conversation = useMemo(() => profile === undefined ? undefined : createConversation(profile, gateway, sessions), [profile, gateway, sessions]);
+  const view = useSyncExternalStore(conversation?.follow ?? followNothing, conversation?.view ?? viewNothing);
+  return { conversation, view };
+}
+
 // plugins/companions/src/companions-page.tsx
-import { jsx as jsx4, jsxs as jsxs4 } from "react/jsx-runtime";
+import { jsx as jsx10, jsxs as jsxs8 } from "react/jsx-runtime";
 function useProfiles(listProfiles) {
-  const [profiles, setProfiles] = useState3({ names: [] });
+  const [profiles, setProfiles] = useState4({ names: [] });
   useEffect2(() => {
     let current = true;
     const read = async () => {
@@ -1234,29 +1770,66 @@ function useProfiles(listProfiles) {
   }, [listProfiles]);
   return profiles;
 }
-function CompanionsPage({ listProfiles, createStage }) {
+function CompanionsPage({
+  listProfiles,
+  createStage,
+  gateway,
+  sessions
+}) {
   const profiles = useProfiles(listProfiles);
-  const [picked, setPicked] = useState3();
-  return /* @__PURE__ */ jsxs4("div", {
+  const [picked, setPicked] = useState4();
+  const profile = picked ?? ("names" in profiles ? profiles.names[0] : undefined);
+  const { conversation, view } = useConversation(profile, gateway, sessions);
+  return /* @__PURE__ */ jsxs8("div", {
     className: "companions",
+    "data-state": view.state,
     children: [
-      /* @__PURE__ */ jsx4(StageView, {
+      /* @__PURE__ */ jsx10(StageView, {
         companion: defaultCompanion,
-        createStage
+        createStage,
+        state: view.state
       }),
-      /* @__PURE__ */ jsx4("div", {
+      /* @__PURE__ */ jsx10("div", {
         className: "companions-picker",
-        children: "error" in profiles ? /* @__PURE__ */ jsx4(ErrorMessage, {
+        children: "error" in profiles ? /* @__PURE__ */ jsx10(ErrorMessage, {
           children: profiles.error
-        }) : /* @__PURE__ */ jsx4(Picker, {
+        }) : /* @__PURE__ */ jsx10(Picker, {
           label: "Profile",
-          value: picked ?? profiles.names[0],
+          value: profile,
           choices: profiles.names.map((name) => ({ value: name, label: name })),
           onChange: setPicked
         })
+      }),
+      conversation !== undefined && /* @__PURE__ */ jsx10(ChatControls, {
+        conversation,
+        view
       })
     ]
   });
+}
+
+// plugins/companions/src/current-sessions.ts
+function sessionId(data) {
+  if (typeof data === "object" && data !== null && "session_id" in data) {
+    const { session_id: id } = data;
+    if (typeof id === "string")
+      return id;
+    if (id === null)
+      return;
+  }
+  throw new TypeError("The backend sent a malformed current session.");
+}
+function pathOf(profile) {
+  return `/current-sessions/${encodeURIComponent(profile)}`;
+}
+function createCurrentSessions(rest) {
+  return {
+    read: async (profile) => sessionId(await callBackend(rest, pathOf(profile))),
+    write: async (profile, storedId) => {
+      const body = { session_id: storedId ?? null };
+      await callBackend(rest, pathOf(profile), { method: "PUT", body });
+    }
+  };
 }
 
 // node_modules/.bun/three@0.188.0/node_modules/three/build/three.core.js
@@ -70482,17 +71055,69 @@ var pageRules = [
   [".companions-stage", "position:absolute;inset:0;touch-action:none;cursor:grab"],
   [".companions-stage:active", "cursor:grabbing"],
   [".companions-stage>canvas", "display:block"],
-  [".companions-picker", "position:absolute;top:.75rem;left:.75rem"],
+  [".companions-picker", "position:absolute;top:.75rem;left:.75rem;z-index:1"],
   [
     ".companions-status",
     "position:absolute;inset:0;display:grid;place-items:center;pointer-events:none"
   ]
 ];
-var companionsStyles = [uiStyles(ROOT), scopeRules(ROOT, pageRules)].join(`
+var chatRules = [
+  [
+    ".companions-chat",
+    "position:absolute;inset:0;padding:.75rem;display:grid;gap:.75rem;pointer-events:none;" + 'grid-template:auto minmax(0,1fr)/minmax(0,1fr) auto;grid-template-areas:". tools" "foot side"'
+  ],
+  [".companions-chat>*", "pointer-events:auto"],
+  [".companions-tools", "grid-area:tools;justify-self:end;display:flex;gap:.25rem"],
+  [
+    ".companions-surface",
+    `border:${theme.divider};border-radius:.75rem;color:${theme.primaryText};` + "background:color-mix(in srgb,var(--portal-surface-elevated,var(--ui-bg-elevated)) 85%,transparent);backdrop-filter:blur(12px)"
+  ],
+  [
+    ".companions-foot",
+    "grid-area:foot;align-self:end;justify-self:center;width:100%;max-width:42rem;" + "display:flex;flex-direction:column;align-items:center;gap:.75rem;pointer-events:none"
+  ],
+  [".companions-foot>*", "pointer-events:auto"],
+  [
+    ".companions-subtitle",
+    "padding:.5rem 1rem;text-align:center;font-size:1.125rem;line-height:1.5"
+  ],
+  [".companions-error", "padding:.25rem 1rem"],
+  [
+    ".companions-text-box",
+    "width:100%;display:flex;align-items:flex-end;gap:.25rem;padding:.375rem"
+  ],
+  [
+    ".companions-text-box textarea",
+    "flex:1;min-height:0;max-height:10rem;padding:.375rem .5rem;border:0;background:none;box-shadow:none;" + "outline:none;resize:none;field-sizing:content"
+  ],
+  [".companions-text-box:focus-within", `border-color:${theme.brandText}`],
+  [
+    ".companions-transcript",
+    "grid-area:side;width:20rem;overflow-y:auto;display:flex;flex-direction:column-reverse;" + `justify-content:flex-end;padding:.75rem;font-size:${theme.bodySize}`
+  ],
+  [
+    ".companions-transcript ol",
+    "display:flex;flex-direction:column;gap:.75rem;margin:0 0 auto;padding:0"
+  ],
+  [".companions-transcript li", "list-style:none;min-width:0;overflow-wrap:anywhere"],
+  [
+    ".companions-user",
+    `margin:0 0 0 2rem;padding:.375rem .75rem;border-radius:.75rem;white-space:pre-wrap;background:${theme.selectedSurface}`
+  ],
+  [
+    ".companions-tool",
+    `margin:0;display:flex;align-items:center;gap:.375rem;color:${theme.tertiaryText};font-size:${theme.metaSize}`
+  ],
+  [".companions-nothing-said", `margin:auto;color:${theme.tertiaryText}`]
+];
+var companionsStyles = [
+  uiStyles(ROOT),
+  scopeRules(ROOT, [...pageRules, ...chatRules])
+].join(`
 `);
 
 // plugins/companions/src/plugin.tsx
-import { jsx as jsx5 } from "react/jsx-runtime";
+import { jsx as jsx11 } from "react/jsx-runtime";
 var COMPANIONS_PATH = "/companions";
 var plugin = {
   id: "companions",
@@ -70505,14 +71130,17 @@ var plugin = {
     ctx.onDispose(() => {
       style.remove();
     });
+    const sessions = createCurrentSessions(ctx.rest);
     ctx.registerMany([
       {
         id: "page",
         area: ROUTES_AREA,
         data: { path: COMPANIONS_PATH },
-        render: () => /* @__PURE__ */ jsx5(CompanionsPage, {
+        render: () => /* @__PURE__ */ jsx11(CompanionsPage, {
           listProfiles: host.profiles.list,
-          createStage
+          createStage,
+          gateway: host,
+          sessions
         })
       },
       {
