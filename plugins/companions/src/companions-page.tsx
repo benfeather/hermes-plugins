@@ -77,6 +77,7 @@ export function CompanionsPage({
         createStage={createStage}
         state={view.state}
         heard={output.speaker.heard}
+        emotion={output.speaker.emotion}
         speechSettings={speechSettings}
         output={output}
       />

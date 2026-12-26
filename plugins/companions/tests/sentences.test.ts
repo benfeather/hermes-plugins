@@ -47,9 +47,7 @@ it('has a sentence as soon as the next one starts, and the last one only when th
 it('starts another text after one that ended or was dropped', () => {
   const reader = createSentenceReader()
   read(reader, 'The first text is over.', true)
-  expect(read(reader, 'A second one follows. It', false)).toStrictEqual([
-    'A second one follows.',
-  ])
+  expect(read(reader, 'A second one follows. It', false)).toStrictEqual(['A second one follows.'])
   reader.reset()
   expect(read(reader, 'A third one replaces it. It', false)).toStrictEqual([
     'A third one replaces it.',
@@ -128,7 +126,9 @@ function felt(reply: string): readonly (readonly [text: string, emotion: string 
 
 it('gives a sentence the emotion marked at its start, and the next one none', () => {
   expect(
-    felt('[face:happy] The garden is full of flowers. Some are yellow today. [face:sad] They will fade.'),
+    felt(
+      '[face:happy] The garden is full of flowers. Some are yellow today. [face:sad] They will fade.',
+    ),
   ).toStrictEqual([
     ['The garden is full of flowers.', 'happy'],
     ['Some are yellow today.', undefined],

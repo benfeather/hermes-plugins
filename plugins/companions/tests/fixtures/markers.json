@@ -1,0 +1,19 @@
+[
+  ["[face:happy] It works. [face:sad] Then it broke.", "It works. Then it broke."],
+  ["It works.\n\n[face:angry]\nAgain!", "It works.\n\nAgain!"],
+  ["It works.\n[face:sad]\n\nAgain!", "It works.\n\nAgain!"],
+  ["It works.[face:sad] It broke.", "It works. It broke."],
+  ["[Face: Happy] It works.", "It works."],
+  ["Well. [face:smug-ish] It works.", "Well. It works."],
+  ["[face:odd] [face:sad] It broke.", "It broke."],
+  ["- [face:happy] one\n- [face:sad] two", "- one\n- two"],
+  ["Use faces[face:end] to slice it.", "Use faces[face:end] to slice it."],
+  ["Write `[face:happy]` to smile.", "Write `[face:happy]` to smile."],
+  ["See [face:happy](https://example.com).", "See [face:happy](https://example.com)."],
+  [
+    "A [face], a [face:], a [face: very happy one] and a [link].",
+    "A [face], a [face:], a [face: very happy one] and a [link]."
+  ],
+  ["The type is [face:happy", "The type is [face:happy"],
+  ["An array: [1, 2], and [interface:name].", "An array: [1, 2], and [interface:name]."]
+]

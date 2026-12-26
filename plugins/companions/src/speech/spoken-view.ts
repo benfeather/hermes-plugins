@@ -4,6 +4,7 @@ import { emptyView, hear } from '../turn.ts'
 import type { ConversationView } from '../turn.ts'
 import { createMarkerStream, withoutMarkers } from './marker-stream.ts'
 import type { UnmarkedEvent } from './marker-stream.ts'
+import type { MarkedText } from './markers.ts'
 import type { Speaker } from './speaker.ts'
 import { createSpeech } from './speech.ts'
 import type { Speech } from './speech.ts'
@@ -54,14 +55,15 @@ function lastSentence(text: string): string {
 function textAdded(
   before: ConversationView,
   after: ConversationView,
-): readonly [text: string, ended: boolean] | undefined {
-  if (after.open) return [after.reply, false]
+  marks: UnmarkedEvent['marks'],
+): readonly [written: MarkedText, ended: boolean] | undefined {
+  if (after.open) return [{ text: after.reply, marks }, false]
   // Its end may bring the text as a plugin rewrote it, but what was heard is what streamed
-  if (before.open) return [before.reply, true]
+  if (before.open) return [{ text: before.reply, marks }, true]
   // Text that did not stream arrives whole, as an entry of its own
   const added =
     after.entries.length > before.entries.length && after.entries.at(-1)?.role === 'agent'
-  return added ? [after.reply, true] : undefined
+  return added ? [{ text: after.reply, marks }, true] : undefined
 }
 
 // What the user meets of what is written, said, and being said to the avatar
@@ -120,11 +122,8 @@ export function createSpokenView(
     // The normal chat can interrupt the turn too
     if (event.payload?.['status'] === 'interrupted') speech.stop()
     else if (!silenced) {
-      const added = textAdded(before, written)
-      if (added !== undefined) {
-        const [text, ended] = added
-        speech.read({ text, marks }, ended)
-      }
+      const added = textAdded(before, written, marks)
+      if (added !== undefined) speech.read(...added)
     }
   }
 

@@ -2495,6 +2495,7 @@ function StageView({
   state,
   createStage,
   heard,
+  emotion,
   onStage
 }) {
   const { container, stage } = useStage(createStage);
@@ -2505,6 +2506,9 @@ function StageView({
   useEffect8(() => {
     stage?.followVoice(heard);
   }, [stage, heard]);
+  useEffect8(() => {
+    stage?.followEmotion(emotion);
+  }, [stage, emotion]);
   useEffect8(() => {
     onStage?.(stage);
   }, [stage, onStage]);
@@ -2886,6 +2890,98 @@ function createProfileSession(profile, gateway, sessions) {
   };
 }
 
+// plugins/companions/src/speech/markers.ts
+var EMOTIONS = ["happy", "angry", "sad", "relaxed", "surprised"];
+var KINDS = {
+  face: (name) => {
+    const emotion = EMOTIONS.find((known) => known === name);
+    return emotion && { emotion };
+  }
+};
+var MARKER = new RegExp(String.raw`(?<![\p{L}\p{N}_\x60])\[(?<kind>${Object.keys(KINDS).join("|")}): ?(?<name>[\w\-]{1,32})\](?![\(\x60])(?<space>\s*)`, "giu");
+var UNFINISHED = /\[[a-z]{0,8}(?:: ?[\w-]{0,32}(?:\]\s*)?)?$/iu;
+function spaceLeft(before, space) {
+  if (before === "")
+    return "";
+  if (before.endsWith(`
+`))
+    return space.replace(/^[ \t]*\n?/u, "");
+  return /\s$/u.test(before) ? space.replace(/^[ \t]*/u, "") : space;
+}
+function readMarkers(raw, ended) {
+  const known = ended ? raw : raw.replace(UNFINISHED, "");
+  const marks = [];
+  let text = "";
+  let at = 0;
+  for (const { index, 0: marker, groups } of known.matchAll(MARKER)) {
+    text += known.slice(at, index);
+    text += spaceLeft(text, groups?.["space"] ?? "");
+    at = index + marker.length;
+    const said = KINDS[groups?.["kind"]?.toLowerCase() ?? ""]?.(groups?.["name"]?.toLowerCase() ?? "");
+    if (said !== undefined)
+      marks.push({ at: text.length, ...said });
+  }
+  return { text: text + known.slice(at), marks };
+}
+
+// plugins/companions/src/speech/marker-stream.ts
+var TEXT_ENDS = new Set([
+  "message.interim",
+  "message.complete",
+  "tool.start",
+  "error"
+]);
+function unmarkedWhole(event) {
+  const raw = stringOf(event.payload ?? {}, "text");
+  if (raw === "")
+    return { event, marks: [] };
+  const { text, marks } = readMarkers(raw, true);
+  return { event: { ...event, payload: { ...event.payload, text } }, marks };
+}
+function createMarkerStream() {
+  let raw = "";
+  let given = 0;
+  const reset = () => {
+    raw = "";
+    given = 0;
+  };
+  const readOn = (event, ended) => {
+    const { text, marks } = readMarkers(raw, ended);
+    const piece = text.slice(given);
+    given = text.length;
+    if (piece === "")
+      return [];
+    const payload = { ...event.payload, text: piece };
+    return [{ event: { ...event, type: "message.delta", payload }, marks }];
+  };
+  return {
+    read: (event) => {
+      if (event.type === "message.delta") {
+        raw = (raw + stringOf(event.payload ?? {}, "text")).trimStart();
+        return readOn(event, false);
+      }
+      if (event.type === "message.start")
+        reset();
+      if (!TEXT_ENDS.has(event.type))
+        return [{ event, marks: [] }];
+      const last = raw === "" ? [] : readOn({ ...event, payload: {} }, true);
+      const whole = unmarkedWhole(event);
+      const marks = raw === "" ? whole.marks : readMarkers(raw, true).marks;
+      reset();
+      return [...last, { event: whole.event, marks }];
+    },
+    reset
+  };
+}
+function withoutMarkers(entries) {
+  return entries.map((entry) => {
+    if (entry.role !== "agent")
+      return entry;
+    const { text } = readMarkers(entry.text, true);
+    return text === entry.text ? entry : { ...entry, text };
+  });
+}
+
 // plugins/companions/src/speech/sentences.ts
 var SHORTEST = 20;
 var LONGEST = 300;
@@ -2893,6 +2989,7 @@ var LONGEST_FIRST = 120;
 var FENCE = /^[ \t]*(?<mark>`{3,}|~{3,})/u;
 var TABLE_ROW = /^[ \t]*\|/u;
 var PAUSES = /[,;:—]["')\]]*\s/gu;
+var SENTENCE_END = /(?:[.!?…]|\n)["'”’)\]*_~\s]*$/u;
 var segmenter = new Intl.Segmenter(undefined, { granularity: "sentence" });
 function lineAt(text, start, ended) {
   const end = text.indexOf(`
@@ -2946,9 +3043,11 @@ function sentenceLength(line, complete, longest) {
     if (length > longest)
       break;
     if (length === line.length || length >= SHORTEST && isWhole(line.slice(0, length)))
-      return length;
+      return { length, goesOn: false };
   }
-  return line.length > longest ? shortened(line, longest) : undefined;
+  if (line.length <= longest)
+    return;
+  return { length: shortened(line, longest), goesOn: true };
 }
 function cutNext(text, first, ended) {
   const blank = /^(?:[ \t]*\n)*/u.exec(text)?.[0].length ?? 0;
@@ -2959,31 +3058,52 @@ function cutNext(text, first, ended) {
   if (silent === undefined)
     return;
   if (silent > 0)
-    return { sentence: "", length: blank + silent };
+    return { sentence: "", length: blank + silent, goesOn: false };
   const line = lineAt(rest, 0, ended);
-  const length = sentenceLength(line ?? rest, line !== undefined, first ? LONGEST_FIRST : LONGEST);
-  if (length === undefined)
+  const next = sentenceLength(line ?? rest, line !== undefined, first ? LONGEST_FIRST : LONGEST);
+  if (next === undefined)
     return;
-  return { sentence: rest.slice(0, length).trim(), length: blank + length };
+  const { length, goesOn } = next;
+  return { sentence: rest.slice(0, length).trim(), length: blank + length, goesOn };
+}
+function nextMarked({ text, marks }, from) {
+  const startsOne = ({ at }) => {
+    const before = text.slice(from, at);
+    return SENTENCE_END.test(before) && /\p{L}/u.test(before) && isWhole(before);
+  };
+  return marks.find((mark) => mark.at > from && startsOne(mark))?.at;
+}
+function emotionIn(marks, start, end) {
+  return marks.find(({ at }) => at >= start && at < end)?.emotion;
 }
 function createSentenceReader() {
   let at = 0;
+  let held;
+  const reset = () => {
+    at = 0;
+    held = undefined;
+  };
   return {
-    read: (text, ended, waiting) => {
+    read: (written, ended, waiting) => {
       const sentences = [];
-      const cut = () => cutNext(text.slice(at), waiting && sentences.length === 0, ended);
+      const cut = () => {
+        const end = nextMarked(written, at);
+        const rest = written.text.slice(at, end);
+        return cutNext(rest, waiting && sentences.length === 0, ended || end !== undefined);
+      };
       for (let next = cut();next !== undefined; next = cut()) {
+        const start = at;
         at += next.length;
+        const emotion = held ?? emotionIn(written.marks, start, at);
+        held = next.goesOn ? emotion : undefined;
         if (next.sentence !== "")
-          sentences.push(next.sentence);
+          sentences.push({ text: next.sentence, emotion });
       }
       if (ended)
-        at = 0;
+        reset();
       return sentences;
     },
-    reset: () => {
-      at = 0;
-    }
+    reset
   };
 }
 
@@ -3008,11 +3128,12 @@ function createQueue({ say, speaker, onChange }) {
     }
   };
   const sayNext = async (mine) => {
-    const made = await mine[0]?.made;
+    const line = mine[0];
+    const made = await line?.made;
     if (made === undefined || mine !== lines)
       return;
     if (made.play !== undefined) {
-      const ended = made.play();
+      const ended = made.play(line?.emotion);
       sentence = made.spoken;
       onChange();
       await ended;
@@ -3042,7 +3163,7 @@ function createQueue({ say, speaker, onChange }) {
   return {
     add: (sentences) => {
       const starts = lines.length === 0 && sentences.length > 0;
-      lines.push(...sentences.map((text) => ({ text, ready: false })));
+      lines.push(...sentences.map((said) => ({ ...said, ready: false })));
       makeAhead();
       if (starts)
         sayAll(lines);
@@ -3062,8 +3183,8 @@ function createSpeech(parts) {
   const reader = createSentenceReader();
   const queue = createQueue(parts);
   return {
-    read: (text, ended) => {
-      const sentences = reader.read(text, ended, queue.isEmpty());
+    read: (written, ended) => {
+      const sentences = reader.read(written, ended, queue.isEmpty());
       if (queue.failure() === undefined)
         queue.add(sentences);
     },
@@ -3082,13 +3203,13 @@ var segmenter2 = new Intl.Segmenter(undefined, { granularity: "sentence" });
 function lastSentence(text) {
   return [...segmenter2.segment(text.trimEnd())].at(-1)?.segment.trim() ?? "";
 }
-function textAdded(before, after) {
+function textAdded(before, after, marks) {
   if (after.open)
-    return [after.reply, false];
+    return [{ text: after.reply, marks }, false];
   if (before.open)
-    return [before.reply, true];
+    return [{ text: before.reply, marks }, true];
   const added = after.entries.length > before.entries.length && after.entries.at(-1)?.role === "agent";
-  return added ? [after.reply, true] : undefined;
+  return added ? [{ text: after.reply, marks }, true] : undefined;
 }
 function shownOf(written, speech, address) {
   const sentence = speech.sentence();
@@ -3117,7 +3238,8 @@ function createSpokenView(profile, { voice, speaker }, onChange) {
     speaker,
     onChange: refresh
   });
-  const sayAdded = (event, before) => {
+  const markers = createMarkerStream();
+  const sayAdded = ({ event, marks }, before) => {
     if (event.type === "message.start") {
       silenced = address === "recording";
       if (speech.failure() !== undefined)
@@ -3126,7 +3248,7 @@ function createSpokenView(profile, { voice, speaker }, onChange) {
     if (event.payload?.["status"] === "interrupted")
       speech.stop();
     else if (!silenced) {
-      const added = textAdded(before, written);
+      const added = textAdded(before, written, marks);
       if (added !== undefined)
         speech.read(...added);
     }
@@ -3140,13 +3262,17 @@ function createSpokenView(profile, { voice, speaker }, onChange) {
     written: () => written,
     shown: () => shown,
     show: (next) => {
-      written = next;
+      written = { ...next, entries: withoutMarkers(next.entries) };
+      if (!next.open)
+        markers.reset();
       refresh();
     },
     hear: (event) => {
-      const before = written;
-      written = hear(before, event);
-      sayAdded(event, before);
+      for (const unmarked of markers.read(event)) {
+        const before = written;
+        written = hear(before, unmarked.event);
+        sayAdded(unmarked, before);
+      }
       refresh();
     },
     silence,
@@ -3309,6 +3435,7 @@ function CompanionsPage({
         createStage,
         state: view.state,
         heard: output.speaker.heard,
+        emotion: output.speaker.emotion,
         speechSettings,
         output
       }),
@@ -3479,13 +3606,14 @@ function latencyOf(context) {
 function createSpeaker() {
   let opened;
   let playing;
+  let felt;
   const samples = new Float32Array(WINDOW);
   const levels = new Float32Array(WINDOW / 2);
   const graph = () => {
     opened ??= createGraph();
     return opened;
   };
-  const play = async (buffer) => {
+  const play = async (buffer, emotion) => {
     const { context, delay } = graph();
     if (context.state !== "running") {
       throw new Error("The browser blocks sound until you click or type in the page.");
@@ -3495,6 +3623,7 @@ function createSpeaker() {
     source.connect(context.destination);
     source.connect(delay);
     playing = source;
+    felt = emotion;
     const { promise, resolve } = Promise.withResolvers();
     source.addEventListener("ended", () => {
       if (playing === source)
@@ -3510,7 +3639,7 @@ function createSpeaker() {
     },
     load: async (file) => {
       const buffer = await graph().context.decodeAudioData(file);
-      return () => play(buffer);
+      return (emotion) => play(buffer, emotion);
     },
     stop: () => {
       playing?.stop();
@@ -3522,7 +3651,8 @@ function createSpeaker() {
       opened.analyser.getFloatTimeDomainData(samples);
       opened.analyser.getFloatFrequencyData(levels);
       return { samples, levels, sampleRate: opened.context.sampleRate };
-    }
+    },
+    emotion: () => playing === undefined ? undefined : felt
   };
 }
 
@@ -71914,23 +72044,6 @@ function createClipPlayer(root, clips) {
   };
 }
 
-// plugins/companions/src/stage/breathing.ts
-var SECONDS = 3.8;
-var CHEST = 0.025;
-var SHOULDERS = 0.05;
-var LEFT = new Vector3(1, 0, 0);
-var AHEAD2 = new Vector3(0, 0, 1);
-function breathe(overlay, time) {
-  const phase = time / SECONDS * 2 * Math.PI;
-  const breath = Math.sin(phase + 0.4 * Math.sin(phase));
-  overlay.turn("chest", LEFT, -CHEST * breath);
-  overlay.turn("neck", LEFT, CHEST * breath);
-  overlay.turn("leftShoulder", AHEAD2, SHOULDERS * breath);
-  overlay.turn("leftUpperArm", AHEAD2, -SHOULDERS * breath);
-  overlay.turn("rightShoulder", AHEAD2, -SHOULDERS * breath);
-  overlay.turn("rightUpperArm", AHEAD2, SHOULDERS * breath);
-}
-
 // plugins/companions/src/stage/blink.ts
 var FALL = 0.06;
 var SHUT = 0.04;
@@ -72046,6 +72159,44 @@ function createFace(vrm, random) {
     mouth(delta, heard);
     vrm.expressionManager?.update();
   };
+}
+var RISE2 = 0.12;
+var FALL2 = 0.3;
+var STRENGTH = 0.7;
+function createEmotions({ expressionManager }) {
+  const weights = new Map(EMOTIONS.map((name) => [name, 0]));
+  for (const name of EMOTIONS) {
+    const expression = expressionManager?.getExpression(name);
+    if (!expression)
+      continue;
+    expression.overrideMouth = "none";
+    expression.overrideBlink = "none";
+  }
+  return (delta, emotion) => {
+    for (const [name, weight] of weights) {
+      const [target, seconds] = name === emotion ? [STRENGTH, RISE2] : [0, FALL2];
+      const next = weight + (target - weight) * (1 - Math.exp(-delta / seconds));
+      weights.set(name, next);
+      expressionManager?.setValue(name, next);
+    }
+  };
+}
+
+// plugins/companions/src/stage/breathing.ts
+var SECONDS = 3.8;
+var CHEST = 0.025;
+var SHOULDERS = 0.05;
+var LEFT = new Vector3(1, 0, 0);
+var AHEAD2 = new Vector3(0, 0, 1);
+function breathe(overlay, time) {
+  const phase = time / SECONDS * 2 * Math.PI;
+  const breath = Math.sin(phase + 0.4 * Math.sin(phase));
+  overlay.turn("chest", LEFT, -CHEST * breath);
+  overlay.turn("neck", LEFT, CHEST * breath);
+  overlay.turn("leftShoulder", AHEAD2, SHOULDERS * breath);
+  overlay.turn("leftUpperArm", AHEAD2, -SHOULDERS * breath);
+  overlay.turn("rightShoulder", AHEAD2, -SHOULDERS * breath);
+  overlay.turn("rightUpperArm", AHEAD2, SHOULDERS * breath);
 }
 
 // plugins/companions/src/stage/overlay.ts
@@ -72313,9 +72464,11 @@ async function loadAvatar(companion, loadFile) {
   const body = measure(vrm);
   const player = createClipPlayer(vrm.scene, clips);
   const vitals = createVitals(vrm);
-  const update = (delta, watcher, heard) => {
+  const emotions = createEmotions(vrm);
+  const update = (delta, watcher, speaking) => {
     player.update(delta);
-    vitals.update(delta, watcher, heard);
+    emotions(delta, speaking?.emotion);
+    vitals.update(delta, watcher, speaking?.heard);
   };
   for (let time = 0;time < SETTLE_SECONDS; time += SETTLE_STEP)
     update(SETTLE_STEP);
@@ -73288,6 +73441,17 @@ function createOrbitCamera(element) {
 
 // plugins/companions/src/stage/stage.ts
 var LONGEST_STEP = 0.05;
+function createRenderer(container) {
+  const renderer = new WebGPURenderer({ antialias: true, alpha: true });
+  renderer.setPixelRatio(window.devicePixelRatio);
+  container.append(renderer.domElement);
+  return renderer;
+}
+function createTimer() {
+  const timer = new Timer;
+  timer.connect(document);
+  return timer;
+}
 function createLight() {
   const light = new DirectionalLight(16777215, Math.PI);
   light.position.set(1, 1, 1);
@@ -73305,21 +73469,19 @@ function keepFilled(container, renderer, orbit) {
   return observer;
 }
 function createStage(container, loadFile) {
-  const renderer = new WebGPURenderer({ antialias: true, alpha: true });
-  renderer.setPixelRatio(window.devicePixelRatio);
-  container.append(renderer.domElement);
+  const renderer = createRenderer(container);
   const orbit = createOrbitCamera(container);
   const scene = new Scene().add(createLight());
-  const timer = new Timer;
-  timer.connect(document);
+  const timer = createTimer();
   let shown;
   let state = "idle";
-  let voice;
+  const followed = {};
   let turn = 0;
   const observer = keepFilled(container, renderer, orbit);
   const draw = (time) => {
     timer.update(time);
-    shown?.update(Math.min(timer.getDelta(), LONGEST_STEP), orbit.camera.position, voice?.());
+    const speaking = { heard: followed.heard?.(), emotion: followed.emotion?.() };
+    shown?.update(Math.min(timer.getDelta(), LONGEST_STEP), orbit.camera.position, speaking);
     orbit.update();
     renderer.render(scene, orbit.camera);
   };
@@ -73349,7 +73511,10 @@ function createStage(container, loadFile) {
     },
     playGesture: (clip) => shown?.playGesture(clip) ?? Promise.resolve(),
     followVoice: (heard) => {
-      voice = heard;
+      followed.heard = heard;
+    },
+    followEmotion: (emotion) => {
+      followed.emotion = emotion;
     },
     dispose: () => {
       turn += 1;

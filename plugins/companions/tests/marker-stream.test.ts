@@ -16,7 +16,9 @@ function heard(events: readonly GatewayEvent[]): unknown {
 }
 
 it('holds back a marker that is split across events, and what may be the start of one', () => {
-  expect(heard([delta('\n\n'), delta('Hi. [fa'), delta('ce:ha'), delta('ppy] '), delta('Yes [')])).toStrictEqual({
+  expect(
+    heard([delta('\n\n'), delta('Hi. [fa'), delta('ce:ha'), delta('ppy] '), delta('Yes [')]),
+  ).toStrictEqual({
     events: [
       ['message.delta', 'Hi. '],
       ['message.delta', 'Yes '],
@@ -40,21 +42,25 @@ it.each(['message.interim', 'message.complete', 'tool.start'])(
 )
 
 it('reads the markers of a text that arrives whole', () => {
-  expect(heard([{ type: 'message.complete', payload: { text: 'Hi. [face:sad] No.' } }])).toStrictEqual({
+  expect(
+    heard([{ type: 'message.complete', payload: { text: 'Hi. [face:sad] No.' } }]),
+  ).toStrictEqual({
     events: [['message.complete', 'Hi. No.']],
     marks: [{ at: 4, emotion: 'sad' }],
   })
 })
 
 it('starts afresh with each turn, whatever the last one left', () => {
-  expect(heard([delta('Hi [face:'), { type: 'message.start' }, delta('happy] Yes')])).toStrictEqual({
-    events: [
-      ['message.delta', 'Hi '],
-      ['message.start', undefined],
-      ['message.delta', 'happy] Yes'],
-    ],
-    marks: [],
-  })
+  expect(heard([delta('Hi [face:'), { type: 'message.start' }, delta('happy] Yes')])).toStrictEqual(
+    {
+      events: [
+        ['message.delta', 'Hi '],
+        ['message.start', undefined],
+        ['message.delta', 'happy] Yes'],
+      ],
+      marks: [],
+    },
+  )
 })
 
 it('takes the markers out of what the agent said alone', () => {

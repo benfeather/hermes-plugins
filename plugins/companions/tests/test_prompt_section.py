@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import cast, override
 from unittest import mock
 
-from companions_backend.prompt_section import section_text
+from companions_backend.prompt_section import SPOKEN_STYLE, section_text
 from companions_backend.routes import CurrentSession, write_current_session
 from companions_backend.speech_settings_routes import (
     SpokenStyle,
@@ -46,6 +46,12 @@ class Context:
     def register_system_prompt_section(self, id: str, content: Section) -> None:
         assert id
         self.section = content
+
+    def register_hook(self, hook_name: str, callback: object) -> None:
+        assert hook_name and callback
+
+    def register_middleware(self, kind: str, callback: object) -> None:
+        assert kind and callback
 
 
 @contextmanager
@@ -85,24 +91,33 @@ class PromptSectionTest(unittest.TestCase):
             }
         )
 
+    def test_a_new_companion_session_is_told_of_its_face_whatever_the_switch(
+        self,
+    ) -> None:
+        for on in (False, True):
+            switch(on)
+            start_companion(f"companion {on}")
+            with self.subTest(on=on):
+                self.assertIn("[face:happy]", self.prompt(f"companion {on}"))
+
     def test_a_new_companion_session_has_it_with_the_switch_on(self) -> None:
         switch(True)
         start_companion("companion")
-        self.assertIn("spoken", self.prompt("companion"))
+        self.assertIn(SPOKEN_STYLE, self.prompt("companion"))
 
     def test_none_has_it_with_the_switch_off(self) -> None:
         self.assertFalse(read_spoken_style("coder").on)
         start_companion("never on")
-        self.assertEqual(self.prompt("never on"), "")
+        self.assertNotIn(SPOKEN_STYLE, self.prompt("never on"))
         switch(True)
         switch(False)
         start_companion("off again")
-        self.assertEqual(self.prompt("off again"), "")
+        self.assertNotIn(SPOKEN_STYLE, self.prompt("off again"))
 
     def test_each_profile_has_its_own_switch(self) -> None:
         switch(True, "coder")
         start_companion("of default", "default")
-        self.assertEqual(self.prompt("of default"), "")
+        self.assertNotIn(SPOKEN_STYLE, self.prompt("of default"))
 
     def test_a_normal_chat_never_has_it(self) -> None:
         start_companion("companion")

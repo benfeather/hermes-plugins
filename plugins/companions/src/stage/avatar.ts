@@ -5,12 +5,15 @@ import type { Object3D } from 'three'
 
 import type { LoadFile } from '../backend.ts'
 import type { Companion, State } from '../companion.ts'
-import type { Spectrum } from '../speech/lip-sync.ts'
 import { clipLoader } from './clip-files.ts'
 import { createClipPlayer, loadClips } from './clip-player.ts'
+import { createEmotions } from './face.ts'
+import type { Speaking } from './face.ts'
 import type { Body } from './framing.ts'
 import { createVitals } from './vitals.ts'
 import { createLoader, loadVrm } from './vrm-files.ts'
+
+type Update = (delta: number, watcher?: Vector3, speaking?: Speaking) => void
 
 /** An avatar, ready to draw. */
 export interface Avatar {
@@ -25,9 +28,9 @@ export interface Avatar {
   readonly playGesture: (path: string) => Promise<void>
   /**
    * Moves its clip, vitals and secondary motion on by some seconds. It looks towards a watcher, and
-   * its mouth follows what is heard of its voice.
+   * its face follows its voice.
    */
-  readonly update: (delta: number, watcher?: Vector3, heard?: Spectrum) => void
+  readonly update: Update
   /** Frees its GPU memory. */
   readonly dispose: () => void
 }
@@ -63,9 +66,11 @@ export async function loadAvatar(companion: Companion, loadFile: LoadFile): Prom
   const body = measure(vrm)
   const player = createClipPlayer(vrm.scene, clips)
   const vitals = createVitals(vrm)
-  const update = (delta: number, watcher?: Vector3, heard?: Spectrum): void => {
+  const emotions = createEmotions(vrm)
+  const update: Update = (delta, watcher, speaking) => {
     player.update(delta)
-    vitals.update(delta, watcher, heard)
+    emotions(delta, speaking?.emotion)
+    vitals.update(delta, watcher, speaking?.heard)
   }
   for (let time = 0; time < SETTLE_SECONDS; time += SETTLE_STEP) update(SETTLE_STEP)
   // Counts the gestures asked for

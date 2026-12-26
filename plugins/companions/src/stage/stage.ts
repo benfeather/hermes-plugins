@@ -4,6 +4,7 @@ import { WebGPURenderer } from 'three/webgpu'
 import type { LoadFile } from '../backend.ts'
 import type { Companion, State } from '../companion.ts'
 import type { Spectrum } from '../speech/lip-sync.ts'
+import type { Emotion } from '../speech/markers.ts'
 import { loadAvatar } from './avatar.ts'
 import type { Avatar } from './avatar.ts'
 import { createOrbitCamera } from './orbit-camera.ts'
@@ -29,6 +30,11 @@ export interface Stage {
    * the mouth closes while it answers undefined. It applies to the avatars shown later, too.
    */
   readonly followVoice: (heard: () => Spectrum | undefined) => void
+  /**
+   * Has the avatar's face follow an emotion: `emotion` is asked each frame, and the face eases to what
+   * it answers, or to neutral for undefined. It applies to the avatars shown later, too.
+   */
+  readonly followEmotion: (emotion: () => Emotion | undefined) => void
   /** Stops drawing and frees everything the stage holds. */
   readonly dispose: () => void
 }
@@ -38,6 +44,20 @@ export type CreateStage = (container: HTMLElement, loadFile: LoadFile) => Stage
 
 // A slow frame moves the avatar on by no more than this, or its hair would fly
 const LONGEST_STEP = 0.05
+
+function createRenderer(container: HTMLElement): WebGPURenderer {
+  const renderer = new WebGPURenderer({ antialias: true, alpha: true })
+  renderer.setPixelRatio(window.devicePixelRatio)
+  container.append(renderer.domElement)
+  return renderer
+}
+
+// It stands still while the page is hidden
+function createTimer(): Timer {
+  const timer = new Timer()
+  timer.connect(document)
+  return timer
+}
 
 function createLight(): DirectionalLight {
   const light = new DirectionalLight(0xff_ff_ff, Math.PI)
@@ -67,16 +87,13 @@ function keepFilled(
  * @returns The stage, empty.
  */
 export function createStage(container: HTMLElement, loadFile: LoadFile): Stage {
-  const renderer = new WebGPURenderer({ antialias: true, alpha: true })
-  renderer.setPixelRatio(window.devicePixelRatio)
-  container.append(renderer.domElement)
+  const renderer = createRenderer(container)
   const orbit = createOrbitCamera(container)
   const scene = new Scene().add(createLight())
-  const timer = new Timer()
-  timer.connect(document)
+  const timer = createTimer()
   let shown: Avatar | undefined
   let state: State = 'idle'
-  let voice: (() => Spectrum | undefined) | undefined
+  const followed: { heard?: () => Spectrum | undefined; emotion?: () => Emotion | undefined } = {}
   // Counts the calls that supersede a load in hand
   let turn = 0
 
@@ -84,7 +101,8 @@ export function createStage(container: HTMLElement, loadFile: LoadFile): Stage {
 
   const draw = (time: number): void => {
     timer.update(time)
-    shown?.update(Math.min(timer.getDelta(), LONGEST_STEP), orbit.camera.position, voice?.())
+    const speaking = { heard: followed.heard?.(), emotion: followed.emotion?.() }
+    shown?.update(Math.min(timer.getDelta(), LONGEST_STEP), orbit.camera.position, speaking)
     orbit.update()
     renderer.render(scene, orbit.camera)
   }
@@ -116,7 +134,10 @@ export function createStage(container: HTMLElement, loadFile: LoadFile): Stage {
     },
     playGesture: (clip) => shown?.playGesture(clip) ?? Promise.resolve(),
     followVoice: (heard) => {
-      voice = heard
+      followed.heard = heard
+    },
+    followEmotion: (emotion) => {
+      followed.emotion = emotion
     },
     dispose: () => {
       turn += 1

@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest'
 
 import { readMarkers } from '../src/speech/markers.ts'
+import cases from './fixtures/markers.json' with { type: 'json' }
 
 // The words each marker of a complete text stands before
 function marked(raw: string): readonly (readonly [emotion: string, before: string])[] {
@@ -34,16 +35,12 @@ it('takes out a marker with an unknown name, and ignores it', () => {
   })
 })
 
-it.each([
-  'Use faces[face:end] to slice it.',
-  'Write `[face:happy]` to smile.',
-  'See [face:happy](https://example.com).',
-  'A [face], a [face:], a [face: very happy one] and a [link].',
-  'The type is [face:happy',
-  'An array: [1, 2], and [interface:name].',
-])('keeps text that only looks like a marker: %s', (text) => {
-  expect(readMarkers(text, true)).toStrictEqual({ text, marks: [] })
-})
+it.each(cases.map(([raw, clean]) => ({ raw, clean })))(
+  'agrees with the backend, and keeps text that only looks like a marker: $raw',
+  ({ raw, clean }) => {
+    expect(readMarkers(raw!, true).text).toBe(clean)
+  },
+)
 
 it('never shows a part of a marker, or takes text back, however the text is cut as it arrives', () => {
   const raw = 'Well, [see] `[face:sad]`. [face:happy]  It works.\n[face:odd] [face:sad] It broke. ['

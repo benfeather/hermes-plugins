@@ -65,7 +65,9 @@ export function readMarkers(raw: string, ended: boolean): MarkedText {
     text += known.slice(at, index)
     text += spaceLeft(text, groups?.['space'] ?? '')
     at = index + marker.length
-    const said = KINDS[groups?.['kind']?.toLowerCase() ?? '']?.(groups?.['name']?.toLowerCase() ?? '')
+    const said = KINDS[groups?.['kind']?.toLowerCase() ?? '']?.(
+      groups?.['name']?.toLowerCase() ?? '',
+    )
     if (said !== undefined) marks.push({ at: text.length, ...said })
   }
   return { text: text + known.slice(at), marks }

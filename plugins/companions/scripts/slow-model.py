@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """slow-model.py: an OpenAI-compatible model for the dev stack that streams slowly enough to watch. It
-calls the `terminal` tool for a message with "use a tool", answers one with "use markdown" in Markdown,
-and fails for one with "fail now"."""
+calls the `terminal` tool for a message with "use a tool", answers one with "use markdown" in Markdown
+and one with "show emotions" with a marker for each emotion, and fails for one with "fail now"."""
 
 import json
 import time
@@ -24,6 +24,15 @@ echo "Never say this. Nor this."
 - The second part is an *item* of a list.
 
 And this one is the last."""
+
+EMOTIONS = (
+    "[face:happy] Oh good, the build is green again! Every test has passed since this morning. "
+    "[face:sad] Sadly, the old server did not make it. [face:angry] Someone unplugged it without "
+    "asking! [face:surprised] Wait, it is running after all? [face:smug] I knew it all along, of "
+    "course. [face:relaxed] Then we can all take the rest of the day off."
+)
+# Pieces this short split every marker between two events
+PIECE = 5
 
 
 def chunk(delta: dict[str, object], finish: str | None = None) -> bytes:
@@ -60,16 +69,24 @@ class Handler(BaseHTTPRequestHandler):
             choice = {"index": 0, "message": message, "finish_reason": "stop"}
             self.send_json(200, {"object": "chat.completion", "choices": [choice]})
         else:
-            reply = MARKDOWN if "use markdown" in asked else REPLY
-            self.stream(reply, call_tool="use a tool" in asked)
+            call_tool = "use a tool" in asked
+            if "show emotions" in asked:
+                pieces = [
+                    EMOTIONS[at : at + PIECE] for at in range(0, len(EMOTIONS), PIECE)
+                ]
+            else:
+                reply = MARKDOWN if "use markdown" in asked else REPLY
+                words = ("Let me look. " if call_tool else reply).split(" ")
+                pieces = [f"{word} " for word in words]
+            self.stream(pieces, call_tool=call_tool)
 
-    def stream(self, reply: str, *, call_tool: bool) -> None:
+    def stream(self, pieces: list[str], *, call_tool: bool) -> None:
         self.send_response(200)
         self.send_header("Content-Type", "text/event-stream")
         self.end_headers()
         try:
-            for word in ("Let me look. " if call_tool else reply).split(" "):
-                _ = self.wfile.write(chunk({"content": f"{word} "}))
+            for piece in pieces:
+                _ = self.wfile.write(chunk({"content": piece}))
                 time.sleep(WORD_SECONDS)
             if call_tool:
                 function = {

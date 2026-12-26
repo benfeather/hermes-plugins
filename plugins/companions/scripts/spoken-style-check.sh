@@ -11,12 +11,12 @@ source "$here/webapp.sh"
 # shellcheck source-path=SCRIPTDIR source=speech-settings.sh
 source "$here/speech-settings.sh"
 
-# Whether the prompt of a session of `default` has the section, once its first turn has stored one
+# Whether the prompt of a session of `default` has the spoken-style part, once its first turn has stored one
 has_section() {
   local answer=
   for _ in {1..10}; do
     answer=$(docker exec --user 10000 "$hermes" hermes sessions export --session-id "$1" - |
-      jq '.system_prompt // empty | contains("## Plugin Context: companions")')
+      jq '.system_prompt // empty | contains("read aloud by a text-to-speech voice")')
     if [[ -n $answer ]]; then break; fi
     sleep 0.5
   done

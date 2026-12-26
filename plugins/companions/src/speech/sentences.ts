@@ -123,6 +123,11 @@ function nextMarked({ text, marks }: MarkedText, from: number): number | undefin
   return marks.find((mark) => mark.at > from && startsOne(mark))?.at
 }
 
+// What the first marker in a part of a text names
+function emotionIn(marks: readonly Mark[], start: number, end: number): Emotion | undefined {
+  return marks.find(({ at }) => at >= start && at < end)?.emotion
+}
+
 /** Finds the sentences to say in a text that grows from call to call. */
 export interface SentenceReader {
   /**
@@ -159,8 +164,7 @@ export function createSentenceReader(): SentenceReader {
       for (let next = cut(); next !== undefined; next = cut()) {
         const start = at
         at += next.length
-        const marked = written.marks.find((mark) => mark.at >= start && mark.at < at)
-        const emotion = held ?? marked?.emotion
+        const emotion = held ?? emotionIn(written.marks, start, at)
         held = next.goesOn ? emotion : undefined
         if (next.sentence !== '') sentences.push({ text: next.sentence, emotion })
       }
