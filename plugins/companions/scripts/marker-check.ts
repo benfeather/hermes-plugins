@@ -1,6 +1,6 @@
-// The page's half of marker-check.sh: notes how strongly the avatar's face shows each emotion and how its
-// head turns while a sentence is heard, what of the reply is ever on the page, and what Hermes sent and stored of it.
-import type { Mesh, Object3D, Scene } from 'three'
+// The page's half of marker-check.sh: notes how strongly the avatar's face shows each emotion and how it
+// moves while a sentence is heard, what of the reply is ever on the page, and what Hermes sent and stored of it.
+import type { Mesh, Object3D, Quaternion, Scene } from 'three'
 
 type Json = Readonly<Record<string, unknown>>
 type Weights = Readonly<Record<string, number>>
@@ -36,29 +36,30 @@ const shownIn = (weights: Weights): string => {
   return shown.length === 0 ? 'neutral' : shown.join('+')
 }
 
-// How far the default avatar's head is turned from its rest pose, in radians. Between frames its bones hold
-// the clips' pose alone, without what the vitals add. For turns this small, twice the quaternion's x and y
-// are its pitch and its yaw.
-interface Turn {
+// How the default avatar holds itself, in radians. Between frames its bones hold the clips' pose alone,
+// without what the vitals add. For turns this small, twice a quaternion's x and y are its pitch and yaw.
+interface Posture {
   readonly pitch: number
   readonly yaw: number
+  /** How far the chest leans. Only fades between clips move it much. */
+  readonly lean: number
 }
-const turnNow = (): Turn => {
-  const neck = scene?.getObjectByName('Normalized_J_Bip_C_Neck')
-  const head = scene?.getObjectByName('Normalized_J_Bip_C_Head')
-  if (neck === undefined || head === undefined) return { pitch: 0, yaw: 0 }
-  const { x, y } = neck.quaternion.clone().multiply(head.quaternion)
-  return { pitch: 2 * x, yaw: 2 * y }
+const bone = (name: string): Quaternion => {
+  const found = scene?.getObjectByName(`Normalized_J_Bip_C_${name}`)
+  if (found === undefined) throw new Error('The default avatar is not on the stage.')
+  return found.quaternion.clone()
+}
+const postureNow = (): Posture => {
+  const { x, y } = bone('Neck').multiply(bone('Head'))
+  return { pitch: 2 * x, yaw: 2 * y, lean: 2 * Math.abs(bone('Chest').x) }
 }
 const rangeOf = (values: readonly number[]): number => Math.max(...values) - Math.min(...values)
-const mostStep = (values: readonly number[]): number =>
-  Math.max(0, ...values.slice(1).map((value, i) => Math.abs(value - (values[i] ?? value))))
 
 const textOf = (selector: string): string => document.querySelector(selector)?.textContent ?? ''
 
 // Each sentence that was heard, with the face at its end, when the emotion before it has gone
 const sentences: { line: string; face: Weights }[] = []
-const turns = new Map<string, Turn[]>()
+const postures = new Map<string, Posture[]>()
 const leaks = new Set<string>()
 const noteLeak = (text: string): void => {
   if (/\[[fg]|face:|gesture:/u.test(text)) leaks.add(text.slice(-80))
@@ -74,7 +75,7 @@ const watch = (): void => {
   noteLeak(textOf('.companions-transcript'))
   if (line === '') return
   noteFace(line)
-  turns.set(line, [...(turns.get(line) ?? []), turnNow()])
+  postures.set(line, [...(postures.get(line) ?? []), postureNow()])
 }
 requestAnimationFrame(watch)
 
@@ -101,13 +102,18 @@ const markerCheck = {
   faces: () => sentences.map(({ line, face }) => [line, shownIn(face)]),
   weights: () => sentences,
   now: () => shownIn(faceNow()),
-  // How far the head nodded and shook during each sentence, and the most it did either in one frame
-  heads: () =>
-    [...turns].map(([line, poses]) => {
-      const pitches = poses.map(({ pitch }) => pitch)
-      const yaws = poses.map(({ yaw }) => yaw)
-      const step = Math.max(mostStep(pitches), mostStep(yaws))
-      return { line, nod: rangeOf(pitches), shake: rangeOf(yaws), step }
+  // How the avatar moved during each sentence: how far its head went up and down and from side to side,
+  // how far its chest leaned for most of it, and the most that lean changed in one frame
+  moves: () =>
+    [...postures].map(([line, held]) => {
+      const leans = held.map(({ lean }) => lean)
+      return {
+        line,
+        nod: rangeOf(held.map(({ pitch }) => pitch)),
+        shake: rangeOf(held.map(({ yaw }) => yaw)),
+        lean: leans.toSorted((a, b) => a - b)[Math.floor(leans.length / 2)],
+        step: Math.max(0, ...leans.slice(1).map((lean, i) => Math.abs(lean - (leans[i] ?? lean)))),
+      }
     }),
   // How often the page fetched the clip of a default gesture
   plays: (clip: string) =>

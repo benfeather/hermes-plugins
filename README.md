@@ -147,7 +147,7 @@ To see every emotion and the default gestures on a running dev stack, play the d
 AGENT_BROWSER_HEADED=1 plugins/companions/scripts/marker-check.sh
 ```
 
-Without the variable it runs unseen. It takes about two minutes, and needs the internet, for Edge's voices, and `agent-browser`, `bun`, `docker` and `jq`. It replaces, then deletes, a gesture named `wave` of the `default` profile.
+Without the variable it runs unseen. It takes just over a minute, and needs the internet, for Edge's voices, and `agent-browser`, `bun`, `docker` and `jq`. It replaces, then deletes, a gesture named `wave` of the `default` profile.
 
 ### Gestures
 

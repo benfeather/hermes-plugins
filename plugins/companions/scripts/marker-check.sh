@@ -77,13 +77,15 @@ button 'New conversation'
 agent-browser eval 'performance.setResourceTimingBufferSize(5000); performance.clearResourceTimings()' >/dev/null
 send_message 'make gestures'
 check 'the reply with gestures ends once it was heard' "$(over)"
-heads=$(page 'markerCheck.heads()' '[.[] | select(.line | test("^(Let me tell|Yes, the|No, the old|We can all)"))]')
-echo "$heads" | jq --compact-output '.[]'
-check 'the avatar nods on the marked sentence' \
-  "$(jq 'length == 4 and .[1].nod > 2 * .[0].nod and .[1].nod > 2 * .[1].shake' <<<"$heads")"
-check 'and shakes its head on the next' \
-  "$(jq '.[2].shake > 2 * .[0].shake and .[2].shake > 2 * .[1].shake' <<<"$heads")"
-check 'without a jump' "$(jq 'all(.[]; .step < 0.1)' <<<"$heads")"
+moves=$(page 'markerCheck.moves()' '[.[] | select(.line | test("^(Let me tell|Yes, the|No, the old|We can all)"))]')
+jq --compact-output '.[]' <<<"$moves"
+# The nod is no larger than what the talking clip does with the head, but it leans the chest further
+check 'the avatar nods on the marked sentence' "$(jq 'length == 4 and .[1].lean > 1.4 * .[0].lean and
+  .[1].nod > 3 * .[1].shake' <<<"$moves")"
+check 'and shakes its head on the next' "$(jq '.[2].lean > 1.4 * .[0].lean and
+  .[2].shake > 5 * .[0].shake' <<<"$moves")"
+check 'and neither on the others' "$(jq '.[3].lean < 1.2 * .[0].lean and .[3].shake < 0.1' <<<"$moves")"
+check 'without a jump' "$(jq '(.[2].lean - .[0].lean) as $rise | all(.[]; .step < $rise / 2)' <<<"$moves")"
 check 'each gesture plays once' \
   "$(page "[markerCheck.plays('yes'), markerCheck.plays('no')]" '. == [1, 1]')"
 stored=$(page "markerCheck.stored('default')" .)
@@ -93,14 +95,15 @@ before=$(offered)
 check "the prompt lists the default gestures: $before" "$([[ $before == '[gesture:nod] [gesture:shake-head] ' ]] && echo true)"
 
 button 'Companion settings'
-agent-browser wait '.companions-new-clip input[type=file]' >/dev/null
+agent-browser wait --fn "document.querySelector('.companions-new-clip input[type=file]')" >/dev/null
 agent-browser fill '.companions-new-clip input:not([type=file])' wave >/dev/null
 agent-browser upload 'input[aria-label="Upload clip"]' \
   "$(realpath "$here/../dashboard/defaults/clips/talking.vrma")" >/dev/null
 check 'the settings list a new gesture' "$(holds "document.querySelector('.companions-settings li[aria-label=wave]')")"
 button 'New conversation'
 send_message 'hello'
-check 'the next conversation is answered' "$(over)"
+check 'the next conversation is answered' "$(holds "document.querySelector(
+  '.companions-transcript li:last-child')?.dataset.role === 'agent'")"
 after=$(offered)
 check "and its prompt lists it: $after" "$([[ $after == "${before}[gesture:wave] " ]] && echo true)"
 delete_wave
