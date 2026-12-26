@@ -14,42 +14,43 @@ import type { Air, Motion } from './motion.ts'
 type Settings = NonNullable<ThreeClothSpec['settings']>
 
 /** Substeps a second, whatever the display's rate. */
-const STEPS_A_SECOND = 90
+const STEPS_A_SECOND = 120
+const MOST_STEPS = 5
 
 // The plugin's breeze is a share of a spring's pull. This is that pull here, in m/s², set so that the
 // same slider moves both variants by about as much.
-const WIND: Readonly<Record<Piece['kind'], number>> = { skirt: 22, 'back hair': 30, strands: 40 }
+const WIND: Readonly<Record<Piece['kind'], number>> = { skirt: 28, 'back hair': 12, strands: 7 }
 
 const TUNING: Readonly<Record<Piece['kind'], Settings>> = {
   skirt: {
     gravity: 5,
     gravityFalloff: 0.7,
-    damping: 0.04,
+    damping: 0.08,
     radius: [0.008, 0.016],
     stiffness: [1, 0.7],
-    bendingStiffness: 0.5,
-    restoration: { stiffness: [0.12, 0.03], velocityDamping: 0.7 },
+    bendingStiffness: 0.05,
+    restoration: { stiffness: [0.03, 0.01], velocityDamping: 0.2 },
     angleLimit: { degrees: [30, 60] },
     collision: { mode: 'edge', friction: 0.05 },
   },
   'back hair': {
     gravity: 5,
     gravityFalloff: 0.8,
-    damping: 0.05,
+    damping: 0.1,
     radius: [0.004, 0.008],
     stiffness: [1, 0.8],
-    bendingStiffness: 0.3,
-    restoration: { stiffness: [0.14, 0.04], velocityDamping: 0.7 },
+    bendingStiffness: 0.05,
+    restoration: { stiffness: [0.06, 0.02], velocityDamping: 0.3 },
     angleLimit: { degrees: [25, 60] },
     collision: { mode: 'edge', friction: 0.05 },
   },
   strands: {
     gravity: 5,
     gravityFalloff: 0.9,
-    damping: 0.06,
+    damping: 0.1,
     radius: [0.003, 0.006],
     stiffness: 1,
-    restoration: { stiffness: [0.2, 0.06], velocityDamping: 0.7 },
+    restoration: { stiffness: [0.06, 0.02], velocityDamping: 0.3 },
     angleLimit: { degrees: [20, 50] },
     collision: { mode: 'edge', friction: 0.05 },
   },
@@ -147,15 +148,19 @@ export function sideLinkedCloth(vrm: VRM, air: Air): Motion {
     three: { Matrix4, Quaternion, Vector3 },
     root: vrm.scene,
     spec: { cloths, colliders },
-    options: { frequency: STEPS_A_SECOND, maxStepsPerFrame: 5 },
+    options: { frequency: STEPS_A_SECOND, maxStepsPerFrame: MOST_STEPS },
   })
 
   // Added to each particle's speed, as the solver's own push reaches a whole cloth alike
   const blow = (delta: number): void => {
     const at = new Vector3()
     cloth.simulations.forEach((simulation, i) => {
-      const pull = WIND[pieces[i]?.kind ?? 'strands'] * delta
-      const { mesh, positions, velocities, axes } = simulation
+      const { mesh, positions, velocities, axes, timing } = simulation
+      // As long as the steps this frame will run, not the frame itself: a frame runs one or two, and an
+      // even push on uneven steps shakes the cloth
+      const step = cloth.system.simulationDeltaTime
+      const steps = Math.min(MOST_STEPS, Math.trunc((timing.time + delta - timing.stepTime) / step))
+      const pull = WIND[pieces[i]?.kind ?? 'strands'] * steps * step
       for (let particle = 0; particle < simulation.particleCount; particle += 1) {
         if ((mesh.parentIndices[particle] ?? -1) < 0) continue
         // The solver counts x the other way

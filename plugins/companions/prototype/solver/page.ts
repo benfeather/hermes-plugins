@@ -78,7 +78,7 @@ function describe(): void {
     counts ? `chains  ${counts.chains}` : 'loading…',
     counts ? `links   ${counts.along + counts.across} (${counts.along} along, ${counts.across} side to side)` : '',
     counts ? `        ${counts.groups}` : '',
-    `frame   ${interval.toFixed(2)} ms (${(1000 / interval).toFixed(0)} a second, ${stage.backend})`,
+    frames.length > 0 ? `frame   ${interval.toFixed(2)} ms (${(1000 / interval).toFixed(0)} a second, ${stage.backend})` : 'frame   measuring…',
     `work    ${ms(({ cpu }) => cpu)} CPU, of it ${ms(({ motion }) => motion)} hair and cloth · ${ms(({ gpu }) => gpu)} GPU`,
   ].join('\n')
 }
@@ -130,7 +130,9 @@ async function load(): Promise<void> {
   for (const avatar of Object.values(avatars)) avatar.dispose()
   avatars = made
   const [first] = Object.values(made)
-  if (first) stage.frame(first.body)
+  const skirted = made.B?.counts.groups.includes('skirt rings [') && !made.B.counts.groups.includes('skirt rings []')
+  // Down to the calves when there is a skirt to see, clear of the bar
+  if (first) stage.frame(skirted ? { ...first.body, thighs: first.body.thighs * 0.35 } : first.body)
   present()
 }
 

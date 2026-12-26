@@ -29,8 +29,9 @@ export interface Stage {
   readonly frame: (body: Body) => void
 }
 
-// The plugin's own cap on one update. A longer frame runs several, so the clip keeps real time
-const LONGEST_STEP = 0.05
+// The most one update moves on, which both solvers catch up with whole. A longer frame runs several, so
+// the clip keeps real time
+const LONGEST_STEP = 0.04
 // Past this the page was hidden or loading, and the time is dropped; the readout's speed shows it
 const LONGEST_FRAME = 0.25
 
