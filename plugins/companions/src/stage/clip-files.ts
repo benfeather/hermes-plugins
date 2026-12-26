@@ -13,7 +13,7 @@ import { loadClip } from './vrm-files.ts'
  * @param loader - The loader.
  * @param loadFile - Fetches a clip's file.
  * @returns A function that loads the clip at a path. It rejects when the file cannot be fetched, or is
- * not a VRM Animation.
+ * neither a VRM Animation nor a Mixamo FBX.
  */
 export function clipLoader(
   vrm: VRM,
