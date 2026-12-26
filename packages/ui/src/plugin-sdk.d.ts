@@ -33,6 +33,27 @@ declare module '@hermes/plugin-sdk' {
       readonly size?: 'default' | 'xs' | 'sm' | 'lg'
     }
   >
+  /** The Webapp's dialog (a Radix dialog). One that is not modal leaves the page behind it in use. */
+  export const Dialog: ComponentType<{
+    readonly open: boolean
+    readonly modal?: boolean
+    readonly children?: ReactNode
+  }>
+  /** The dialog's box, laid out over the whole window. Its autofocus events come before the focus moves. */
+  export const DialogContent: ComponentType<{
+    readonly className?: string
+    readonly showCloseButton?: boolean
+    readonly onOpenAutoFocus?: (event: Event) => void
+    readonly onCloseAutoFocus?: (event: Event) => void
+    readonly children?: ReactNode
+  }>
+  export const DialogHeader: ComponentType<HTMLAttributes<HTMLDivElement>>
+  /** The dialog's accessible name. */
+  export const DialogTitle: ComponentType<HTMLAttributes<HTMLHeadingElement>>
+  /** The dialog's accessible description. */
+  export const DialogDescription: ComponentType<HTMLAttributes<HTMLParagraphElement>>
+  export const DialogFooter: ComponentType<HTMLAttributes<HTMLDivElement>>
+
   /** The Webapp's text field. */
   export const Input: ComponentType<InputHTMLAttributes<HTMLInputElement>>
   /** The Webapp's loading placeholder block. */

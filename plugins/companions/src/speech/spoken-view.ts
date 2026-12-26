@@ -75,7 +75,9 @@ function shownOf(
   const sentence = speech.sentence()
   const failure = speech.failure()
   const unheard = speech.pending() && written.state === 'idle' ? 'thinking' : written.state
-  const state = sentence === undefined ? unheard : 'talking'
+  const asks = written.approvals.length > 0
+  const spoken = sentence === undefined ? unheard : 'talking'
+  const state = asks ? 'thinking' : spoken
   const listens = address === 'recording' || (address === 'typing' && state === 'idle')
   return {
     ...written,

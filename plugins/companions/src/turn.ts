@@ -1,6 +1,8 @@
 // How a conversation follows the gateway's events, as pure steps from one view of it to the next.
 import type { GatewayEvent } from '@hermes/plugin-sdk'
 
+import { parseApproval } from './approval.ts'
+import type { Approval } from './approval.ts'
 import type { State } from './companion.ts'
 import { stringOf } from './transcript.ts'
 import type { Entry } from './transcript.ts'
@@ -19,6 +21,8 @@ export interface ConversationView {
   readonly turn: 'none' | 'awaited' | 'running'
   /** Whether the next text continues the last entry, rather than starting one. */
   readonly open: boolean
+  /** The tool calls that wait for the user's permission, oldest first. */
+  readonly approvals: readonly Approval[]
 }
 
 /** A conversation with nothing said. */
@@ -29,10 +33,21 @@ export const emptyView: ConversationView = {
   error: undefined,
   turn: 'none',
   open: false,
+  approvals: [],
 }
 
 type Payload = NonNullable<GatewayEvent['payload']>
 type Step = (view: ConversationView, payload: Payload) => ConversationView
+
+/**
+ * Takes back a request for permission, answered or not.
+ * @param view - The conversation that may wait for it.
+ * @param id - The request's ID.
+ * @returns The conversation without it.
+ */
+export function withoutApproval(view: ConversationView, id: string): ConversationView {
+  return { ...view, approvals: view.approvals.filter((approval) => approval.id !== id) }
+}
 
 function withToolsEnded(entries: readonly Entry[]): readonly Entry[] {
   return entries.map((entry) =>
@@ -73,9 +88,15 @@ const endTool: Step = (view, payload) => {
   return { ...view, entries }
 }
 
+const askApproval: Step = (view, payload) => {
+  const approval = parseApproval(payload)
+  if (approval === undefined) return view
+  return { ...view, approvals: [...withoutApproval(view, approval.id).approvals, approval] }
+}
+
 function endTurn(view: ConversationView): ConversationView {
   const entries = withToolsEnded(view.entries)
-  return { ...view, entries, state: 'idle', turn: 'none', open: false }
+  return { ...view, entries, state: 'idle', turn: 'none', open: false, approvals: [] }
 }
 
 const complete: Step = (view, payload) => {
@@ -97,6 +118,7 @@ const steps: Readonly<Record<string, Step>> = {
   'message.complete': complete,
   'tool.start': startTool,
   'tool.complete': endTool,
+  'approval.request': askApproval,
 }
 
 /**
@@ -110,6 +132,10 @@ export function hear(view: ConversationView, event: GatewayEvent): ConversationV
   if (event.type === 'message.start') return { ...view, state: 'thinking', turn: 'running' }
   if (event.type === 'error') {
     return { ...endTurn(view), error: stringOf(payload, 'message') || 'Hermes reported an error.' }
+  }
+  // Hermes withdraws a request whatever has become of its turn here
+  if (event.type === 'approval.settled') {
+    return withoutApproval(view, stringOf(payload, 'prompt_id'))
   }
   // A turn can fail before it starts, so only a failure is heard while one is awaited
   const heard = view.turn === 'running' || payload['status'] === 'error'
@@ -127,13 +153,26 @@ export function send(view: ConversationView, said: Entry): ConversationView {
   return { ...emptyView, entries, state: 'thinking', turn: 'awaited' }
 }
 
+function messageOf(error: unknown): string {
+  return error instanceof Error ? error.message : String(error)
+}
+
+/**
+ * Shows why an answer did not reach Hermes, whose turn waits on.
+ * @param view - The conversation when it failed.
+ * @param error - What the call threw.
+ * @returns The conversation, with the error's message.
+ */
+export function failAnswer(view: ConversationView, error: unknown): ConversationView {
+  return { ...view, error: messageOf(error) }
+}
+
 /**
  * Shows why a call failed.
  * @param view - The conversation when it failed.
  * @param error - What the call threw.
- * @returns The conversation, idle, with the error's message.
+ * @returns The conversation, idle, with the error's message. A tool call that waits still does.
  */
 export function fail(view: ConversationView, error: unknown): ConversationView {
-  const message = error instanceof Error ? error.message : String(error)
-  return { ...endTurn(view), error: message }
+  return { ...endTurn(view), approvals: view.approvals, error: messageOf(error) }
 }

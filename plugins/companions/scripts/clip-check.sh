@@ -69,6 +69,8 @@ delete_all
 agent-browser eval "$(bun build --no-bundle "$here/clip-check.ts"); undefined" >/dev/null
 open_companions
 pick_profile coder
+# An earlier check may have left a turn in hand, and the thinking clip is the one the gesture plays
+button 'New conversation'
 open_drawer
 new_name fold
 refuses text 'not a VRM animation'

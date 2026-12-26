@@ -7,10 +7,12 @@ import { MicButton } from './mic-button.tsx'
 import { ThinkingIndicator } from './thinking-indicator.tsx'
 import { useTyping } from './use-typing.ts'
 
-/** The conversation the text box speaks to, and whether it shows the agent thinking. */
+/** The conversation the text box speaks to, and whether it shows the agent thinking, or waiting. */
 export interface TextBoxProps {
   readonly conversation: Conversation
   readonly thinking: boolean
+  /** Whether the agent waits for the user's answer. */
+  readonly waiting: boolean
 }
 
 function MicFailure({ why }: { readonly why: string }): ReactNode {
@@ -24,10 +26,10 @@ function MicFailure({ why }: { readonly why: string }): ReactNode {
 /**
  * The box the user types a message in, or speaks it with the mic: Enter sends it, and Shift+Enter
  * starts a line. It gives back a message that was not taken.
- * @param props - The conversation, and whether the agent is thinking.
+ * @param props - The conversation, and whether the agent is thinking or waiting.
  * @returns The text box.
  */
-export function TextBox({ conversation, thinking }: TextBoxProps): ReactNode {
+export function TextBox({ conversation, thinking, waiting }: TextBoxProps): ReactNode {
   const [text, setText] = useState('')
   const [recording, setRecording] = useState(false)
   const [failure, setFailure] = useState<string>()
@@ -65,7 +67,7 @@ export function TextBox({ conversation, thinking }: TextBoxProps): ReactNode {
       <div className="companions-text-box companions-surface">
         <textarea
           aria-label="Message"
-          placeholder="Say something…"
+          placeholder={waiting ? 'Waiting for your answer…' : 'Say something…'}
           rows={1}
           value={text}
           onChange={(event) => {
@@ -74,7 +76,7 @@ export function TextBox({ conversation, thinking }: TextBoxProps): ReactNode {
           }}
           onKeyDown={onKeyDown}
         />
-        <ThinkingIndicator thinking={thinking} />
+        <ThinkingIndicator thinking={thinking} waiting={waiting} />
         <MicButton
           // Another profile's STT makes another transcript, so a recording ends with its profile
           key={conversation.profile}
