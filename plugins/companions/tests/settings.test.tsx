@@ -1,16 +1,14 @@
 // @vitest-environment happy-dom
-import { fakeGateway } from '@hermes-plugins/ui/testing/gateway'
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 
 import { defaultCompanion } from '../src/companion.ts'
 import type { CompanionStore } from '../src/companion-store.ts'
-import { CompanionsPage } from '../src/companions-page.tsx'
 import { fakeCompanions } from './support/fake-companions.ts'
-import { fakeSessions } from './support/fake-sessions.ts'
 import { fakeStage } from './support/fake-stage.ts'
 import type { FakeStage } from './support/fake-stage.ts'
+import { renderPage } from './support/render-page.tsx'
 
 const mio = new File(['a model'], 'mio.vrm')
 const beach = new File(['an image'], 'beach.png', { type: 'image/png' })
@@ -19,20 +17,9 @@ const own = {
   backdrop: undefined,
 }
 
-const listProfiles = (): Promise<unknown> =>
-  Promise.resolve({ profiles: [{ name: 'default' }, { name: 'coder' }] })
-
 function open(companions: CompanionStore): FakeStage {
   const stage = fakeStage()
-  render(
-    <CompanionsPage
-      listProfiles={listProfiles}
-      createStage={stage.createStage}
-      gateway={fakeGateway()}
-      sessions={fakeSessions()}
-      companions={companions}
-    />,
-  )
+  renderPage({ createStage: stage.createStage, companions })
   return stage
 }
 

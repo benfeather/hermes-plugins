@@ -7,9 +7,12 @@ import type { Conversation } from '../src/conversation.ts'
 import type { State } from '../src/companion.ts'
 import type { CurrentSessions } from '../src/current-sessions.ts'
 import { fakeSessions } from './support/fake-sessions.ts'
+import { fakeVoice } from './support/fake-voice.ts'
+import type { FakeVoice } from './support/fake-voice.ts'
 
 interface Talk extends Conversation {
   readonly gateway: FakeGateway
+  readonly voice: FakeVoice
   readonly sessions: CurrentSessions
   readonly states: readonly State[]
   /** What the transcript reads, one line an entry. */
@@ -22,7 +25,8 @@ function talk(
   gateway = fakeGateway(),
   sessions: CurrentSessions = fakeSessions(),
 ): Talk {
-  const conversation = createConversation(profile, gateway, sessions)
+  const voice = fakeVoice()
+  const conversation = createConversation(profile, gateway, sessions, voice)
   const states: State[] = ['idle']
   const close = conversation.follow(() => {
     const { state } = conversation.view()
@@ -36,7 +40,7 @@ function talk(
           ? `${entry.name}${entry.running ? '…' : ''}`
           : `${entry.role}: ${entry.text}`,
       )
-  return { ...conversation, gateway, sessions, states, lines, close }
+  return { ...conversation, gateway, voice, sessions, states, lines, close }
 }
 
 // A page opened on what an earlier one left behind
@@ -52,16 +56,20 @@ async function settled(): Promise<void> {
   })
 }
 
-it('streams the reply, thinking until its first text', async () => {
-  const { gateway, view, send, states, lines } = talk()
+it('streams the reply, thinking until it is heard', async () => {
+  const { gateway, voice, view, send, states, lines } = talk()
   await send('hello')
   expect(view().state).toBe('thinking')
   gateway.say('Hi ')
   gateway.say('there.')
-  expect(view()).toMatchObject({ state: 'talking', reply: 'Hi there.' })
-  gateway.finish()
-  expect(states).toStrictEqual(['idle', 'thinking', 'talking', 'idle'])
   expect(lines()).toStrictEqual(['user: hello', 'agent: Hi there.'])
+  expect(view()).toMatchObject({ state: 'thinking', reply: '' })
+  gateway.finish()
+  await voice.make()
+  expect(view()).toMatchObject({ state: 'talking', reply: 'Hi there.' })
+  await voice.end()
+  expect(view()).toMatchObject({ state: 'idle', reply: '' })
+  expect(states).toStrictEqual(['idle', 'thinking', 'talking', 'idle'])
 })
 
 it('stores the message in a session of the profile, recorded before its first turn', async () => {
@@ -109,7 +117,6 @@ it('follows a turn that still runs when it opens', async () => {
   const again = await reopened(first)
   expect(again.view().state).toBe('thinking')
   again.gateway.say('a reply.')
-  expect(again.view().state).toBe('talking')
   again.gateway.finish()
   expect(again.lines()).toStrictEqual(['user: hello', 'agent: Half a reply.'])
 })
@@ -148,16 +155,21 @@ it('keeps a session for each profile', async () => {
 })
 
 it('thinks while a tool runs, and names it between the texts around it', async () => {
-  const { gateway, send, states, lines, view } = talk()
+  const { gateway, voice, send, states, lines, view } = talk()
   await send('look')
   gateway.say('Let me look.')
   gateway.emit('message.interim', { text: 'Let me look.', already_streamed: true })
   gateway.emit('tool.start', { tool_id: '1', name: 'terminal' })
   expect(lines().at(-1)).toBe('terminal…')
+  await voice.make()
+  await voice.end()
   expect(view().state).toBe('thinking')
   gateway.emit('tool.complete', { tool_id: '1', name: 'terminal' })
   gateway.emit('message.delta', { text: 'Found it.' })
   gateway.finish({ text: 'Found it.' })
+  await voice.make()
+  await voice.end()
+  expect(voice.played).toStrictEqual(['Let me look.', 'Found it.'])
   expect(lines()).toStrictEqual([
     'user: look',
     'agent: Let me look.',
@@ -168,26 +180,28 @@ it('thinks while a tool runs, and names it between the texts around it', async (
 })
 
 it('shows text that was not streamed, once', async () => {
-  const { gateway, send, lines } = talk()
+  const { gateway, voice, send, lines } = talk()
   await send('one')
   gateway.emit('message.interim', { text: 'Whole.', already_streamed: false })
   gateway.finish({ text: 'Whole.', response_previewed: true })
+  expect(voice.asked).toStrictEqual([['coder', 'Whole.']])
   await send('two')
   gateway.finish({ text: 'At the end.' })
+  expect(voice.asked.at(-1)).toStrictEqual(['coder', 'At the end.'])
   expect(lines()).toStrictEqual(['user: one', 'agent: Whole.', 'user: two', 'agent: At the end.'])
 })
 
 it('ends with the reply as it is stored, when a plugin rewrote it', async () => {
-  const { gateway, send, view, lines } = talk()
+  const { gateway, voice, send, lines } = talk()
   await send('hello')
   gateway.say('[happy] Hi.')
   gateway.finish({ text: 'Hi.' })
   expect(lines().at(-1)).toBe('agent: Hi.')
-  expect(view().reply).toBe('Hi.')
+  expect(voice.asked).toHaveLength(1)
 })
 
 it('interrupts the reply in hand, and answers the new message in a turn of its own', async () => {
-  const { gateway, send, lines, view } = talk()
+  const { gateway, voice, send, lines, view } = talk()
   await send('first')
   gateway.say('A long')
   gateway.emit('tool.start', { tool_id: '1', name: 'terminal' })
@@ -202,6 +216,10 @@ it('interrupts the reply in hand, and answers the new message in a turn of its o
     'user: second',
     'agent: Sure.',
   ])
+  await voice.make()
+  await voice.make()
+  await voice.end()
+  expect(voice.played).toStrictEqual(['Sure.'])
   expect(view().state).toBe('idle')
 })
 
@@ -220,7 +238,7 @@ it('drops what the interrupted turn still says before it ends', async () => {
   gateway.say('Half')
   await send('second')
   expect(lines()).toStrictEqual(['user: first', 'agent: Half', 'user: second'])
-  expect(states).toStrictEqual(['idle', 'thinking', 'talking', 'thinking'])
+  expect(states).toStrictEqual(['idle', 'thinking'])
 })
 
 it('shows why a turn failed, idle, until the next message', async () => {
@@ -280,6 +298,100 @@ it('opens again a session Hermes let go while it was idle', async () => {
   await expect(send('hours later')).resolves.toBe(true)
   expect(lines()).toStrictEqual(['user: hello', 'user: hours later'])
   expect(gateway.stored()).toHaveLength(1)
+})
+
+const LONG = 'The first sentence is here. The second one follows it. The third'
+
+it("is heard before the reply is complete, a sentence at a time, in the profile's voice", async () => {
+  const { gateway, voice, send, view } = talk('coder')
+  await send('hello')
+  gateway.say(LONG)
+  await voice.make()
+  expect(view()).toMatchObject({ state: 'talking', reply: 'The first sentence is here.' })
+  await voice.make()
+  await voice.end()
+  expect(view()).toMatchObject({ state: 'talking', reply: 'The second one follows it.' })
+  await voice.end()
+  expect(view()).toMatchObject({ state: 'thinking', reply: '' })
+  gateway.say(' ends.')
+  gateway.finish()
+  expect(voice.asked.map(([profile]) => profile)).toStrictEqual(['coder', 'coder', 'coder'])
+})
+
+it('falls silent as soon as another message is sent, whatever the first turn still says', async () => {
+  const gateway = fakeGateway()
+  const held = Promise.withResolvers<void>()
+  const slow: FakeGateway = {
+    ...gateway,
+    request: async (method, params) => {
+      if (method === 'session.interrupt') await held.promise
+      return gateway.request(method, params)
+    },
+  }
+  const { voice, send, view } = talk('coder', slow)
+  await send('first')
+  gateway.say(LONG)
+  await voice.make()
+  const second = send('second')
+  expect(voice.playing()).toBeUndefined()
+  expect(view().reply).toBe('')
+  gateway.say(' one is late. And a fourth.')
+  held.resolve()
+  await second
+  await voice.make()
+  expect(voice.played).toStrictEqual(['The first sentence is here.'])
+  gateway.say('An answer to the second.')
+  gateway.finish()
+  await voice.make()
+  expect(voice.played.at(-1)).toBe('An answer to the second.')
+})
+
+it.each([
+  [
+    'a new conversation starts',
+    (on: Talk) => {
+      void on.startNew()
+    },
+  ],
+  [
+    'nothing follows it',
+    (on: Talk) => {
+      on.close()
+    },
+  ],
+  [
+    'the normal chat interrupts the turn',
+    (on: Talk) => {
+      on.gateway.finish({ status: 'interrupted' })
+    },
+  ],
+])('falls silent when %s', async (_, leave) => {
+  const on = talk()
+  await on.send('hello')
+  on.gateway.say(LONG)
+  await on.voice.make()
+  expect(on.voice.playing()).toBeDefined()
+  leave(on)
+  await on.voice.make()
+  expect(on.voice.playing()).toBeUndefined()
+  expect(on.voice.played).toHaveLength(1)
+})
+
+it('says why the voice failed, and shows the reply as text, until the next message', async () => {
+  const { gateway, voice, send, view, lines } = talk()
+  await send('hello')
+  gateway.say(LONG)
+  await voice.make(new Error('The voice is away.'))
+  gateway.say(' one ends.')
+  gateway.finish()
+  expect(view()).toMatchObject({
+    state: 'idle',
+    error: 'The voice is away.',
+    reply: 'The third one ends.',
+  })
+  expect(lines().at(-1)).toBe(`agent: ${LONG} one ends.`)
+  await send('again')
+  expect(view()).toMatchObject({ error: undefined, reply: '' })
 })
 
 it('stops hearing the gateway once nothing follows it', () => {

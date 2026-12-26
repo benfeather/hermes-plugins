@@ -2,8 +2,10 @@ import { Vector3 } from 'three'
 import { describe, expect, it } from 'vitest'
 
 import { createVitals } from '../src/stage/vitals.ts'
+import type { Spectrum } from '../src/speech/lip-sync.ts'
 import type { Body } from './support/body.ts'
 import { standingBody } from './support/body.ts'
+import { vowel } from './support/vowel.ts'
 
 const AHEAD = new Vector3(0, 1.4, 3)
 const TO_ITS_LEFT = new Vector3(3, 1.4, 0)
@@ -73,4 +75,27 @@ it('shuts the eyes when it blinks', () => {
   const seen = watch(body, 10, () => body.vrm.expressionManager!.getValue('blink') ?? 0)
   expect(Math.max(...seen)).toBeGreaterThan(0.9)
   expect(Math.min(...seen)).toBe(0)
+})
+
+it('opens the mouth with its voice alone, over a clip that moves it too, and still blinks', () => {
+  const { vrm } = standingBody('1')
+  const vitals = createVitals(vrm, () => 0.3)
+  const heard = vowel(130, [730, 1090, 2440])
+  // The widest the mouth and the most shut the eyes get in some seconds of a clip that opens the mouth
+  const widest = (sound?: Spectrum): { readonly mouth: number; readonly blink: number } => {
+    const seen = Array.from({ length: 600 }, () => {
+      vrm.expressionManager!.setValue('oh', 1)
+      vitals.update(1 / 60, undefined, sound)
+      const value = (name: string): number => vrm.expressionManager!.getValue(name) ?? 0
+      return { mouth: Math.max(value('aa'), value('oh')), blink: value('blink') }
+    })
+    return {
+      mouth: Math.max(...seen.map(({ mouth }) => mouth)),
+      blink: Math.max(...seen.map(({ blink }) => blink)),
+    }
+  }
+  expect(widest()).toMatchObject({ mouth: 0 })
+  const talking = widest(heard)
+  expect(talking.mouth).toBeGreaterThan(0.4)
+  expect(talking.blink).toBeGreaterThan(0.9)
 })

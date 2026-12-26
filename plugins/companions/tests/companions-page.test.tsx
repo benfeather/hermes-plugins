@@ -1,34 +1,28 @@
 // @vitest-environment happy-dom
 import { fakeGateway } from '@hermes-plugins/ui/testing/gateway'
-import { act, render, screen, waitFor, within } from '@testing-library/react'
+import { act, screen, waitFor, within } from '@testing-library/react'
 import type { RenderResult } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 import { beforeEach, expect, it } from 'vitest'
 
-import { CompanionsPage } from '../src/companions-page.tsx'
 import { defaultCompanion } from '../src/companion.ts'
-import { fakeCompanions } from './support/fake-companions.ts'
-import { fakeSessions } from './support/fake-sessions.ts'
+import { fakeVoice } from './support/fake-voice.ts'
+import { silence } from './support/vowel.ts'
 import { fakeStage } from './support/fake-stage.ts'
 import type { FakeStage } from './support/fake-stage.ts'
-
-const listProfiles = (): Promise<unknown> =>
-  Promise.resolve({ profiles: [{ name: 'default' }, { name: 'coder' }] })
+import { listProfiles, renderPage } from './support/render-page.tsx'
 
 beforeEach(() => {
   localStorage.clear()
 })
 
-function open(stage: FakeStage, list = listProfiles, gateway = fakeGateway()): RenderResult {
-  return render(
-    <CompanionsPage
-      listProfiles={list}
-      createStage={stage.createStage}
-      gateway={gateway}
-      sessions={fakeSessions()}
-      companions={fakeCompanions()}
-    />,
-  )
+function open(
+  stage: FakeStage,
+  list = listProfiles,
+  gateway = fakeGateway(),
+  output = fakeVoice(),
+): RenderResult {
+  return renderPage({ listProfiles: list, createStage: stage.createStage, gateway, output })
 }
 
 it('shows the default companion, and says it is loading until it shows', async () => {
@@ -87,24 +81,45 @@ const transcript = (): HTMLElement => screen.getByRole('region', { name: 'Transc
 it('sends what the user typed on Enter, and follows the reply on the stage, below it and beside it', async () => {
   const stage = fakeStage()
   const gateway = fakeGateway()
-  open(stage, listProfiles, gateway)
+  const output = fakeVoice(silence)
+  open(stage, listProfiles, gateway, output)
   await userEvent.type(await screen.findByRole('textbox'), 'hello{Shift>}{Enter}{/Shift}you{Enter}')
   expect(gateway.stored()).toMatchObject([
     { profile: 'default', messages: [{ role: 'user', text: 'hello\nyou' }] },
   ])
   expect(message().value).toBe('')
   act(() => {
-    gateway.say('First one. Second')
+    gateway.say('The first sentence is here. Second')
   })
-  expect(screen.getByText('Second')).toHaveProperty(
-    'className',
-    expect.stringContaining('subtitle'),
+  expect(transcript().textContent).toContain('The first sentence is here. Second')
+  expect(stage.heard()).toBeUndefined()
+  await act(output.make)
+  expect(document.querySelector('.companions-subtitle')?.textContent).toBe(
+    'The first sentence is here.',
   )
-  expect(transcript().textContent).toContain('First one. Second')
+  expect(stage.heard()).toBe(silence)
   act(() => {
     gateway.finish()
   })
-  expect(stage.states).toStrictEqual(['idle', 'thinking', 'talking', 'idle'])
+  await act(output.end)
+  await act(output.make)
+  await act(output.end)
+  expect(document.querySelector('.companions-subtitle')).toBeNull()
+  expect(stage.states).toStrictEqual(['idle', 'thinking', 'talking', 'thinking', 'talking', 'idle'])
+})
+
+it('says why the voice failed, and still shows the reply', async () => {
+  const gateway = fakeGateway()
+  const output = fakeVoice()
+  open(fakeStage(), listProfiles, gateway, output)
+  await userEvent.type(await screen.findByRole('textbox'), 'hello{Enter}')
+  act(() => {
+    gateway.say('The first sentence is here.')
+    gateway.finish()
+  })
+  await act(() => output.make(new Error('The voice is away.')))
+  expect(screen.getByRole('alert').textContent).toBe('The voice is away.')
+  expect(transcript().textContent).toContain('The first sentence is here.')
 })
 
 it('names a running tool in the transcript', async () => {

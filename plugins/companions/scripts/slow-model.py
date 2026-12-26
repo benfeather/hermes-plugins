@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """slow-model.py: an OpenAI-compatible model for the dev stack that streams slowly enough to watch. It
-calls the `terminal` tool for a message with "use a tool", and fails for one with "fail now"."""
+calls the `terminal` tool for a message with "use a tool", answers one with "use markdown" in Markdown,
+and fails for one with "fail now"."""
 
 import json
 import time
@@ -10,6 +11,19 @@ from typing import cast, override
 WORD_SECONDS = 0.08
 COMMAND = "sleep 3; echo done"
 REPLY = "This is a slow reply, streamed word by word. " * 6
+MARKDOWN = """Here is **the first part** of the reply.
+
+```sh
+echo "Never say this. Nor this."
+```
+
+| Fruit | Price |
+| ----- | ----- |
+| Never | read  |
+
+- The second part is an *item* of a list.
+
+And this one is the last."""
 
 
 def chunk(delta: dict[str, object], finish: str | None = None) -> bytes:
@@ -46,14 +60,15 @@ class Handler(BaseHTTPRequestHandler):
             choice = {"index": 0, "message": message, "finish_reason": "stop"}
             self.send_json(200, {"object": "chat.completion", "choices": [choice]})
         else:
-            self.stream(call_tool="use a tool" in asked)
+            reply = MARKDOWN if "use markdown" in asked else REPLY
+            self.stream(reply, call_tool="use a tool" in asked)
 
-    def stream(self, *, call_tool: bool) -> None:
+    def stream(self, reply: str, *, call_tool: bool) -> None:
         self.send_response(200)
         self.send_header("Content-Type", "text/event-stream")
         self.end_headers()
         try:
-            for word in ("Let me look. " if call_tool else REPLY).split(" "):
+            for word in ("Let me look. " if call_tool else reply).split(" "):
                 _ = self.wfile.write(chunk({"content": f"{word} "}))
                 time.sleep(WORD_SECONDS)
             if call_tool:

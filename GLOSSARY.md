@@ -52,6 +52,18 @@ _Avoid_: Active session, chat, thread
 What the user and the agent said in the **Current session**, with the tools the agent called.
 _Avoid_: History, log
 
+**Voice**:
+What a **Companion** says its replies aloud with: the speech its profile's Hermes config names.
+_Avoid_: Speaker, TTS
+
+**Subtitle**:
+The sentence of a reply that is being heard, shown over the **Stage**.
+_Avoid_: Caption
+
+**Lip sync**:
+The movement of an **Avatar**'s mouth with the sound of its **Voice**.
+_Avoid_: Visemes, mouth animation
+
 **Stage**:
 The 3D view and everything drawn in it.
 _Avoid_: Scene, viewport

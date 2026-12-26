@@ -1198,15 +1198,10 @@ import { useEffect as useEffect4, useState as useState8 } from "react";
 
 // plugins/companions/src/subtitle.tsx
 import { jsx as jsx5 } from "react/jsx-runtime";
-var sentences = new Intl.Segmenter(undefined, { granularity: "sentence" });
-function lastSentence(text) {
-  return [...sentences.segment(text.trimEnd())].at(-1)?.segment.trim() ?? "";
-}
 function Subtitle({ reply }) {
-  const sentence = lastSentence(reply);
-  return sentence !== "" && /* @__PURE__ */ jsx5("p", {
+  return reply !== "" && /* @__PURE__ */ jsx5("p", {
     className: "companions-subtitle companions-surface",
-    children: sentence
+    children: reply
   });
 }
 
@@ -1751,12 +1746,21 @@ function useShowing(stage, companion) {
   }, [stage, companion]);
   return showing;
 }
-function StageView({ companion, backdrop, state, createStage }) {
+function StageView({
+  companion,
+  backdrop,
+  state,
+  createStage,
+  heard
+}) {
   const { container, stage } = useStage(createStage);
   const showing = useShowing(stage, companion);
   useEffect2(() => {
     stage?.setState(state);
   }, [stage, state]);
+  useEffect2(() => {
+    stage?.followVoice(heard);
+  }, [stage, heard]);
   return /* @__PURE__ */ jsxs11(Fragment5, {
     children: [
       /* @__PURE__ */ jsx14(Backdrop, {
@@ -1914,7 +1918,7 @@ function withText(view, text) {
 }
 var hearText = (view, payload) => {
   const text = (view.open ? view.reply : "") + stringOf(payload, "text");
-  return text.trim() === "" ? view : { ...withText(view, text), state: "talking" };
+  return text.trim() === "" ? view : withText(view, text);
 };
 var hearInterim = (view, payload) => {
   const text = stringOf(payload, "text");
@@ -2045,8 +2049,268 @@ function createProfileSession(profile, gateway, sessions) {
   };
 }
 
+// plugins/companions/src/speech/sentences.ts
+var SHORTEST = 20;
+var LONGEST = 300;
+var LONGEST_FIRST = 120;
+var FENCE = /^[ \t]*(?<mark>`{3,}|~{3,})/u;
+var TABLE_ROW = /^[ \t]*\|/u;
+var PAUSES = /[,;:—]["')\]]*\s/gu;
+var segmenter = new Intl.Segmenter(undefined, { granularity: "sentence" });
+function lineAt(text, start, ended) {
+  const end = text.indexOf(`
+`, start);
+  if (end !== -1)
+    return text.slice(start, end + 1);
+  return ended ? text.slice(start) : undefined;
+}
+function fencedLength(text, mark, ended) {
+  let at = lineAt(text, 0, ended)?.length;
+  while (at !== undefined && at < text.length) {
+    const line = lineAt(text, at, ended);
+    if (line === undefined)
+      return;
+    at += line.length;
+    if (line.trim().startsWith(mark) && line.trim().replaceAll(mark.charAt(0), "") === "")
+      return at;
+  }
+  return ended ? text.length : undefined;
+}
+function silentLength(text, ended) {
+  const mark = FENCE.exec(text)?.groups?.["mark"];
+  if (mark !== undefined)
+    return fencedLength(text, mark, ended);
+  if (TABLE_ROW.test(text))
+    return lineAt(text, 0, ended)?.length;
+  return !ended && /^[ \t]*(?:`{1,2}|~{1,2})?$/u.test(text) ? undefined : 0;
+}
+function isWhole(text) {
+  const prose = text.replace(/^\s*[*+-]\s/u, "");
+  const count = (mark) => prose.match(mark)?.length ?? 0;
+  const pairs = [/\*\*/gu, /(?<![\s*]|^)\*(?!\*)|(?<!\*)\*(?![\s*])/gu, /__/gu, /~~/gu, /`/gu];
+  return pairs.every((mark) => count(mark) % 2 === 0) && count(/\[/gu) <= count(/\]/gu);
+}
+function shortened(text, longest) {
+  const head = text.slice(0, longest);
+  const pause = [...head.matchAll(PAUSES)].at(-1);
+  if (pause !== undefined && pause.index >= SHORTEST)
+    return pause.index + pause[0].length;
+  const space = head.lastIndexOf(" ");
+  return space > 0 ? space + 1 : longest;
+}
+function sentenceLength(line, complete, longest) {
+  let length = 0;
+  const segments = [...segmenter.segment(line)];
+  for (const [index, { segment }] of segments.entries()) {
+    if (index === segments.length - 1 && !complete)
+      break;
+    length += segment.length;
+    length += /^(?:[*_~`"'”’)\]]+(?=\s|$)\s*)?/u.exec(line.slice(length))?.[0].length ?? 0;
+    if (length > longest)
+      break;
+    if (length === line.length || length >= SHORTEST && isWhole(line.slice(0, length)))
+      return length;
+  }
+  return line.length > longest ? shortened(line, longest) : undefined;
+}
+function cutNext(text, first, ended) {
+  const blank = /^(?:[ \t]*\n)*/u.exec(text)?.[0].length ?? 0;
+  const rest = text.slice(blank);
+  if (rest.trim() === "")
+    return;
+  const silent = silentLength(rest, ended);
+  if (silent === undefined)
+    return;
+  if (silent > 0)
+    return { sentence: "", length: blank + silent };
+  const line = lineAt(rest, 0, ended);
+  const length = sentenceLength(line ?? rest, line !== undefined, first ? LONGEST_FIRST : LONGEST);
+  if (length === undefined)
+    return;
+  return { sentence: rest.slice(0, length).trim(), length: blank + length };
+}
+function createSentenceReader() {
+  let at = 0;
+  return {
+    read: (text, ended, waiting) => {
+      const sentences = [];
+      const cut = () => cutNext(text.slice(at), waiting && sentences.length === 0, ended);
+      for (let next = cut();next !== undefined; next = cut()) {
+        at += next.length;
+        if (next.sentence !== "")
+          sentences.push(next.sentence);
+      }
+      if (ended)
+        at = 0;
+      return sentences;
+    },
+    reset: () => {
+      at = 0;
+    }
+  };
+}
+
+// plugins/companions/src/speech/speech.ts
+var AHEAD = 2;
+async function make(line, say, speaker) {
+  const { spoken, audio } = await say(line.text);
+  const play = audio.byteLength === 0 ? undefined : await speaker.load(audio);
+  line.ready = true;
+  return { spoken, play };
+}
+function createQueue({ say, speaker, onChange }) {
+  let lines = [];
+  let sentence;
+  let failure;
+  const makeAhead = () => {
+    for (const line of lines.slice(0, AHEAD)) {
+      if (line.made !== undefined)
+        continue;
+      line.made = make(line, say, speaker);
+      Promise.allSettled([line.made]);
+    }
+  };
+  const sayNext = async (mine) => {
+    const made = await mine[0]?.made;
+    if (made === undefined || mine !== lines)
+      return;
+    if (made.play !== undefined) {
+      const ended = made.play();
+      sentence = made.spoken;
+      onChange();
+      await ended;
+      if (mine !== lines)
+        return;
+    }
+    mine.shift();
+    makeAhead();
+    if (mine[0]?.ready !== true) {
+      sentence = undefined;
+      onChange();
+    }
+    await sayNext(mine);
+  };
+  const sayAll = async (mine) => {
+    try {
+      await sayNext(mine);
+    } catch (error) {
+      if (mine !== lines)
+        return;
+      lines = [];
+      sentence = undefined;
+      failure = error instanceof Error ? error : new Error(String(error));
+      onChange();
+    }
+  };
+  return {
+    add: (sentences) => {
+      const starts = lines.length === 0 && sentences.length > 0;
+      lines.push(...sentences.map((text) => ({ text, ready: false })));
+      makeAhead();
+      if (starts)
+        sayAll(lines);
+    },
+    stop: () => {
+      lines = [];
+      sentence = undefined;
+      failure = undefined;
+      speaker.stop();
+    },
+    isEmpty: () => lines.length === 0,
+    sentence: () => sentence,
+    failure: () => failure
+  };
+}
+function createSpeech(parts) {
+  const reader = createSentenceReader();
+  const queue = createQueue(parts);
+  return {
+    read: (text, ended) => {
+      const sentences = reader.read(text, ended, queue.isEmpty());
+      if (queue.failure() === undefined)
+        queue.add(sentences);
+    },
+    stop: () => {
+      reader.reset();
+      queue.stop();
+    },
+    pending: () => !queue.isEmpty(),
+    sentence: queue.sentence,
+    failure: queue.failure
+  };
+}
+
+// plugins/companions/src/speech/spoken-view.ts
+var segmenter2 = new Intl.Segmenter(undefined, { granularity: "sentence" });
+function lastSentence(text) {
+  return [...segmenter2.segment(text.trimEnd())].at(-1)?.segment.trim() ?? "";
+}
+function textAdded(before, after) {
+  if (after.open)
+    return [after.reply, false];
+  if (before.open)
+    return [before.reply, true];
+  const added = after.entries.length > before.entries.length && after.entries.at(-1)?.role === "agent";
+  return added ? [after.reply, true] : undefined;
+}
+function createSpokenView(profile, { voice, speaker }, onChange) {
+  let written = emptyView;
+  let shown = emptyView;
+  let silenced = false;
+  const refresh = () => {
+    const sentence = speech.sentence();
+    const failure = speech.failure();
+    const unheard = speech.pending() && written.state === "idle" ? "thinking" : written.state;
+    shown = {
+      ...written,
+      state: sentence === undefined ? unheard : "talking",
+      reply: failure === undefined ? sentence ?? "" : lastSentence(written.reply),
+      error: written.error ?? failure?.message
+    };
+    onChange();
+  };
+  const speech = createSpeech({
+    say: (sentence) => voice(profile, sentence),
+    speaker,
+    onChange: refresh
+  });
+  const sayAdded = (event, before) => {
+    if (event.type === "message.start") {
+      silenced = false;
+      if (speech.failure() !== undefined)
+        speech.stop();
+    }
+    if (event.payload?.["status"] === "interrupted")
+      speech.stop();
+    else if (!silenced) {
+      const added = textAdded(before, written);
+      if (added !== undefined)
+        speech.read(...added);
+    }
+  };
+  return {
+    written: () => written,
+    shown: () => shown,
+    show: (next) => {
+      written = next;
+      refresh();
+    },
+    hear: (event) => {
+      const before = written;
+      written = hear(before, event);
+      sayAdded(event, before);
+      refresh();
+    },
+    silence: () => {
+      silenced = true;
+      speech.stop();
+      refresh();
+    }
+  };
+}
+
 // plugins/companions/src/conversation.ts
-function createQueue() {
+function createQueue2() {
   let last = Promise.resolve();
   return async (call) => {
     const before = last;
@@ -2060,60 +2324,68 @@ function createQueue() {
     }
   };
 }
-function createConversation(profile, gateway, sessions) {
+async function deliver(text, session, view) {
+  const said = { role: "user", text };
+  const interrupting = view.written().turn !== "none";
+  view.silence();
+  view.show(send(view.written(), said));
+  try {
+    await session.deliver(text, interrupting);
+  } catch (error) {
+    const written = view.written();
+    view.show({ ...written, entries: written.entries.filter((entry) => entry !== said) });
+    throw error;
+  }
+}
+function createConversation(profile, gateway, sessions, output) {
   const session = createProfileSession(profile, gateway, sessions);
-  const inOrder = createQueue();
-  let view = emptyView;
+  const inOrder = createQueue2();
   let changed;
-  const show = (next) => {
-    view = next;
-    changed?.();
-  };
+  const view = createSpokenView(profile, output, () => changed?.());
   const attempt = async (call) => {
     try {
       await inOrder(call);
       return true;
     } catch (error) {
-      show(fail(view, error));
+      view.show(fail(view.written(), error));
       return false;
     }
   };
   const open = async () => {
-    show(await session.resume());
+    view.show(await session.resume());
   };
   const leave = async () => {
     await session.leave();
-    show(emptyView);
+    view.show(emptyView);
   };
   const sendNow = async (text) => {
     if (!session.isOpen())
       await open();
-    const said = { role: "user", text };
-    const interrupting = view.turn !== "none";
-    show(send(view, said));
-    try {
-      await session.deliver(text, interrupting);
-    } catch (error) {
-      show({ ...view, entries: view.entries.filter((entry) => entry !== said) });
-      throw error;
-    }
+    await deliver(text, session, view);
   };
   return {
-    view: () => view,
+    view: view.shown,
     follow: (onChange) => {
       changed = onChange;
+      output.speaker.unlock();
       const stopHearing = gateway.onEvent("*", (event) => {
         if (session.owns(event))
-          show(hear(view, event));
+          view.hear(event);
       });
       attempt(open);
       return () => {
         changed = undefined;
         stopHearing();
+        view.silence();
       };
     },
-    send: (text) => attempt(() => sendNow(text)),
+    send: (text) => {
+      output.speaker.unlock();
+      view.silence();
+      return attempt(() => sendNow(text));
+    },
     startNew: async () => {
+      view.silence();
       await attempt(leave);
     }
   };
@@ -2122,8 +2394,8 @@ function createConversation(profile, gateway, sessions) {
 // plugins/companions/src/use-conversation.ts
 var followNothing = () => () => {};
 var viewNothing = () => emptyView;
-function useConversation(profile, gateway, sessions) {
-  const conversation = useMemo2(() => profile === undefined ? undefined : createConversation(profile, gateway, sessions), [profile, gateway, sessions]);
+function useConversation(profile, gateway, sessions, output) {
+  const conversation = useMemo2(() => profile === undefined ? undefined : createConversation(profile, gateway, sessions, output), [profile, gateway, sessions, output]);
   const view = useSyncExternalStore(conversation?.follow ?? followNothing, conversation?.view ?? viewNothing);
   return { conversation, view };
 }
@@ -2156,12 +2428,13 @@ function CompanionsPage({
   createStage,
   gateway,
   sessions,
-  companions
+  companions,
+  output
 }) {
   const profiles = useProfiles(listProfiles);
   const [picked, setPicked] = useState8();
   const profile = picked ?? ("names" in profiles ? profiles.names[0] : undefined);
-  const { conversation, view } = useConversation(profile, gateway, sessions);
+  const { conversation, view } = useConversation(profile, gateway, sessions, output);
   return /* @__PURE__ */ jsxs13("div", {
     className: "companions",
     "data-state": view.state,
@@ -2171,7 +2444,8 @@ function CompanionsPage({
         isWithoutProfile: "error" in profiles,
         companions,
         createStage,
-        state: view.state
+        state: view.state,
+        heard: output.speaker.heard
       }),
       /* @__PURE__ */ jsx16("div", {
         className: "companions-picker",
@@ -2260,6 +2534,98 @@ function createCurrentSessions(rest) {
     write: async (profile, storedId) => {
       const body = { session_id: storedId ?? null };
       await callBackend(rest, pathOf2(profile), { method: "PUT", body });
+    }
+  };
+}
+
+// plugins/companions/src/speech/speaker.ts
+var WINDOW = 2048;
+function createGraph() {
+  const context = new AudioContext;
+  const delay = context.createDelay();
+  const analyser = new AnalyserNode(context, { fftSize: WINDOW, smoothingTimeConstant: 0 });
+  delay.connect(analyser);
+  return { context, analyser, delay };
+}
+function latencyOf(context) {
+  return Math.min(context.outputLatency || 0, 1);
+}
+function createSpeaker() {
+  let opened;
+  let playing;
+  const samples = new Float32Array(WINDOW);
+  const levels = new Float32Array(WINDOW / 2);
+  const graph = () => {
+    opened ??= createGraph();
+    return opened;
+  };
+  const play = async (buffer) => {
+    const { context, delay } = graph();
+    if (context.state !== "running") {
+      throw new Error("The browser blocks sound until you click or type in the page.");
+    }
+    delay.delayTime.value = latencyOf(context);
+    const source = new AudioBufferSourceNode(context, { buffer });
+    source.connect(context.destination);
+    source.connect(delay);
+    playing = source;
+    const { promise, resolve } = Promise.withResolvers();
+    source.addEventListener("ended", () => {
+      if (playing === source)
+        playing = undefined;
+      resolve();
+    });
+    source.start();
+    await promise;
+  };
+  return {
+    unlock: () => {
+      graph().context.resume();
+    },
+    load: async (file) => {
+      const buffer = await graph().context.decodeAudioData(file);
+      return () => play(buffer);
+    },
+    stop: () => {
+      playing?.stop();
+      playing = undefined;
+    },
+    heard: () => {
+      if (opened === undefined || playing === undefined)
+        return;
+      opened.analyser.getFloatTimeDomainData(samples);
+      opened.analyser.getFloatFrequencyData(levels);
+      return { samples, levels, sampleRate: opened.context.sampleRate };
+    }
+  };
+}
+
+// plugins/companions/src/speech/voice.ts
+function bytesOf(base64) {
+  return Uint8Array.from(atob(base64), (character) => character.codePointAt(0) ?? 0).buffer;
+}
+function utteranceOf(data) {
+  if (typeof data === "object" && data !== null && "spoken" in data && "audio" in data) {
+    const { spoken, audio } = data;
+    if (typeof spoken === "string" && typeof audio === "string") {
+      return { spoken, audio: bytesOf(audio) };
+    }
+  }
+  throw new TypeError("The backend sent malformed speech.");
+}
+function reasonOf(error) {
+  if (!(error instanceof Error && ("body" in error) && typeof error.body === "string"))
+    return error;
+  const detail = /^\{"detail":(?<text>"(?:[^"\\]|\\.)*")\}$/u.exec(error.body)?.groups?.["text"];
+  return detail === undefined ? error : new Error(String(JSON.parse(detail)), { cause: error });
+}
+function createVoice(rest) {
+  return async (profile, sentence) => {
+    const body = { companion: profile, text: sentence };
+    try {
+      return utteranceOf(await callBackend(rest, "/speech", { method: "POST", body }));
+    } catch (error) {
+      throw reasonOf(error);
     }
   };
 }
@@ -66291,6 +66657,23 @@ var MToonNodeMaterial = class extends NodeMaterial {
  * https://github.com/pixiv/three-vrm/blob/release/LICENSE
  */
 
+// plugins/companions/src/stage/breathing.ts
+var SECONDS = 3.8;
+var CHEST = 0.025;
+var SHOULDERS = 0.05;
+var LEFT = new Vector3(1, 0, 0);
+var AHEAD2 = new Vector3(0, 0, 1);
+function breathe(overlay, time) {
+  const phase = time / SECONDS * 2 * Math.PI;
+  const breath = Math.sin(phase + 0.4 * Math.sin(phase));
+  overlay.turn("chest", LEFT, -CHEST * breath);
+  overlay.turn("neck", LEFT, CHEST * breath);
+  overlay.turn("leftShoulder", AHEAD2, SHOULDERS * breath);
+  overlay.turn("leftUpperArm", AHEAD2, -SHOULDERS * breath);
+  overlay.turn("rightShoulder", AHEAD2, -SHOULDERS * breath);
+  overlay.turn("rightUpperArm", AHEAD2, SHOULDERS * breath);
+}
+
 // plugins/companions/src/stage/blink.ts
 var FALL = 0.06;
 var SHUT = 0.04;
@@ -66316,21 +66699,96 @@ function createBlink(random) {
   };
 }
 
-// plugins/companions/src/stage/breathing.ts
-var SECONDS = 3.8;
-var CHEST = 0.025;
-var SHOULDERS = 0.05;
-var LEFT = new Vector3(1, 0, 0);
-var AHEAD = new Vector3(0, 0, 1);
-function breathe(overlay, time) {
-  const phase = time / SECONDS * 2 * Math.PI;
-  const breath = Math.sin(phase + 0.4 * Math.sin(phase));
-  overlay.turn("chest", LEFT, -CHEST * breath);
-  overlay.turn("neck", LEFT, CHEST * breath);
-  overlay.turn("leftShoulder", AHEAD, SHOULDERS * breath);
-  overlay.turn("leftUpperArm", AHEAD, -SHOULDERS * breath);
-  overlay.turn("rightShoulder", AHEAD, -SHOULDERS * breath);
-  overlay.turn("rightUpperArm", AHEAD, SHOULDERS * breath);
+// plugins/companions/src/speech/lip-sync.ts
+var VOWELS = ["aa", "ih", "ou", "ee", "oh"];
+var CLOSED = { aa: 0, ih: 0, ou: 0, ee: 0, oh: 0 };
+var FORMANTS = {
+  aa: [850, 1200],
+  ih: [400, 2000],
+  ou: [350, 800],
+  ee: [300, 2300],
+  oh: [500, 900]
+};
+var FIRST_FORMANT = [200, 1100];
+var SECOND_FORMANT = [900, 3000];
+var QUIET = -50;
+var LOUD = -12;
+var OPENING = 0.03;
+var CLOSING = 0.08;
+function openness(samples) {
+  let power = 0;
+  for (const sample of samples)
+    power += sample ** 2;
+  const loudness = 10 * Math.log10(power / samples.length);
+  const part = Math.min(Math.max((loudness - QUIET) / (LOUD - QUIET), 0), 1);
+  return part ** 2 * (3 - 2 * part);
+}
+function loudest({ levels, sampleRate }, [lowest, highest]) {
+  const step = sampleRate / 2 / levels.length;
+  let best = Number.NEGATIVE_INFINITY;
+  let frequency = lowest;
+  for (let index = Math.round(lowest / step);index <= highest / step; index += 1) {
+    let level = 0;
+    for (const near of levels.subarray(index - 2, index + 3))
+      level += near;
+    if (level > best) {
+      best = level;
+      frequency = index * step;
+    }
+  }
+  return frequency;
+}
+function likeness(sound) {
+  const first = loudest(sound, FIRST_FORMANT);
+  const second = loudest(sound, SECOND_FORMANT);
+  const closeness = VOWELS.map((vowel) => {
+    const [itsFirst, itsSecond] = FORMANTS[vowel];
+    const distance = Math.log(first / itsFirst) ** 2 + Math.log(second / itsSecond) ** 2;
+    return (distance + 0.001) ** -2;
+  });
+  const total = closeness.reduce((sum, share) => sum + share, 0);
+  const [aa = 0, ih = 0, ou = 0, ee = 0, oh = 0] = closeness.map((share) => share / total);
+  return { aa, ih, ou, ee, oh };
+}
+function createLipSync() {
+  let shape = CLOSED;
+  return (delta, heard) => {
+    const open = heard === undefined ? 0 : openness(heard.samples);
+    const target = heard === undefined || open === 0 ? CLOSED : likeness(heard);
+    const towards = (vowel) => {
+      const change = target[vowel] * open - shape[vowel];
+      return shape[vowel] + change * (1 - Math.exp(-delta / (change > 0 ? OPENING : CLOSING)));
+    };
+    shape = {
+      aa: towards("aa"),
+      ih: towards("ih"),
+      ou: towards("ou"),
+      ee: towards("ee"),
+      oh: towards("oh")
+    };
+    return shape;
+  };
+}
+
+// plugins/companions/src/stage/mouth.ts
+function createMouth({ expressionManager }) {
+  const lipSync = createLipSync();
+  return (delta, heard) => {
+    const shape = lipSync(delta, heard);
+    for (const vowel of VOWELS)
+      expressionManager?.setValue(vowel, shape[vowel]);
+  };
+}
+
+// plugins/companions/src/stage/face.ts
+function createFace(vrm, random) {
+  const blink = createBlink(random);
+  const mouth = createMouth(vrm);
+  return (delta, heard) => {
+    vrm.expressionManager?.setValue("blink", blink(delta));
+    mouth(delta, heard);
+    vrm.expressionManager?.update();
+  };
 }
 
 // plugins/companions/src/stage/overlay.ts
@@ -66522,7 +66980,7 @@ var SIDEWAYS = 0.016;
 var TO_AND_FRO = 0.006;
 var BALANCE = 0.6;
 var LEFT2 = new Vector3(1, 0, 0);
-var AHEAD2 = new Vector3(0, 0, 1);
+var AHEAD3 = new Vector3(0, 0, 1);
 function drift(time, seconds) {
   const phase = time / seconds * 2 * Math.PI;
   return 0.65 * Math.sin(phase) + 0.35 * Math.sin(phase * 0.618 + 1);
@@ -66536,7 +66994,7 @@ function sway(vrm, overlay, time) {
   const reach = () => hips.worldToLocal(foot.getWorldPosition(new Vector3));
   const planted = reach();
   for (const [axis, lean] of [
-    [AHEAD2, SIDEWAYS * drift(time, 8.3)],
+    [AHEAD3, SIDEWAYS * drift(time, 8.3)],
     [LEFT2, TO_AND_FRO * drift(time, 6.1)]
   ]) {
     for (const name of ["leftUpperLeg", "rightUpperLeg"])
@@ -66550,14 +67008,14 @@ function sway(vrm, overlay, time) {
 
 // plugins/companions/src/stage/vitals.ts
 function createVitals(vrm, random = Math.random) {
-  const { expressionManager, humanoid, lookAt, materials, nodeConstraintManager } = vrm;
+  const { humanoid, lookAt, materials, nodeConstraintManager } = vrm;
   const overlay = createOverlay(vrm);
   const gaze = createGaze(vrm, overlay);
-  const blink = createBlink(random);
+  const face = createFace(vrm, random);
   const secondaryMotion = createSecondaryMotion(vrm);
   let time = 0;
   return {
-    update: (delta, watcher) => {
+    update: (delta, watcher, heard) => {
       time += delta;
       sway(vrm, overlay, time);
       breathe(overlay, time);
@@ -66567,8 +67025,7 @@ function createVitals(vrm, random = Math.random) {
       overlay.clear();
       gaze.aimEyes();
       lookAt?.update(delta);
-      expressionManager?.setValue("blink", blink(delta));
-      expressionManager?.update();
+      face(delta, heard);
       nodeConstraintManager?.update();
       for (const material of materials ?? []) {
         if (material instanceof MToonNodeMaterial)
@@ -70847,9 +71304,9 @@ async function loadAvatar(companion, loadFile) {
   const body = measure(vrm);
   const player = createClipPlayer(vrm.scene, clips);
   const vitals = createVitals(vrm);
-  const update = (delta, watcher) => {
+  const update = (delta, watcher, heard) => {
     player.update(delta);
-    vitals.update(delta, watcher);
+    vitals.update(delta, watcher, heard);
   };
   for (let time = 0;time < SETTLE_SECONDS; time += SETTLE_STEP)
     update(SETTLE_STEP);
@@ -71819,6 +72276,17 @@ function createLight() {
   light.position.set(1, 1, 1);
   return light;
 }
+function keepFilled(container, renderer, orbit) {
+  const observer = new ResizeObserver(() => {
+    const { clientWidth, clientHeight } = container;
+    if (clientWidth === 0 || clientHeight === 0)
+      return;
+    renderer.setSize(clientWidth, clientHeight);
+    orbit.setAspect(clientWidth / clientHeight);
+  });
+  observer.observe(container);
+  return observer;
+}
 function createStage(container, loadFile) {
   const renderer = new WebGPURenderer({ antialias: true, alpha: true });
   renderer.setPixelRatio(window.devicePixelRatio);
@@ -71829,18 +72297,12 @@ function createStage(container, loadFile) {
   timer.connect(document);
   let shown;
   let state = "idle";
+  let voice;
   let turn = 0;
-  const observer = new ResizeObserver(() => {
-    const { clientWidth, clientHeight } = container;
-    if (clientWidth === 0 || clientHeight === 0)
-      return;
-    renderer.setSize(clientWidth, clientHeight);
-    orbit.setAspect(clientWidth / clientHeight);
-  });
-  observer.observe(container);
+  const observer = keepFilled(container, renderer, orbit);
   const draw = (time) => {
     timer.update(time);
-    shown?.update(Math.min(timer.getDelta(), LONGEST_STEP), orbit.camera.position);
+    shown?.update(Math.min(timer.getDelta(), LONGEST_STEP), orbit.camera.position, voice?.());
     orbit.update();
     renderer.render(scene, orbit.camera);
   };
@@ -71867,6 +72329,9 @@ function createStage(container, loadFile) {
     setState: (next) => {
       state = next;
       shown?.setState(next);
+    },
+    followVoice: (heard) => {
+      voice = heard;
     },
     dispose: () => {
       turn += 1;
@@ -72000,6 +72465,7 @@ var plugin = {
     });
     const sessions = createCurrentSessions(ctx.rest);
     const companions = createCompanionStore(ctx.rest);
+    const output = { voice: createVoice(ctx.rest), speaker: createSpeaker() };
     ctx.registerMany([
       {
         id: "page",
@@ -72010,7 +72476,8 @@ var plugin = {
           createStage,
           gateway: host,
           sessions,
-          companions
+          companions,
+          output
         })
       },
       {

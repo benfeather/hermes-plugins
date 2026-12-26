@@ -4,6 +4,8 @@ import type { DesktopPlugin } from '@hermes/plugin-sdk'
 import { CompanionsPage } from './companions-page.tsx'
 import { createCompanionStore } from './companion-store.ts'
 import { createCurrentSessions } from './current-sessions.ts'
+import { createSpeaker } from './speech/speaker.ts'
+import { createVoice } from './speech/voice.ts'
 import { createStage } from './stage/stage.ts'
 import { companionsStyles } from './styles.ts'
 
@@ -23,6 +25,7 @@ const plugin: DesktopPlugin = {
     })
     const sessions = createCurrentSessions(ctx.rest)
     const companions = createCompanionStore(ctx.rest)
+    const output = { voice: createVoice(ctx.rest), speaker: createSpeaker() }
     ctx.registerMany([
       {
         id: 'page',
@@ -35,6 +38,7 @@ const plugin: DesktopPlugin = {
             gateway={host}
             sessions={sessions}
             companions={companions}
+            output={output}
           />
         ),
       },

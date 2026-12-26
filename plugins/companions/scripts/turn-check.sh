@@ -29,13 +29,14 @@ start_over
 send_message 'please use a tool'
 check 'a running tool shows its name, and the avatar thinks' \
   "$(holds "chatCheck.said().includes('terminal (running)') && $(state_is thinking)")"
-check 'the reply follows the tool' "$(holds "$(last_is agent) && $(state_is idle)")"
-check 'the states followed the turn' "$([[ $(page 'chatCheck.states()' | jq --compact-output .) == \
+check 'the reply follows the tool' "$(holds "$(last_is agent) && $(state_is idle)" 40)"
+states=$(page 'chatCheck.states()' | jq --compact-output .)
+check "the states followed the turn: $states" "$([[ $states == \
   '["thinking","talking","thinking","talking","idle"]' ]] && echo true)"
 
 start_over
 send_message 'first'
-agent-browser wait --fn "$(state_is talking)" >/dev/null
+agent-browser wait --fn "$(last_is agent)" >/dev/null
 send_message 'second'
 check 'a message sent during a reply is answered in its own turn' \
   "$(holds "$(last_is agent) && document.querySelectorAll('.companions-transcript li').length === 4")"
