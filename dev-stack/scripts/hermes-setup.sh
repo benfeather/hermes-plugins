@@ -41,10 +41,20 @@ use_mock_model() {
   hermes "$@" config set model.default mock-model >/dev/null
   hermes "$@" config set model.api_key mock-provider-no-key >/dev/null
 }
+
+# Neither provider needs a key: Edge's voices are free, and faster-whisper runs in the container.
+use_keyless_speech() {
+  hermes "$@" config set tts.provider edge >/dev/null
+  hermes "$@" config set stt.provider local >/dev/null
+  hermes "$@" config set stt.local.model base >/dev/null
+}
+
 install_plugins "$HERMES_HOME"
 install_plugins "$profile_home" -p "$profile"
 use_mock_model
 use_mock_model -p "$profile"
+use_keyless_speech
+use_keyless_speech -p "$profile"
 
 # Writes a profile's honcho.json: one schema-2 host block on the shared workspace, as
 # `hermes memory setup honcho` writes it for a self-hosted server with auth off.

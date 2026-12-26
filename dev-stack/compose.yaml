@@ -1,9 +1,9 @@
 name: hermes-plugins-dev
 
 # Upstream images, pinned by digest. Honcho's is the build of plastic-labs/honcho@da42e7b, Hermes'
-# of NousResearch/hermes-agent@750c82d (1.0.2).
+# of NousResearch/hermes-agent@4f19896 (1.1.1).
 x-honcho-image: &honcho-image ghcr.io/plastic-labs/honcho:latest@sha256:a8bab6e35fc1557a1930787d6fb1ebe2e1f1f96236f06fc83af20fffe84ce7e1
-x-hermes-image: &hermes-image nousresearch/hermes-agent:latest@sha256:08cb9e4a747055943ab6e7d9c3940c1a622cd032e7bf2f0c63cf9afcb080158a
+x-hermes-image: &hermes-image nousresearch/hermes-agent:v1.1.1@sha256:ddd4943cdf27b97202d3d045490bc4413cddfffd7d91ba7b04f06964b977ec6f
 
 x-honcho-env: &honcho-env
   DB_CONNECTION_URI: postgresql+psycopg://postgres:postgres@honcho-db:5432/postgres
