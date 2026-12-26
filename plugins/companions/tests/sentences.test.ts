@@ -106,6 +106,23 @@ it('keeps a mark and its closing half together, since half of one is read out', 
   ).toStrictEqual(['It is *not. Really* what [the docs say. Ever](http://x.y).', 'So 5 * 3 it is.'])
 })
 
+it('waits for the other half of a closing mark that is cut as it arrives', () => {
+  const reply = 'It was **really quite important.** And then came the next sentence.'
+  const reader = createSentenceReader()
+  const half = reply.slice(0, reply.indexOf('.*') + 2)
+  expect(read(reader, half, false)).toStrictEqual([])
+  expect(read(reader, reply, true)).toStrictEqual([
+    'It was **really quite important.**',
+    'And then came the next sentence.',
+  ])
+  for (const size of [1, 2, 3, 5]) {
+    expect(said(reply, size)).toStrictEqual([
+      'It was **really quite important.**',
+      'And then came the next sentence.',
+    ])
+  }
+})
+
 it('cuts a sentence without an end at a pause, the first one sooner', () => {
   const words = 'and on it goes, '.repeat(60)
   const [first, second] = said(words)

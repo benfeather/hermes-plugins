@@ -3332,6 +3332,8 @@ var FENCE = /^[ \t]*(?<mark>`{3,}|~{3,})/u;
 var TABLE_ROW = /^[ \t]*\|/u;
 var PAUSES = /[,;:—]["')\]]*\s/gu;
 var SENTENCE_END = /(?:[.!?…]|\n)["'”’)\]*_~\s]*$/u;
+var CLOSING = /^(?:[*_~`"'”’)\]]+(?=\s|$)\s*)?/u;
+var CLOSING_SO_FAR = /^(?:[*_~`"'”’)\]]+(?=\s)\s*)?/u;
 var segmenter = new Intl.Segmenter(undefined, { granularity: "sentence" });
 function lineAt(text, start, ended) {
   const end = text.indexOf(`
@@ -3381,7 +3383,7 @@ function sentenceLength(line, complete, longest) {
     if (index === segments.length - 1 && !complete)
       break;
     length += segment.length;
-    length += /^(?:[*_~`"'”’)\]]+(?=\s|$)\s*)?/u.exec(line.slice(length))?.[0].length ?? 0;
+    length += (complete ? CLOSING : CLOSING_SO_FAR).exec(line.slice(length))?.[0].length ?? 0;
     if (length > longest)
       break;
     if (length === line.length || length >= SHORTEST && isWhole(line.slice(0, length)))
@@ -72444,7 +72446,7 @@ var SECOND_FORMANT = [900, 3000];
 var QUIET = -50;
 var LOUD = -12;
 var OPENING = 0.03;
-var CLOSING = 0.08;
+var CLOSING2 = 0.08;
 function openness(samples) {
   let power = 0;
   for (const sample of samples)
@@ -72487,7 +72489,7 @@ function createLipSync() {
     const target = heard === undefined || open === 0 ? CLOSED : likeness(heard);
     const towards = (vowel) => {
       const change = target[vowel] * open - shape[vowel];
-      return shape[vowel] + change * (1 - Math.exp(-delta / (change > 0 ? OPENING : CLOSING)));
+      return shape[vowel] + change * (1 - Math.exp(-delta / (change > 0 ? OPENING : CLOSING2)));
     };
     shape = {
       aa: towards("aa"),

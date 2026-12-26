@@ -30,6 +30,10 @@ const FENCE = /^[ \t]*(?<mark>`{3,}|~{3,})/u
 const TABLE_ROW = /^[ \t]*\|/u
 const PAUSES = /[,;:—]["')\]]*\s/gu
 const SENTENCE_END = /(?:[.!?…]|\n)["'”’)\]*_~\s]*$/u
+// What closes a quote or a mark after a sentence. At the end of a line still being written, the other
+// half of a mark may follow
+const CLOSING = /^(?:[*_~`"'”’)\]]+(?=\s|$)\s*)?/u
+const CLOSING_SO_FAR = /^(?:[*_~`"'”’)\]]+(?=\s)\s*)?/u
 const segmenter = new Intl.Segmenter(undefined, { granularity: 'sentence' })
 
 // A line with its break, or undefined while it is still being written
@@ -89,8 +93,8 @@ function sentenceLength(
     // The one being written may go on
     if (index === segments.length - 1 && !complete) break
     length += segment.length
-    // What closes a quote or a mark belongs to the sentence before it
-    length += /^(?:[*_~`"'”’)\]]+(?=\s|$)\s*)?/u.exec(line.slice(length))?.[0].length ?? 0
+    // It belongs to the sentence before it
+    length += (complete ? CLOSING : CLOSING_SO_FAR).exec(line.slice(length))?.[0].length ?? 0
     if (length > longest) break
     if (length === line.length || (length >= SHORTEST && isWhole(line.slice(0, length))))
       return { length, goesOn: false }
