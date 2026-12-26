@@ -1,6 +1,7 @@
 import { ErrorMessage, IconButton, useStoredFlag } from '@hermes-plugins/ui'
 import type { ReactNode } from 'react'
 
+import { ApprovalPopup } from './approval-popup.tsx'
 import type { Conversation } from './conversation.ts'
 import { Subtitle } from './subtitle.tsx'
 import { TextBox } from './text-box.tsx'
@@ -20,8 +21,18 @@ export interface ChatControlsProps {
  */
 export function ChatControls({ conversation, view }: ChatControlsProps): ReactNode {
   const [hidden, setHidden] = useStoredFlag('companions.transcript-hidden')
+  const [approval] = view.approvals
   return (
     <div className="companions-chat">
+      {approval !== undefined && (
+        <ApprovalPopup
+          approval={approval}
+          entries={view.entries}
+          onAnswer={(choice) => {
+            void conversation.answer(approval, choice)
+          }}
+        />
+      )}
       <div className="companions-tools">
         <IconButton
           icon="add"
@@ -48,7 +59,11 @@ export function ChatControls({ conversation, view }: ChatControlsProps): ReactNo
           </div>
         )}
         <Subtitle reply={view.reply} />
-        <TextBox conversation={conversation} thinking={view.state === 'thinking'} />
+        <TextBox
+          conversation={conversation}
+          thinking={view.state === 'thinking'}
+          waiting={approval !== undefined}
+        />
       </div>
     </div>
   )

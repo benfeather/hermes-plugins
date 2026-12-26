@@ -1,4 +1,4 @@
-// The page's half of chat-check.sh and turn-check.sh: reads Hermes back through its own API, which the
+// The page's half of chat-check.sh, turn-check.sh and approval-check.sh: reads Hermes back through its own API, which the
 // Webapp's session lists and chats use, and follows what the page shows.
 type Json = Readonly<Record<string, unknown>>
 
@@ -44,6 +44,11 @@ const chatCheck = {
     return found
       .filter((row) => row['role'] === 'assistant')
       .map((row) => String(row['content']).length)
+  },
+  // What each tool call of the profile's current session gave back, oldest first
+  results: async (profile: string): Promise<readonly string[]> => {
+    const found = await messages(profile, await current(profile))
+    return found.filter((row) => row['role'] === 'tool').map((row) => String(row['content']))
   },
   // Whether the profile's session list, which the Webapp's sidebar shows, has the session.
   listed: async (profile: string, id: string): Promise<boolean> => {

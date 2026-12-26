@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """slow-model.py: an OpenAI-compatible model for the dev stack that streams slowly enough to watch. It
-calls the `terminal` tool for a message with "use a tool", answers one with "use markdown" in Markdown,
-and fails for one with "fail now"."""
+calls the `terminal` tool for a message with "use a tool", and with a command that Hermes asks the
+user's approval for in one with "ask me first". It answers one with "use markdown" in Markdown, and
+fails for one with "fail now"."""
 
 import json
 import time
@@ -10,6 +11,8 @@ from typing import cast, override
 
 WORD_SECONDS = 0.08
 COMMAND = "sleep 3; echo done"
+# Hermes asks about any script given to a shell. This one prints `ran-42`, which its own text lacks
+ASKED_COMMAND = "bash -c 'echo ran-$((40 + 2))'"
 REPLY = "This is a slow reply, streamed word by word. " * 6
 MARKDOWN = """Here is **the first part** of the reply.
 
@@ -61,25 +64,26 @@ class Handler(BaseHTTPRequestHandler):
             self.send_json(200, {"object": "chat.completion", "choices": [choice]})
         else:
             reply = MARKDOWN if "use markdown" in asked else REPLY
-            self.stream(reply, call_tool="use a tool" in asked)
+            asks = ASKED_COMMAND if "ask me first" in asked else None
+            self.stream(reply, command=COMMAND if "use a tool" in asked else asks)
 
-    def stream(self, reply: str, *, call_tool: bool) -> None:
+    def stream(self, reply: str, *, command: str | None) -> None:
         self.send_response(200)
         self.send_header("Content-Type", "text/event-stream")
         self.end_headers()
         try:
-            for word in ("Let me look. " if call_tool else reply).split(" "):
+            for word in ("Let me look. " if command else reply).split(" "):
                 _ = self.wfile.write(chunk({"content": f"{word} "}))
                 time.sleep(WORD_SECONDS)
-            if call_tool:
+            if command:
                 function = {
                     "name": "terminal",
-                    "arguments": json.dumps({"command": COMMAND}),
+                    "arguments": json.dumps({"command": command}),
                 }
                 call = {"index": 0, "id": f"call_{time.time_ns()}", "type": "function"}
                 calls = [call | {"function": function}]
                 _ = self.wfile.write(chunk({"tool_calls": calls}))
-            _ = self.wfile.write(chunk({}, "tool_calls" if call_tool else "stop"))
+            _ = self.wfile.write(chunk({}, "tool_calls" if command else "stop"))
             _ = self.wfile.write(b"data: [DONE]\n\n")
         except (BrokenPipeError, ConnectionResetError):
             # Hermes hangs up on an interrupted reply

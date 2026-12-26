@@ -1,3 +1,4 @@
+import type { Approval } from './approval.ts'
 import type { CurrentSessions } from './current-sessions.ts'
 import { createProfileSession } from './session.ts'
 import type { Gateway, ProfileSession } from './session.ts'
@@ -5,7 +6,7 @@ import { createSpokenView } from './speech/spoken-view.ts'
 import type { Address } from './speech/spoken-view.ts'
 import type { SpeechOutput, SpokenView } from './speech/spoken-view.ts'
 import type { Said } from './transcript.ts'
-import { emptyView, fail, send } from './turn.ts'
+import { emptyView, fail, failAnswer, send, withoutApproval } from './turn.ts'
 import type { ConversationView } from './turn.ts'
 
 /**
@@ -32,6 +33,8 @@ export interface Conversation {
   readonly startNew: () => Promise<void>
   /** Stops the sound at once, and then the turn in hand, with no message to follow it. */
   readonly interrupt: () => Promise<void>
+  /** Answers a tool call that waits for permission. A failure is the view's `error`, and it waits on. */
+  readonly answer: (approval: Approval, choice: string) => Promise<void>
   /** Says how the user is addressing the avatar, which listens to them. */
   readonly listen: (address: Address | undefined) => void
 }
@@ -55,14 +58,19 @@ function createQueue(): (call: () => Promise<void>) => Promise<void> {
 // Shows a message and hands it to the session, or takes it back when the gateway refuses it
 async function deliver(text: string, session: ProfileSession, view: SpokenView): Promise<void> {
   const said: Said = { role: 'user', text }
-  const interrupting = view.written().turn !== 'none'
+  const { turn, approvals } = view.written()
+  const interrupting = turn !== 'none'
   view.silence()
   view.show(send(view.written(), said))
   try {
     await session.deliver(text, interrupting)
   } catch (error) {
     const written = view.written()
-    view.show({ ...written, entries: written.entries.filter((entry) => entry !== said) })
+    view.show({
+      ...written,
+      entries: written.entries.filter((entry) => entry !== said),
+      approvals,
+    })
     throw error
   }
 }
@@ -81,8 +89,24 @@ async function interrupt(
   output.speaker.unlock()
   view.silence()
   await attempt(async () => {
-    if (view.written().turn !== 'none') await session.interrupt()
+    if (view.written().turn === 'none') return
+    await session.interrupt()
+    view.show({ ...view.written(), approvals: [] })
   })
+}
+
+// Not in order after the other calls: one that waits for the turn would wait for this
+async function answer(
+  session: ProfileSession,
+  view: SpokenView,
+  ...[approval, choice]: Parameters<Conversation['answer']>
+): Promise<void> {
+  try {
+    await session.answer(approval, choice)
+    view.show({ ...withoutApproval(view.written(), approval.id), error: undefined })
+  } catch (error) {
+    view.show(failAnswer(view.written(), error))
+  }
 }
 
 /**
@@ -153,6 +177,7 @@ export function createConversation(
       await attempt(leave)
     },
     interrupt: () => interrupt(session, { view, output, attempt }),
+    answer: (approval, choice) => answer(session, view, approval, choice),
     listen: view.listen,
   }
 }

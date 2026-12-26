@@ -2,10 +2,12 @@
 import type { GatewayEvent, host } from '@hermes/plugin-sdk'
 
 import type { CurrentSessions } from './current-sessions.ts'
+import type { Approval } from './approval.ts'
 import { parseTranscript, stringOf } from './transcript.ts'
 import type { Row } from './transcript.ts'
 import { emptyView } from './turn.ts'
 import type { ConversationView } from './turn.ts'
+import { openApprovals, openCalls } from './waiting-turn.ts'
 
 /** The Webapp's connection to the gateway. */
 export type Gateway = Pick<typeof host, 'request' | 'onEvent'>
@@ -24,6 +26,8 @@ export interface ProfileSession {
   readonly deliver: (text: string, interrupting: boolean) => Promise<void>
   /** Interrupts the running turn. It does nothing in a session that Hermes let go. */
   readonly interrupt: () => Promise<void>
+  /** Answers a tool call that waits for the user's permission. */
+  readonly answer: (approval: Approval, choice: string) => Promise<void>
   /** Leaves the session, so the next message starts another. */
   readonly leave: () => Promise<void>
 }
@@ -53,7 +57,21 @@ function viewOf(resumed: Row): ConversationView {
   // The server built into the Webapp, which stands in for a gateway that is down, projects `messages`
   const entries = parseTranscript(resumed['display_messages'] ?? resumed['messages'])
   const view: ConversationView = { ...emptyView, entries }
-  return resumed['running'] === true ? { ...view, state: 'thinking', turn: 'running' } : view
+  if (resumed['running'] !== true) return view
+  return {
+    ...view,
+    entries: [...entries, ...openCalls(resumed)],
+    state: 'thinking',
+    turn: 'running',
+    approvals: openApprovals(resumed),
+  }
+}
+
+// Hermes refuses to allow a list of jobs unless the answer names those it covers
+function answerTo({ id, jobs }: Approval, choice: string, liveId: string | undefined): Row {
+  const answer = { session_id: liveId, request_id: id, choice }
+  if (jobs.length === 0 || choice === 'deny') return answer
+  return { ...answer, include: jobs.map(({ index }) => index) }
 }
 
 /**
@@ -119,6 +137,9 @@ export function createProfileSession(
       } catch (error) {
         if (!isNotFound(error)) throw error
       }
+    },
+    answer: async (approval, choice) => {
+      await gateway.request('approval.respond', answerTo(approval, choice, liveId))
     },
     leave: async () => {
       await sessions.write(profile, undefined)
