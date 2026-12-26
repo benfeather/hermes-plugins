@@ -8,6 +8,9 @@ extraPaths = [
   "plugins/wiki-browser/dashboard",
   "plugins/honcho-browser/dashboard",
   "plugins/honcho-browser/tests",
+  "plugins/companions/dashboard",
+  "plugins/companions/tests",
+  "plugins/companions/typings",
 ]
 # typings/ stubs the Hermes modules that code here imports inside Hermes, which has their source
 reportMissingModuleSource = false

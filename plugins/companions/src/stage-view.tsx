@@ -1,0 +1,73 @@
+import { ErrorMessage, StatusMessage } from '@hermes-plugins/ui'
+import { useEffect, useRef, useState } from 'react'
+import type { ReactNode } from 'react'
+
+import { loadFile } from './backend.ts'
+import type { Companion } from './companion.ts'
+import type { CreateStage, Stage } from './stage/stage.ts'
+
+/** The companion on the stage, and what draws it. */
+export interface StageViewProps {
+  readonly companion: Companion
+  readonly createStage: CreateStage
+}
+
+type Showing = 'loading' | 'shown' | { readonly error: string }
+
+function useStage(createStage: CreateStage): {
+  readonly container: React.RefObject<HTMLDivElement | null>
+  readonly stage: Stage | undefined
+} {
+  const container = useRef<HTMLDivElement>(null)
+  const [stage, setStage] = useState<Stage>()
+  useEffect(() => {
+    if (container.current === null) return undefined
+    const created = createStage(container.current, loadFile)
+    setStage(created)
+    return () => {
+      created.dispose()
+    }
+  }, [createStage])
+  return { container, stage }
+}
+
+function useShowing(stage: Stage | undefined, companion: Companion): Showing {
+  const [showing, setShowing] = useState<Showing>('loading')
+  useEffect(() => {
+    let current = true
+    const show = async (on: Stage): Promise<void> => {
+      setShowing('loading')
+      let result: Showing = 'shown'
+      try {
+        await on.show(companion)
+      } catch (error) {
+        result = { error: error instanceof Error ? error.message : String(error) }
+      }
+      if (current) setShowing(result)
+    }
+    if (stage !== undefined) void show(stage)
+    return () => {
+      current = false
+    }
+  }, [stage, companion])
+  return showing
+}
+
+/**
+ * The stage, filling the page, with a status over it until its avatar shows.
+ * @param props - The companion to show, and what creates the stage.
+ * @returns The stage.
+ */
+export function StageView({ companion, createStage }: StageViewProps): ReactNode {
+  const { container, stage } = useStage(createStage)
+  const showing = useShowing(stage, companion)
+  return (
+    <>
+      <div ref={container} className="companions-stage" />
+      <div className="companions-status">
+        {showing === 'loading' && <StatusMessage>Loading the avatar…</StatusMessage>}
+        {typeof showing === 'object' && <ErrorMessage>{showing.error}</ErrorMessage>}
+      </div>
+    </>
+  )
+}

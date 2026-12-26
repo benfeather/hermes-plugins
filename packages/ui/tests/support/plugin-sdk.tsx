@@ -11,6 +11,10 @@ export const host = {
   navigate: (path: string): void => {
     window.location.hash = `#${path}`
   },
+  profiles: {
+    list: (): Promise<unknown> =>
+      Promise.resolve({ profiles: [{ name: 'default' }, { name: 'coder' }] }),
+  },
 }
 
 export interface Picked {

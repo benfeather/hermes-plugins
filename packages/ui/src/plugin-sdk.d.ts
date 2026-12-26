@@ -67,6 +67,10 @@ declare module '@hermes/plugin-sdk' {
   export const host: {
     /** Opens a path of the Webapp's hash router, as `/memory?tab=sessions`. */
     readonly navigate: (path: string) => void
+    readonly profiles: {
+      /** Lists the user's Hermes profiles: resolves to `GET /api/profiles`'s parsed JSON. */
+      readonly list: () => Promise<unknown>
+    }
   }
 
   /** An entry a plugin adds to one of the Webapp's areas. */

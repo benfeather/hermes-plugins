@@ -1,0 +1,58 @@
+"""The plugin's one database, brought up to date as it opens."""
+
+import sqlite3
+from collections.abc import Generator
+from contextlib import closing, contextmanager
+from pathlib import Path
+
+MIGRATIONS = Path(__file__).parent / "migrations"
+
+
+def _open() -> sqlite3.Connection:
+    """Hermes' own database for the plugin, always under the default root: the backend and the
+    session hooks run under different profiles' homes, which `plugin_db` would otherwise follow."""
+    from hermes_constants import (
+        get_default_hermes_root,
+        reset_hermes_home_override,
+        set_hermes_home_override,
+    )
+    from plugins.plugin_storage import plugin_db
+
+    token = set_hermes_home_override(get_default_hermes_root())
+    try:
+        return plugin_db("companions")
+    finally:
+        reset_hermes_home_override(token)
+
+
+def _migrate(db: sqlite3.Connection, migrations: Path) -> None:
+    """Run each migration the database has not had, in the order of their file names. They are
+    recorded by name, not as one version, so one that lands late with a lower number still runs."""
+    _ = db.execute(
+        "CREATE TABLE IF NOT EXISTS applied_migration (name TEXT PRIMARY KEY) STRICT"
+    )
+    for path in sorted(migrations.glob("*.sql")):
+        known = db.execute(
+            "SELECT 1 FROM applied_migration WHERE name = ?", (path.stem,)
+        )
+        if known.fetchone() is None:
+            _ = db.executescript(path.read_text())
+            _ = db.execute("INSERT INTO applied_migration VALUES (?)", (path.stem,))
+
+
+@contextmanager
+def database(migrations: Path = MIGRATIONS) -> Generator[sqlite3.Connection]:
+    """The companions database, with every migration applied, for one transaction: it commits when the
+    block ends, rolls back when the block raises, and closes either way."""
+    with closing(_open()) as db:
+        # The transaction is opened by hand, since sqlite3's own would commit at each migration's script
+        db.autocommit = True
+        _ = db.execute("BEGIN IMMEDIATE")
+        try:
+            _migrate(db, migrations)
+            yield db
+        except BaseException:
+            if db.in_transaction:
+                _ = db.execute("ROLLBACK")
+            raise
+        _ = db.execute("COMMIT")

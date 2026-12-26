@@ -1,0 +1,41 @@
+import { host, ROUTES_AREA, SIDEBAR_NAV_AREA } from '@hermes/plugin-sdk'
+import type { DesktopPlugin } from '@hermes/plugin-sdk'
+
+import { CompanionsPage } from './companions-page.tsx'
+import { createStage } from './stage/stage.ts'
+import { companionsStyles } from './styles.ts'
+
+const COMPANIONS_PATH = '/companions'
+
+/** The Companions page and its sidebar entry. */
+const plugin: DesktopPlugin = {
+  id: 'companions',
+  name: 'Companions',
+  defaultEnabled: true,
+  register(ctx) {
+    const style = document.createElement('style')
+    style.textContent = companionsStyles
+    document.head.append(style)
+    ctx.onDispose(() => {
+      style.remove()
+    })
+    ctx.registerMany([
+      {
+        id: 'page',
+        area: ROUTES_AREA,
+        data: { path: COMPANIONS_PATH },
+        render: () => (
+          <CompanionsPage listProfiles={host.profiles.list} createStage={createStage} />
+        ),
+      },
+      {
+        id: 'nav',
+        area: SIDEBAR_NAV_AREA,
+        data: { path: COMPANIONS_PATH, label: 'Companions', codicon: 'person' },
+      },
+    ])
+  },
+}
+
+// Hermes loads a desktop plugin from its module's default export
+export default plugin
