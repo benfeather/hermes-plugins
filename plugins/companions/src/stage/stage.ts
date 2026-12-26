@@ -19,6 +19,12 @@ export interface Stage {
   /** Sets what the avatar is doing. It applies to the avatars shown later, too. */
   readonly setState: (state: State) => void
   /**
+   * Has the avatar play a gesture once over its state, and does nothing while none is shown.
+   * @param clip - The path of the gesture's clip under the plugin's backend. It resolves once the clip
+   * starts, and rejects when it cannot be loaded. A later gesture supersedes one still loading.
+   */
+  readonly playGesture: (clip: string) => Promise<void>
+  /**
    * Has the avatar's mouth follow a voice: `heard` is asked each frame what sounds at that moment, and
    * the mouth closes while it answers undefined. It applies to the avatars shown later, too.
    */
@@ -108,6 +114,7 @@ export function createStage(container: HTMLElement, loadFile: LoadFile): Stage {
       state = next
       shown?.setState(next)
     },
+    playGesture: (clip) => shown?.playGesture(clip) ?? Promise.resolve(),
     followVoice: (heard) => {
       voice = heard
     },

@@ -1,5 +1,7 @@
 import { callBackend, uploadToBackend } from './backend.ts'
 import type { Rest } from './backend.ts'
+import { createClipStore } from './clip-store.ts'
+import type { ClipStore } from './clip-store.ts'
 
 /** What an avatar's file says of its model. */
 export interface AvatarDetails {
@@ -19,8 +21,8 @@ export interface CompanionSettings {
 /** A file that a companion has one of. */
 export type FileKind = keyof CompanionSettings
 
-/** Each profile's companion settings, as the plugin's backend keeps them. */
-export interface CompanionStore {
+/** Each profile's companion settings and clips, as the plugin's backend keeps them. */
+export interface CompanionStore extends ClipStore {
   readonly read: (profile: string) => Promise<CompanionSettings>
   /**
    * Makes a file the companion's own, or returns it to the default when there is none. It rejects
@@ -83,6 +85,7 @@ function pathOf(profile: string): string {
  */
 export function createCompanionStore(rest: Rest): CompanionStore {
   return {
+    ...createClipStore(rest),
     read: async (profile) => settingsOf(await callBackend(rest, pathOf(profile))),
     setFile: async (profile, kind, file) => {
       const path = `${pathOf(profile)}/${kind}`

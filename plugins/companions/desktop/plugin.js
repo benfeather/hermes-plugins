@@ -1194,7 +1194,7 @@ function uiStyles(rootClass) {
 `);
 }
 // plugins/companions/src/companions-page.tsx
-import { useEffect as useEffect11, useState as useState13 } from "react";
+import { useEffect as useEffect11, useState as useState17 } from "react";
 
 // plugins/companions/src/approval-popup.tsx
 import {
@@ -1206,7 +1206,7 @@ import {
   DialogHeader,
   DialogTitle
 } from "@hermes/plugin-sdk";
-import { useEffect, useRef as useRef2 } from "react";
+import { useEffect, useRef as useRef2, useState as useState2 } from "react";
 
 // plugins/companions/src/approval-rules.ts
 var APPROVAL_CLASS = "companions-approval";
@@ -1278,10 +1278,46 @@ function Details({ approval }) {
     ]
   });
 }
+function Answers({ choices, isConfirming, onPress, onBack }) {
+  if (isConfirming) {
+    return /* @__PURE__ */ jsxs4(DialogFooter, {
+      className: "companions-approval-answers",
+      children: [
+        /* @__PURE__ */ jsx5(Button4, {
+          size: "sm",
+          variant: "default",
+          onClick: (event) => {
+            onPress(event, "always");
+          },
+          children: "Yes, always allow"
+        }),
+        /* @__PURE__ */ jsx5(Button4, {
+          size: "sm",
+          variant: "outline",
+          onClick: onBack,
+          children: "Back"
+        })
+      ]
+    });
+  }
+  return /* @__PURE__ */ jsx5(DialogFooter, {
+    className: "companions-approval-answers",
+    children: choices.map((choice) => /* @__PURE__ */ jsx5(Button4, {
+      size: "sm",
+      variant: variantOf(choice),
+      onClick: (event) => {
+        onPress(event, choice);
+      },
+      children: LABELS[choice] ?? choice
+    }, choice))
+  });
+}
 function ApprovalPopup({ approval, entries, onAnswer }) {
   const box = useRef2(null);
   const opener = useRef2(null);
   const asked = useRef2(approval.id);
+  const [confirmingFor, setConfirmingFor] = useState2();
+  const isConfirming = confirmingFor === approval.id;
   useEffect(() => {
     if (asked.current === approval.id)
       return;
@@ -1291,6 +1327,8 @@ function ApprovalPopup({ approval, entries, onAnswer }) {
   const answer = (event, choice) => {
     if (event.detail > 1)
       box.current?.focus();
+    else if (choice === "always" && !isConfirming)
+      setConfirmingFor(approval.id);
     else
       onAnswer(choice);
   };
@@ -1333,18 +1371,15 @@ function ApprovalPopup({ approval, entries, onAnswer }) {
         }),
         approval.choices.includes("always") && /* @__PURE__ */ jsx5("p", {
           className: "companions-approval-note",
-          children: "“Always allow” is saved, and covers calls like this in every later conversation."
+          children: isConfirming ? "Always allow calls like this? It is saved, and they will run without asking in every later conversation." : "“Always allow” is saved, and covers calls like this in every later conversation."
         }),
-        /* @__PURE__ */ jsx5(DialogFooter, {
-          className: "companions-approval-answers",
-          children: approval.choices.map((choice) => /* @__PURE__ */ jsx5(Button4, {
-            size: "sm",
-            variant: variantOf(choice),
-            onClick: (event) => {
-              answer(event, choice);
-            },
-            children: LABELS[choice] ?? choice
-          }, choice))
+        /* @__PURE__ */ jsx5(Answers, {
+          choices: approval.choices,
+          isConfirming,
+          onPress: answer,
+          onBack: () => {
+            setConfirmingFor(undefined);
+          }
         })
       ]
     })
@@ -1361,7 +1396,7 @@ function Subtitle({ reply }) {
 }
 
 // plugins/companions/src/text-box.tsx
-import { useEffect as useEffect5, useState as useState3 } from "react";
+import { useEffect as useEffect5, useState as useState4 } from "react";
 
 // plugins/companions/src/mic-button.tsx
 import { useEffect as useEffect3 } from "react";
@@ -1536,10 +1571,10 @@ function ThinkingIndicator({ thinking, waiting }) {
 }
 
 // plugins/companions/src/use-typing.ts
-import { useEffect as useEffect4, useState as useState2 } from "react";
+import { useEffect as useEffect4, useState as useState3 } from "react";
 var PAUSE_MS = 3000;
 function useTyping() {
-  const [changes, setChanges] = useState2(0);
+  const [changes, setChanges] = useState3(0);
   useEffect4(() => {
     if (changes === 0)
       return;
@@ -1572,11 +1607,11 @@ function MicFailure({ why }) {
   });
 }
 function TextBox({ conversation, thinking, waiting }) {
-  const [text, setText] = useState3("");
-  const [recording, setRecording] = useState3(false);
-  const [failure, setFailure] = useState3();
+  const [text, setText] = useState4("");
+  const [recording, setRecording] = useState4(false);
+  const [failure, setFailure] = useState4();
   const { typing, onType, onSent } = useTyping();
-  const [sending, setSending] = useState3(false);
+  const [sending, setSending] = useState4(false);
   const typed = typing || sending ? "typing" : undefined;
   const listening = recording ? "recording" : typed;
   useEffect5(() => {
@@ -1764,7 +1799,11 @@ function ChatControls({ conversation, view }) {
   });
 }
 
+// plugins/companions/src/configured-stage.tsx
+import { useState as useState16 } from "react";
+
 // plugins/companions/src/companion.ts
+var STATES = ["idle", "listening", "thinking", "talking"];
 var defaultCompanion = {
   avatar: "/defaults/avatar",
   clips: {
@@ -1774,21 +1813,53 @@ var defaultCompanion = {
     talking: "/defaults/clips/talking"
   }
 };
-function companionWith(avatar) {
-  return avatar === undefined ? defaultCompanion : { ...defaultCompanion, avatar };
+function companionWith(avatar, clips) {
+  const { avatar: defaultAvatar, clips: defaults } = defaultCompanion;
+  return {
+    avatar: avatar ?? defaultAvatar,
+    clips: {
+      idle: clips.idle ?? defaults.idle,
+      listening: clips.listening ?? defaults.listening,
+      thinking: clips.thinking ?? defaults.thinking,
+      talking: clips.talking ?? defaults.talking
+    }
+  };
+}
+
+// plugins/companions/src/settings/clips-context.tsx
+import { createContext as createContext2, use, useMemo } from "react";
+import { jsx as jsx12 } from "react/jsx-runtime";
+var ClipsContext = createContext2(undefined);
+function ClipsProvider({ configured, stage, children }) {
+  const { clips, changeClips } = configured;
+  const tools = useMemo(() => ({
+    clips,
+    changeClips,
+    play: (path) => stage?.playGesture(path) ?? Promise.resolve()
+  }), [clips, changeClips, stage]);
+  return /* @__PURE__ */ jsx12(ClipsContext, {
+    value: tools,
+    children
+  });
+}
+function useClipTools() {
+  const tools = use(ClipsContext);
+  if (tools === undefined)
+    throw new Error("The clips section needs a ClipsProvider around it.");
+  return tools;
 }
 
 // plugins/companions/src/settings/settings-drawer.tsx
-import { useId as useId5, useState as useState9 } from "react";
+import { useId as useId5, useState as useState12 } from "react";
 
 // plugins/companions/src/settings/file-control.tsx
 import { Button as Button5 } from "@hermes/plugin-sdk";
-import { useRef as useRef4, useState as useState4 } from "react";
-import { jsx as jsx12, jsxs as jsxs9, Fragment as Fragment5 } from "react/jsx-runtime";
+import { useRef as useRef4, useState as useState5 } from "react";
+import { jsx as jsx13, jsxs as jsxs9, Fragment as Fragment5 } from "react/jsx-runtime";
 function FileControl({ what, accept, isOwn, onChange }) {
   const input = useRef4(null);
-  const [busy, setBusy] = useState4();
-  const [error, setError] = useState4();
+  const [busy, setBusy] = useState5();
+  const [error, setError] = useState5();
   const change = async (file) => {
     setBusy(file === undefined ? "Resetting…" : `Uploading ${file.name}…`);
     setError(undefined);
@@ -1805,7 +1876,7 @@ function FileControl({ what, accept, isOwn, onChange }) {
       /* @__PURE__ */ jsxs9("div", {
         className: "companions-file-control",
         children: [
-          /* @__PURE__ */ jsx12("input", {
+          /* @__PURE__ */ jsx13("input", {
             ref: input,
             type: "file",
             "aria-label": `Upload ${what}`,
@@ -1818,7 +1889,7 @@ function FileControl({ what, accept, isOwn, onChange }) {
                 change(file);
             }
           }),
-          /* @__PURE__ */ jsx12(Button5, {
+          /* @__PURE__ */ jsx13(Button5, {
             variant: "outline",
             size: "sm",
             disabled: isBusy,
@@ -1827,7 +1898,7 @@ function FileControl({ what, accept, isOwn, onChange }) {
             },
             children: `Upload ${what}`
           }),
-          isOwn && /* @__PURE__ */ jsx12(Button5, {
+          isOwn && /* @__PURE__ */ jsx13(Button5, {
             variant: "ghost",
             size: "sm",
             disabled: isBusy,
@@ -1838,10 +1909,10 @@ function FileControl({ what, accept, isOwn, onChange }) {
           })
         ]
       }),
-      isBusy && /* @__PURE__ */ jsx12(StatusMessage, {
+      isBusy && /* @__PURE__ */ jsx13(StatusMessage, {
         children: busy
       }),
-      error !== undefined && /* @__PURE__ */ jsx12(ErrorMessage, {
+      error !== undefined && /* @__PURE__ */ jsx13(ErrorMessage, {
         children: error
       })
     ]
@@ -1897,20 +1968,20 @@ function licenceTerms(licence) {
 }
 
 // plugins/companions/src/settings/avatar-section.tsx
-import { jsx as jsx13, jsxs as jsxs10, Fragment as Fragment6 } from "react/jsx-runtime";
+import { jsx as jsx14, jsxs as jsxs10, Fragment as Fragment6 } from "react/jsx-runtime";
 function Details2({ details }) {
   const terms = [
     { label: "Name", value: details.name || "Not stated" },
     { label: "Author", value: details.authors.join(", ") || "Not stated" },
     ...licenceTerms(details.licence)
   ];
-  return /* @__PURE__ */ jsx13("dl", {
+  return /* @__PURE__ */ jsx14("dl", {
     children: terms.map(({ label, value }) => /* @__PURE__ */ jsxs10("div", {
       children: [
-        /* @__PURE__ */ jsx13("dt", {
+        /* @__PURE__ */ jsx14("dt", {
           children: label
         }),
-        /* @__PURE__ */ jsx13("dd", {
+        /* @__PURE__ */ jsx14("dd", {
           children: value
         })
       ]
@@ -1921,12 +1992,12 @@ function AvatarBody({ settings, setFile }) {
   const { avatar } = settings;
   return /* @__PURE__ */ jsxs10(Fragment6, {
     children: [
-      avatar === undefined ? /* @__PURE__ */ jsx13("p", {
+      avatar === undefined ? /* @__PURE__ */ jsx14("p", {
         children: "The default avatar. Upload a VRM 0.x or 1.0 file to use your own."
-      }) : /* @__PURE__ */ jsx13(Details2, {
+      }) : /* @__PURE__ */ jsx14(Details2, {
         details: avatar.details
       }),
-      /* @__PURE__ */ jsx13(FileControl, {
+      /* @__PURE__ */ jsx14(FileControl, {
         what: "avatar",
         accept: ".vrm",
         isOwn: avatar !== undefined,
@@ -1938,15 +2009,15 @@ function AvatarBody({ settings, setFile }) {
 var avatarSection = { title: "Avatar", Body: AvatarBody };
 
 // plugins/companions/src/settings/backdrop-section.tsx
-import { jsx as jsx14, jsxs as jsxs11, Fragment as Fragment7 } from "react/jsx-runtime";
+import { jsx as jsx15, jsxs as jsxs11, Fragment as Fragment7 } from "react/jsx-runtime";
 function BackdropBody({ settings, setFile }) {
   const isOwn = settings.backdrop !== undefined;
   return /* @__PURE__ */ jsxs11(Fragment7, {
     children: [
-      /* @__PURE__ */ jsx14("p", {
+      /* @__PURE__ */ jsx15("p", {
         children: isOwn ? "Your own image." : "None. Upload a PNG, JPEG or WebP image."
       }),
-      /* @__PURE__ */ jsx14(FileControl, {
+      /* @__PURE__ */ jsx15(FileControl, {
         what: "backdrop",
         accept: "image/png,image/jpeg,image/webp",
         isOwn,
@@ -1957,38 +2028,63 @@ function BackdropBody({ settings, setFile }) {
 }
 var backdropSection = { title: "Backdrop", Body: BackdropBody };
 
-// plugins/companions/src/settings/spoken-style-section.tsx
+// plugins/companions/src/settings/clips-section.tsx
+import { useState as useState8 } from "react";
+
+// plugins/companions/src/settings/clip-row.tsx
 import { useState as useState7 } from "react";
 
-// plugins/companions/src/settings/speech-context.tsx
-import { createContext as createContext2, use, useMemo } from "react";
-import { jsx as jsx15 } from "react/jsx-runtime";
-var SpeechContext = createContext2(undefined);
-function SpeechProvider({
-  profile,
-  speechSettings,
-  output,
-  isBusy,
-  children
-}) {
-  const tools = useMemo(() => ({ profile, speechSettings, output, isBusy }), [profile, speechSettings, output, isBusy]);
-  return /* @__PURE__ */ jsx15(SpeechContext, {
-    value: tools,
-    children
-  });
+// plugins/companions/src/settings/clip-use-field.tsx
+import { Input as Input3 } from "@hermes/plugin-sdk";
+import { jsx as jsx16, jsxs as jsxs12, Fragment as Fragment8 } from "react/jsx-runtime";
+var GESTURE = "gesture";
+var newGesture = { kind: GESTURE, name: "" };
+function draftOf(use) {
+  return "state" in use ? { kind: use.state, name: "" } : { kind: GESTURE, name: use.gesture };
 }
-function useSpeechTools() {
-  const tools = use(SpeechContext);
-  if (tools === undefined)
-    throw new Error("A speech section needs a SpeechProvider around it.");
-  return tools;
+function readUse({ kind, name }) {
+  return kind === GESTURE ? { gesture: name.trim() } : { state: kind };
+}
+var choices = [
+  { value: GESTURE, label: "Gesture" },
+  ...STATES.map((state) => ({
+    value: state,
+    label: `${state.slice(0, 1).toUpperCase()}${state.slice(1)}`
+  }))
+];
+function ClipUseField({ draft, onKind, onName, onNamed }) {
+  return /* @__PURE__ */ jsxs12(Fragment8, {
+    children: [
+      /* @__PURE__ */ jsx16(Picker, {
+        label: "Use for",
+        value: draft.kind,
+        choices,
+        onChange: (picked) => {
+          onKind(STATES.find((state) => state === picked) ?? GESTURE);
+        }
+      }),
+      draft.kind === GESTURE && /* @__PURE__ */ jsx16(Input3, {
+        "aria-label": "Gesture name",
+        placeholder: "Name, such as nod",
+        value: draft.name,
+        onChange: ({ currentTarget }) => {
+          onName(currentTarget.value);
+        },
+        onBlur: onNamed,
+        onKeyDown: ({ key }) => {
+          if (key === "Enter")
+            onNamed?.();
+        }
+      })
+    ]
+  });
 }
 
 // plugins/companions/src/settings/use-attempt.ts
-import { useState as useState5 } from "react";
+import { useState as useState6 } from "react";
 function useAttempt() {
-  const [isRunning, setIsRunning] = useState5(false);
-  const [error, setError] = useState5();
+  const [isRunning, setIsRunning] = useState6(false);
+  const [error, setError] = useState6();
   return {
     isRunning,
     error,
@@ -2005,10 +2101,160 @@ function useAttempt() {
   };
 }
 
+// plugins/companions/src/settings/clip-row.tsx
+import { jsx as jsx17, jsxs as jsxs13 } from "react/jsx-runtime";
+function ClipRow({ clip }) {
+  const { changeClips, play } = useClipTools();
+  const { isRunning, error, run } = useAttempt();
+  const [draft, setDraft] = useState7(() => draftOf(clip.use));
+  const kept = draftOf(clip.use);
+  const label = "state" in clip.use ? `the ${clip.use.state} clip` : clip.use.gesture;
+  const assign = async (next) => {
+    await changeClips((store, profile) => store.changeClip(profile, clip.id, readUse(next)));
+  };
+  const pickKind = (kind) => {
+    const next = { ...draft, kind };
+    setDraft(next);
+    if (kind === "gesture" || kind === kept.kind)
+      return;
+    run(async () => {
+      try {
+        await assign(next);
+      } catch (error_) {
+        setDraft(kept);
+        throw error_;
+      }
+    });
+  };
+  const keepName = () => {
+    const isUnnamed = draft.name.trim() === "" && kept.kind !== "gesture";
+    if (isRunning || isUnnamed || draft.name.trim() === kept.name)
+      return;
+    run(() => assign(draft));
+  };
+  return /* @__PURE__ */ jsxs13("li", {
+    "aria-label": label,
+    children: [
+      /* @__PURE__ */ jsxs13("div", {
+        className: "companions-clip",
+        children: [
+          /* @__PURE__ */ jsx17(ClipUseField, {
+            draft,
+            onKind: pickKind,
+            onName: (name) => {
+              setDraft({ ...draft, name });
+            },
+            onNamed: keepName
+          }),
+          "gesture" in clip.use && /* @__PURE__ */ jsx17(IconButton, {
+            icon: "play",
+            label: `Play ${label}`,
+            onClick: () => {
+              run(() => play(clip.path));
+            }
+          }),
+          /* @__PURE__ */ jsx17(IconButton, {
+            icon: "trash",
+            label: `Delete ${label}`,
+            onClick: () => {
+              run(() => changeClips((store, profile) => store.deleteClip(profile, clip.id)));
+            }
+          })
+        ]
+      }),
+      error !== undefined && /* @__PURE__ */ jsx17(ErrorMessage, {
+        children: error
+      })
+    ]
+  });
+}
+
+// plugins/companions/src/settings/clips-section.tsx
+import { jsx as jsx18, jsxs as jsxs14, Fragment as Fragment9 } from "react/jsx-runtime";
+function NewClip() {
+  const { changeClips } = useClipTools();
+  const [draft, setDraft] = useState8(newGesture);
+  return /* @__PURE__ */ jsxs14("div", {
+    role: "group",
+    "aria-label": "New clip",
+    className: "companions-new-clip",
+    children: [
+      /* @__PURE__ */ jsx18("div", {
+        className: "companions-clip",
+        children: /* @__PURE__ */ jsx18(ClipUseField, {
+          draft,
+          onKind: (kind) => {
+            setDraft({ ...draft, kind });
+          },
+          onName: (name) => {
+            setDraft({ ...draft, name });
+          }
+        })
+      }),
+      /* @__PURE__ */ jsx18(FileControl, {
+        what: "clip",
+        accept: ".vrma",
+        isOwn: false,
+        onChange: async (file) => {
+          if (file === undefined)
+            return;
+          await changeClips((store, profile) => store.addClip(profile, readUse(draft), file));
+          setDraft({ ...draft, name: "" });
+        }
+      })
+    ]
+  });
+}
+function ClipsBody() {
+  const { clips } = useClipTools();
+  return /* @__PURE__ */ jsxs14(Fragment9, {
+    children: [
+      /* @__PURE__ */ jsx18("p", {
+        children: "Upload a VRM animation (.vrma) to replace the default clip of a state, or to add a gesture, which plays once."
+      }),
+      clips.length > 0 && /* @__PURE__ */ jsx18("ul", {
+        className: "companions-clips",
+        children: clips.map((clip) => /* @__PURE__ */ jsx18(ClipRow, {
+          clip
+        }, clip.id))
+      }),
+      /* @__PURE__ */ jsx18(NewClip, {})
+    ]
+  });
+}
+var clipsSection = { title: "Clips", Body: ClipsBody };
+
+// plugins/companions/src/settings/spoken-style-section.tsx
+import { useState as useState10 } from "react";
+
+// plugins/companions/src/settings/speech-context.tsx
+import { createContext as createContext3, use as use2, useMemo as useMemo2 } from "react";
+import { jsx as jsx19 } from "react/jsx-runtime";
+var SpeechContext = createContext3(undefined);
+function SpeechProvider({
+  profile,
+  speechSettings,
+  output,
+  isBusy,
+  children
+}) {
+  const tools = useMemo2(() => ({ profile, speechSettings, output, isBusy }), [profile, speechSettings, output, isBusy]);
+  return /* @__PURE__ */ jsx19(SpeechContext, {
+    value: tools,
+    children
+  });
+}
+function useSpeechTools() {
+  const tools = use2(SpeechContext);
+  if (tools === undefined)
+    throw new Error("A speech section needs a SpeechProvider around it.");
+  return tools;
+}
+
 // plugins/companions/src/settings/use-loaded.ts
-import { useEffect as useEffect6, useState as useState6 } from "react";
+import { useEffect as useEffect6, useState as useState9 } from "react";
 function useLoaded(load, profile) {
-  const [loaded, setLoaded] = useState6({});
+  const [loaded, setLoaded] = useState9({});
   useEffect6(() => {
     let current = true;
     const read = async () => {
@@ -2030,17 +2276,17 @@ function useLoaded(load, profile) {
 }
 
 // plugins/companions/src/settings/spoken-style-section.tsx
-import { jsx as jsx16, jsxs as jsxs12, Fragment as Fragment8 } from "react/jsx-runtime";
+import { jsx as jsx20, jsxs as jsxs15, Fragment as Fragment10 } from "react/jsx-runtime";
 function SpokenStyleSwitch({ startsOn }) {
   const { profile, speechSettings } = useSpeechTools();
-  const [isOn, setIsOn] = useState7(startsOn);
+  const [isOn, setIsOn] = useState10(startsOn);
   const { isRunning, error, run } = useAttempt();
-  return /* @__PURE__ */ jsxs12(Fragment8, {
+  return /* @__PURE__ */ jsxs15(Fragment10, {
     children: [
-      /* @__PURE__ */ jsxs12("label", {
+      /* @__PURE__ */ jsxs15("label", {
         className: "companions-switch",
         children: [
-          /* @__PURE__ */ jsx16("input", {
+          /* @__PURE__ */ jsx20("input", {
             type: "checkbox",
             role: "switch",
             checked: isOn,
@@ -2056,10 +2302,10 @@ function SpokenStyleSwitch({ startsOn }) {
           "Ask for spoken-style replies"
         ]
       }),
-      /* @__PURE__ */ jsx16("p", {
+      /* @__PURE__ */ jsx20("p", {
         children: "Asks the agent for natural spoken English, without Markdown, lists or code. A change applies from the next conversation, and leaves this one as it is."
       }),
-      error !== undefined && /* @__PURE__ */ jsx16(ErrorMessage, {
+      error !== undefined && /* @__PURE__ */ jsx20(ErrorMessage, {
         children: error
       })
     ]
@@ -2069,14 +2315,14 @@ function SpokenStyleBody() {
   const { profile, speechSettings } = useSpeechTools();
   const { value, error } = useLoaded(speechSettings.readSpokenStyle, profile);
   if (error !== undefined)
-    return /* @__PURE__ */ jsx16(ErrorMessage, {
+    return /* @__PURE__ */ jsx20(ErrorMessage, {
       children: error
     });
   if (value === undefined)
-    return /* @__PURE__ */ jsx16(StatusMessage, {
+    return /* @__PURE__ */ jsx20(StatusMessage, {
       children: "Loading the style…"
     });
-  return /* @__PURE__ */ jsx16(SpokenStyleSwitch, {
+  return /* @__PURE__ */ jsx20(SpokenStyleSwitch, {
     startsOn: value
   });
 }
@@ -2117,16 +2363,16 @@ function usePreview() {
 }
 
 // plugins/companions/src/settings/voice-field.tsx
-import { Input as Input3 } from "@hermes/plugin-sdk";
-import { useId as useId4, useRef as useRef6, useState as useState8 } from "react";
-import { jsx as jsx17, jsxs as jsxs13, Fragment as Fragment9 } from "react/jsx-runtime";
+import { Input as Input4 } from "@hermes/plugin-sdk";
+import { useId as useId4, useRef as useRef6, useState as useState11 } from "react";
+import { jsx as jsx21, jsxs as jsxs16, Fragment as Fragment11 } from "react/jsx-runtime";
 function VoiceField({ provider, voice, onChange, onDone }) {
   const { profile, speechSettings } = useSpeechTools();
   const { value: voices = [] } = useLoaded(speechSettings.listVoices, profile);
   const id = useId4();
-  return /* @__PURE__ */ jsxs13(Fragment9, {
+  return /* @__PURE__ */ jsxs16(Fragment11, {
     children: [
-      /* @__PURE__ */ jsx17(Input3, {
+      /* @__PURE__ */ jsx21(Input4, {
         "aria-label": "Voice",
         "aria-describedby": `${id}-hint`,
         placeholder: "Hermes’ configured voice",
@@ -2141,14 +2387,14 @@ function VoiceField({ provider, voice, onChange, onDone }) {
             onDone();
         }
       }),
-      /* @__PURE__ */ jsx17("datalist", {
+      /* @__PURE__ */ jsx21("datalist", {
         id: `${id}-voices`,
-        children: voices.map((listed) => /* @__PURE__ */ jsx17("option", {
+        children: voices.map((listed) => /* @__PURE__ */ jsx21("option", {
           value: listed.id,
           children: listed.label
         }, listed.id))
       }),
-      /* @__PURE__ */ jsxs13("p", {
+      /* @__PURE__ */ jsxs16("p", {
         id: `${id}-hint`,
         children: [
           voices.length > 0 ? `Pick one of the ${voices.length} voices of ${provider}, or type a voice’s ID.` : `Type the ID of a voice of ${provider}.`,
@@ -2160,7 +2406,7 @@ function VoiceField({ provider, voice, onChange, onDone }) {
   });
 }
 function useVoiceDraft(kept, keep) {
-  const [voice, setVoice] = useState8(kept);
+  const [voice, setVoice] = useState11(kept);
   const last = useRef6({
     voice: kept,
     saved: Promise.resolve()
@@ -2185,7 +2431,7 @@ function useVoiceDraft(kept, keep) {
 }
 
 // plugins/companions/src/settings/voice-section.tsx
-import { jsx as jsx18, jsxs as jsxs14, Fragment as Fragment10 } from "react/jsx-runtime";
+import { jsx as jsx22, jsxs as jsxs17, Fragment as Fragment12 } from "react/jsx-runtime";
 function VoiceControls({ settings }) {
   const { provider, refusal } = settings;
   const { profile, speechSettings, output, isBusy } = useSpeechTools();
@@ -2198,20 +2444,20 @@ function VoiceControls({ settings }) {
   const preview = useAttempt();
   const play = usePreview();
   const error = preview.error ?? saving.error;
-  return /* @__PURE__ */ jsxs14(Fragment10, {
+  return /* @__PURE__ */ jsxs17(Fragment12, {
     children: [
-      canPick ? /* @__PURE__ */ jsx18(VoiceField, {
+      canPick ? /* @__PURE__ */ jsx22(VoiceField, {
         provider,
         voice,
         onChange: setVoice,
         onDone: () => {
           saving.run(save);
         }
-      }) : /* @__PURE__ */ jsx18("p", {
+      }) : /* @__PURE__ */ jsx22("p", {
         children: refusal
       }),
-      /* @__PURE__ */ jsx18("div", {
-        children: /* @__PURE__ */ jsx18(Button6, {
+      /* @__PURE__ */ jsx22("div", {
+        children: /* @__PURE__ */ jsx22(Button6, {
           variant: "outline",
           size: "sm",
           disabled: isBusy || preview.isRunning,
@@ -2225,7 +2471,7 @@ function VoiceControls({ settings }) {
           children: "Preview voice"
         })
       }),
-      error !== undefined && /* @__PURE__ */ jsx18(ErrorMessage, {
+      error !== undefined && /* @__PURE__ */ jsx22(ErrorMessage, {
         children: error
       })
     ]
@@ -2235,24 +2481,25 @@ function VoiceBody() {
   const { profile, speechSettings } = useSpeechTools();
   const { value, error } = useLoaded(speechSettings.readVoice, profile);
   if (error !== undefined)
-    return /* @__PURE__ */ jsx18(ErrorMessage, {
+    return /* @__PURE__ */ jsx22(ErrorMessage, {
       children: error
     });
   if (value === undefined)
-    return /* @__PURE__ */ jsx18(StatusMessage, {
+    return /* @__PURE__ */ jsx22(StatusMessage, {
       children: "Loading the voice…"
     });
-  return /* @__PURE__ */ jsx18(VoiceControls, {
+  return /* @__PURE__ */ jsx22(VoiceControls, {
     settings: value
   });
 }
 var voiceSection = { title: "Voice", Body: VoiceBody };
 
 // plugins/companions/src/settings/settings-drawer.tsx
-import { jsx as jsx19, jsxs as jsxs15 } from "react/jsx-runtime";
+import { jsx as jsx23, jsxs as jsxs18 } from "react/jsx-runtime";
 var sections = [
   avatarSection,
   backdropSection,
+  clipsSection,
   voiceSection,
   spokenStyleSection
 ];
@@ -2261,19 +2508,19 @@ function SettingsPanel({
   configured
 }) {
   const { settings, setFile } = configured;
-  return /* @__PURE__ */ jsx19("section", {
+  return /* @__PURE__ */ jsx23("section", {
     id,
     "aria-label": "Companion settings",
     className: "companions-settings companions-surface",
-    children: settings === undefined ? /* @__PURE__ */ jsx19(StatusMessage, {
+    children: settings === undefined ? /* @__PURE__ */ jsx23(StatusMessage, {
       children: "Loading the settings…"
-    }) : sections.map(({ title, Body }) => /* @__PURE__ */ jsxs15("section", {
+    }) : sections.map(({ title, Body }) => /* @__PURE__ */ jsxs18("section", {
       "aria-label": title,
       children: [
-        /* @__PURE__ */ jsx19("h2", {
+        /* @__PURE__ */ jsx23("h2", {
           children: title
         }),
-        /* @__PURE__ */ jsx19(Body, {
+        /* @__PURE__ */ jsx23(Body, {
           settings,
           setFile
         })
@@ -2282,12 +2529,12 @@ function SettingsPanel({
   });
 }
 function SettingsDrawer({ configured }) {
-  const [open, setOpen] = useState9(false);
+  const [open, setOpen] = useState12(false);
   const id = useId5();
-  return /* @__PURE__ */ jsxs15("div", {
+  return /* @__PURE__ */ jsxs18("div", {
     className: "companions-configure",
     children: [
-      /* @__PURE__ */ jsx19(IconButton, {
+      /* @__PURE__ */ jsx23(IconButton, {
         icon: "settings-gear",
         label: "Companion settings",
         expanded: open,
@@ -2296,13 +2543,13 @@ function SettingsDrawer({ configured }) {
           setOpen(!open);
         }
       }),
-      configured.error !== undefined && /* @__PURE__ */ jsx19("div", {
+      configured.error !== undefined && /* @__PURE__ */ jsx23("div", {
         className: "companions-settings companions-surface",
-        children: /* @__PURE__ */ jsx19(ErrorMessage, {
+        children: /* @__PURE__ */ jsx23(ErrorMessage, {
           children: configured.error
         })
       }),
-      open && configured.error === undefined && /* @__PURE__ */ jsx19(SettingsPanel, {
+      open && configured.error === undefined && /* @__PURE__ */ jsx23(SettingsPanel, {
         id,
         configured
       })
@@ -2311,7 +2558,7 @@ function SettingsDrawer({ configured }) {
 }
 
 // plugins/companions/src/stage-view.tsx
-import { useEffect as useEffect9, useRef as useRef7, useState as useState11 } from "react";
+import { useEffect as useEffect9, useRef as useRef7, useState as useState14 } from "react";
 
 // plugins/companions/src/backend.ts
 function webappGlobal(name) {
@@ -2359,12 +2606,20 @@ async function uploadToBackend(rest, path, file) {
     throw refusal === undefined ? error : new Error(refusal, { cause: error });
   }
 }
+async function askBackend(rest, path, options) {
+  try {
+    return await callBackend(rest, path, options);
+  } catch (error) {
+    const refusal = refusalOf(error);
+    throw refusal === undefined ? error : new Error(refusal, { cause: error });
+  }
+}
 
 // plugins/companions/src/backdrop.tsx
-import { useEffect as useEffect8, useState as useState10 } from "react";
-import { jsx as jsx20 } from "react/jsx-runtime";
+import { useEffect as useEffect8, useState as useState13 } from "react";
+import { jsx as jsx24 } from "react/jsx-runtime";
 function useImage(path) {
-  const [loaded, setLoaded] = useState10();
+  const [loaded, setLoaded] = useState13();
   useEffect8(() => {
     let current = true;
     let url;
@@ -2396,14 +2651,14 @@ function Backdrop({ path }) {
   if (image === undefined)
     return;
   if ("error" in image) {
-    return /* @__PURE__ */ jsx20("div", {
+    return /* @__PURE__ */ jsx24("div", {
       className: "companions-status",
-      children: /* @__PURE__ */ jsx20(ErrorMessage, {
+      children: /* @__PURE__ */ jsx24(ErrorMessage, {
         children: image.error
       })
     });
   }
-  return /* @__PURE__ */ jsx20("img", {
+  return /* @__PURE__ */ jsx24("img", {
     className: "companions-backdrop",
     src: image.url,
     alt: ""
@@ -2411,10 +2666,10 @@ function Backdrop({ path }) {
 }
 
 // plugins/companions/src/stage-view.tsx
-import { jsx as jsx21, jsxs as jsxs16, Fragment as Fragment11 } from "react/jsx-runtime";
+import { jsx as jsx25, jsxs as jsxs19, Fragment as Fragment13 } from "react/jsx-runtime";
 function useStage(createStage) {
   const container = useRef7(null);
-  const [stage, setStage] = useState11();
+  const [stage, setStage] = useState14();
   useEffect9(() => {
     if (container.current === null)
       return;
@@ -2427,7 +2682,7 @@ function useStage(createStage) {
   return { container, stage };
 }
 function useShowing(stage, companion) {
-  const [showing, setShowing] = useState11("loading");
+  const [showing, setShowing] = useState14("loading");
   useEffect9(() => {
     let current = true;
     const show = async (on, next) => {
@@ -2454,7 +2709,8 @@ function StageView({
   backdrop,
   state,
   createStage,
-  heard
+  heard,
+  onStage
 }) {
   const { container, stage } = useStage(createStage);
   const showing = useShowing(stage, companion);
@@ -2464,22 +2720,25 @@ function StageView({
   useEffect9(() => {
     stage?.followVoice(heard);
   }, [stage, heard]);
-  return /* @__PURE__ */ jsxs16(Fragment11, {
+  useEffect9(() => {
+    onStage?.(stage);
+  }, [stage, onStage]);
+  return /* @__PURE__ */ jsxs19(Fragment13, {
     children: [
-      /* @__PURE__ */ jsx21(Backdrop, {
+      /* @__PURE__ */ jsx25(Backdrop, {
         path: backdrop
       }),
-      /* @__PURE__ */ jsx21("div", {
+      /* @__PURE__ */ jsx25("div", {
         ref: container,
         className: "companions-stage"
       }),
-      /* @__PURE__ */ jsxs16("div", {
+      /* @__PURE__ */ jsxs19("div", {
         className: "companions-status",
         children: [
-          showing === "loading" && /* @__PURE__ */ jsx21(StatusMessage, {
+          showing === "loading" && /* @__PURE__ */ jsx25(StatusMessage, {
             children: "Loading the avatar…"
           }),
-          typeof showing === "object" && /* @__PURE__ */ jsx21(ErrorMessage, {
+          typeof showing === "object" && /* @__PURE__ */ jsx25(ErrorMessage, {
             children: showing.error
           })
         ]
@@ -2489,20 +2748,82 @@ function StageView({
 }
 
 // plugins/companions/src/use-companion.ts
-import { useCallback, useEffect as useEffect10, useMemo as useMemo2, useRef as useRef8, useState as useState12 } from "react";
+import { useCallback, useEffect as useEffect10, useMemo as useMemo3, useRef as useRef8, useState as useState15 } from "react";
+
+// plugins/companions/src/clip-store.ts
+function malformed() {
+  return new TypeError("The backend sent a malformed clip.");
+}
+function parseUse(state, gesture) {
+  if (typeof gesture === "string")
+    return { gesture };
+  const known = STATES.find((each) => each === state);
+  if (known === undefined)
+    throw malformed();
+  return { state: known };
+}
+function clipOf(data) {
+  if (typeof data !== "object" || data === null)
+    throw malformed();
+  if (!(("id" in data) && ("path" in data) && ("state" in data) && ("gesture" in data)))
+    throw malformed();
+  const { id, path, state, gesture } = data;
+  if (typeof id !== "string" || typeof path !== "string")
+    throw malformed();
+  return { id, path, use: parseUse(state, gesture) };
+}
+function clipsOf(data) {
+  if (!Array.isArray(data))
+    throw malformed();
+  return data.map((clip) => clipOf(clip));
+}
+function pathOf(profile, id) {
+  const path = `/clips/${encodeURIComponent(profile)}`;
+  return id === undefined ? path : `${path}/${encodeURIComponent(id)}`;
+}
+function createClipStore(rest) {
+  return {
+    readClips: async (profile) => clipsOf(await callBackend(rest, pathOf(profile))),
+    addClip: async (profile, use, file) => {
+      const query = new URLSearchParams({ ...use }).toString();
+      return clipsOf(await uploadToBackend(rest, `${pathOf(profile)}?${query}`, file));
+    },
+    changeClip: async (profile, id, use) => clipsOf(await askBackend(rest, pathOf(profile, id), { method: "PUT", body: use })),
+    deleteClip: async (profile, id) => clipsOf(await askBackend(rest, pathOf(profile, id), { method: "DELETE" }))
+  };
+}
+function clipFor(clips, state) {
+  return clips.find(({ use }) => ("state" in use) && use.state === state)?.path;
+}
+
+// plugins/companions/src/use-companion.ts
+var NO_CLIPS = [];
+async function readFrom(store, profile) {
+  try {
+    const [settings, clips] = await Promise.all([store.read(profile), store.readClips(profile)]);
+    return { profile, settings, clips };
+  } catch (error) {
+    return { profile, error: error instanceof Error ? error.message : String(error) };
+  }
+}
+function useShown(known) {
+  const isKnown = known !== undefined;
+  const avatar = known?.settings?.avatar?.path;
+  const clips = known?.clips ?? NO_CLIPS;
+  const idle = clipFor(clips, "idle");
+  const listening = clipFor(clips, "listening");
+  const thinking = clipFor(clips, "thinking");
+  const talking = clipFor(clips, "talking");
+  return useMemo3(() => isKnown ? companionWith(avatar, { idle, listening, thinking, talking }) : undefined, [isKnown, avatar, idle, listening, thinking, talking]);
+}
 function useCompanion(profile, store) {
-  const [known, setKnown] = useState12();
+  const [known, setKnown] = useState15();
   const shown = useRef8(profile);
   useEffect10(() => {
     shown.current = profile;
     let current = true;
     const read = async (from) => {
-      let result;
-      try {
-        result = { profile: from, settings: await store.read(from) };
-      } catch (error) {
-        result = { profile: from, error: error instanceof Error ? error.message : String(error) };
-      }
+      const result = await readFrom(store, from);
       if (current)
         setKnown(result);
     };
@@ -2512,28 +2833,34 @@ function useCompanion(profile, store) {
       current = false;
     };
   }, [profile, store]);
+  const keep = useCallback((from, changed) => {
+    if (shown.current === from)
+      setKnown((last) => ({ ...last?.profile === from && last, profile: from, ...changed }));
+  }, []);
   const setFile = useCallback(async (kind, file) => {
     if (profile === undefined)
       return;
-    const settings = await store.setFile(profile, kind, file);
-    if (shown.current === profile)
-      setKnown({ profile, settings });
-  }, [profile, store]);
-  const avatar = known?.settings?.avatar?.path;
-  const isKnown = known !== undefined;
-  const companion = useMemo2(() => isKnown ? companionWith(avatar) : undefined, [isKnown, avatar]);
+    keep(profile, { settings: await store.setFile(profile, kind, file) });
+  }, [profile, store, keep]);
+  const changeClips = useCallback(async (change) => {
+    if (profile === undefined)
+      return;
+    keep(profile, { clips: await change(store, profile) });
+  }, [profile, store, keep]);
   const own = known?.profile === profile ? known : undefined;
   return {
-    companion,
+    companion: useShown(known),
     backdrop: known?.settings?.backdrop?.path,
     settings: own?.settings,
+    clips: own?.clips ?? NO_CLIPS,
     error: own?.error,
-    setFile
+    setFile,
+    changeClips
   };
 }
 
 // plugins/companions/src/configured-stage.tsx
-import { jsx as jsx22, jsxs as jsxs17, Fragment as Fragment12 } from "react/jsx-runtime";
+import { jsx as jsx26, jsxs as jsxs20, Fragment as Fragment14 } from "react/jsx-runtime";
 function ConfiguredStage({
   profile,
   isWithoutProfile,
@@ -2543,21 +2870,27 @@ function ConfiguredStage({
   ...stage
 }) {
   const configured = useCompanion(profile, companions);
-  return /* @__PURE__ */ jsxs17(Fragment12, {
+  const [made, setMade] = useState16();
+  return /* @__PURE__ */ jsxs20(Fragment14, {
     children: [
-      /* @__PURE__ */ jsx22(StageView, {
+      /* @__PURE__ */ jsx26(StageView, {
         ...stage,
         companion: isWithoutProfile ? defaultCompanion : configured.companion,
-        backdrop: configured.backdrop
+        backdrop: configured.backdrop,
+        onStage: setMade
       }),
-      profile !== undefined && /* @__PURE__ */ jsx22(SpeechProvider, {
+      profile !== undefined && /* @__PURE__ */ jsx26(SpeechProvider, {
         profile,
         speechSettings,
         output,
         isBusy: stage.state !== "idle",
-        children: /* @__PURE__ */ jsx22(SettingsDrawer, {
-          configured
-        }, profile)
+        children: /* @__PURE__ */ jsx26(ClipsProvider, {
+          configured,
+          stage: made,
+          children: /* @__PURE__ */ jsx26(SettingsDrawer, {
+            configured
+          }, profile)
+        })
       })
     ]
   });
@@ -2580,7 +2913,7 @@ function parseProfiles(data) {
 }
 
 // plugins/companions/src/use-conversation.ts
-import { useMemo as useMemo3, useSyncExternalStore } from "react";
+import { useMemo as useMemo4, useSyncExternalStore } from "react";
 
 // plugins/companions/src/transcript.ts
 function isRow(value) {
@@ -3284,15 +3617,15 @@ function createConversation(profile, gateway, sessions, output) {
 var followNothing = () => () => {};
 var viewNothing = () => emptyView;
 function useConversation(profile, gateway, sessions, output) {
-  const conversation = useMemo3(() => profile === undefined ? undefined : createConversation(profile, gateway, sessions, output), [profile, gateway, sessions, output]);
+  const conversation = useMemo4(() => profile === undefined ? undefined : createConversation(profile, gateway, sessions, output), [profile, gateway, sessions, output]);
   const view = useSyncExternalStore(conversation?.follow ?? followNothing, conversation?.view ?? viewNothing);
   return { conversation, view };
 }
 
 // plugins/companions/src/companions-page.tsx
-import { jsx as jsx23, jsxs as jsxs18 } from "react/jsx-runtime";
+import { jsx as jsx27, jsxs as jsxs21 } from "react/jsx-runtime";
 function useProfiles(listProfiles) {
-  const [profiles, setProfiles] = useState13({ names: [] });
+  const [profiles, setProfiles] = useState17({ names: [] });
   useEffect11(() => {
     let current = true;
     const read = async () => {
@@ -3322,14 +3655,14 @@ function CompanionsPage({
   speechSettings
 }) {
   const profiles = useProfiles(listProfiles);
-  const [picked, setPicked] = useState13();
+  const [picked, setPicked] = useState17();
   const profile = picked ?? ("names" in profiles ? profiles.names[0] : undefined);
   const { conversation, view } = useConversation(profile, gateway, sessions, output);
-  return /* @__PURE__ */ jsxs18("div", {
+  return /* @__PURE__ */ jsxs21("div", {
     className: "companions",
     "data-state": view.state,
     children: [
-      /* @__PURE__ */ jsx23(ConfiguredStage, {
+      /* @__PURE__ */ jsx27(ConfiguredStage, {
         profile,
         isWithoutProfile: "error" in profiles,
         companions,
@@ -3339,18 +3672,18 @@ function CompanionsPage({
         speechSettings,
         output
       }),
-      /* @__PURE__ */ jsx23("div", {
+      /* @__PURE__ */ jsx27("div", {
         className: "companions-picker",
-        children: "error" in profiles ? /* @__PURE__ */ jsx23(ErrorMessage, {
+        children: "error" in profiles ? /* @__PURE__ */ jsx27(ErrorMessage, {
           children: profiles.error
-        }) : /* @__PURE__ */ jsx23(Picker, {
+        }) : /* @__PURE__ */ jsx27(Picker, {
           label: "Profile",
           value: profile,
           choices: profiles.names.map((name) => ({ value: name, label: name })),
           onChange: setPicked
         })
       }),
-      conversation !== undefined && /* @__PURE__ */ jsx23(ChatControls, {
+      conversation !== undefined && /* @__PURE__ */ jsx27(ChatControls, {
         conversation,
         view
       })
@@ -3359,23 +3692,23 @@ function CompanionsPage({
 }
 
 // plugins/companions/src/companion-store.ts
-function malformed() {
+function malformed2() {
   return new TypeError("The backend sent a malformed companion.");
 }
 function recordOf(value) {
   if (typeof value !== "object" || value === null)
-    throw malformed();
+    throw malformed2();
   return { ...value };
 }
 function textOf(value) {
   if (typeof value !== "string")
-    throw malformed();
+    throw malformed2();
   return value;
 }
 function detailsOf(value) {
   const { name, authors, licence } = recordOf(value);
   if (!Array.isArray(authors))
-    throw malformed();
+    throw malformed2();
   const terms = Object.entries(recordOf(licence)).map(([key, term]) => [key, typeof term === "boolean" ? term : textOf(term)]);
   return {
     name: textOf(name),
@@ -3386,21 +3719,22 @@ function detailsOf(value) {
 function settingsOf(data) {
   const { avatar, backdrop } = recordOf(data);
   if (avatar === undefined || backdrop === undefined)
-    throw malformed();
+    throw malformed2();
   const own = avatar === null ? undefined : recordOf(avatar);
   return {
     avatar: own && { path: textOf(own["path"]), details: detailsOf(own["details"]) },
     backdrop: backdrop === null ? undefined : { path: textOf(recordOf(backdrop)["path"]) }
   };
 }
-function pathOf(profile) {
+function pathOf2(profile) {
   return `/companions/${encodeURIComponent(profile)}`;
 }
 function createCompanionStore(rest) {
   return {
-    read: async (profile) => settingsOf(await callBackend(rest, pathOf(profile))),
+    ...createClipStore(rest),
+    read: async (profile) => settingsOf(await callBackend(rest, pathOf2(profile))),
     setFile: async (profile, kind, file) => {
-      const path = `${pathOf(profile)}/${kind}`;
+      const path = `${pathOf2(profile)}/${kind}`;
       return settingsOf(file === undefined ? await callBackend(rest, path, { method: "DELETE" }) : await uploadToBackend(rest, path, file));
     }
   };
@@ -3417,35 +3751,35 @@ function sessionId(data) {
   }
   throw new TypeError("The backend sent a malformed current session.");
 }
-function pathOf2(profile) {
+function pathOf3(profile) {
   return `/current-sessions/${encodeURIComponent(profile)}`;
 }
 function createCurrentSessions(rest) {
   return {
-    read: async (profile) => sessionId(await callBackend(rest, pathOf2(profile))),
+    read: async (profile) => sessionId(await callBackend(rest, pathOf3(profile))),
     write: async (profile, storedId) => {
       const body = { session_id: storedId ?? null };
-      await callBackend(rest, pathOf2(profile), { method: "PUT", body });
+      await callBackend(rest, pathOf3(profile), { method: "PUT", body });
     }
   };
 }
 
 // plugins/companions/src/settings/speech-settings.ts
-function malformed2() {
+function malformed3() {
   return new TypeError("The backend sent malformed speech settings.");
 }
 function optionalText(value) {
   if (value === null)
     return;
   if (typeof value !== "string")
-    throw malformed2();
+    throw malformed3();
   return value;
 }
 function voiceOf(data) {
   if (typeof data !== "object" || data === null)
-    throw malformed2();
+    throw malformed3();
   if (!(("provider" in data) && ("voice" in data) && ("refusal" in data)))
-    throw malformed2();
+    throw malformed3();
   return {
     provider: optionalText(data.provider),
     voice: optionalText(data.voice),
@@ -3458,34 +3792,34 @@ function listedVoiceOf(data) {
     if (typeof id === "string" && typeof label === "string")
       return { id, label };
   }
-  throw malformed2();
+  throw malformed3();
 }
 function isOn(data) {
   if (typeof data === "object" && data !== null && "on" in data && typeof data.on === "boolean") {
     return data.on;
   }
-  throw malformed2();
+  throw malformed3();
 }
-function pathOf3(profile, setting) {
+function pathOf4(profile, setting) {
   return `/speech-settings/${encodeURIComponent(profile)}/${setting}`;
 }
 function createSpeechSettings(rest) {
   return {
-    readVoice: async (profile) => voiceOf(await callBackend(rest, pathOf3(profile, "voice"))),
+    readVoice: async (profile) => voiceOf(await callBackend(rest, pathOf4(profile, "voice"))),
     chooseVoice: async (profile, provider, voice) => {
       const body = { provider, voice };
-      await callBackend(rest, pathOf3(profile, "voice"), { method: "PUT", body });
+      await callBackend(rest, pathOf4(profile, "voice"), { method: "PUT", body });
     },
     listVoices: async (profile) => {
-      const voices = await callBackend(rest, pathOf3(profile, "voices"));
+      const voices = await callBackend(rest, pathOf4(profile, "voices"));
       if (!Array.isArray(voices))
-        throw malformed2();
+        throw malformed3();
       return voices.map((voice) => listedVoiceOf(voice));
     },
-    readSpokenStyle: async (profile) => isOn(await callBackend(rest, pathOf3(profile, "spoken-style"))),
+    readSpokenStyle: async (profile) => isOn(await callBackend(rest, pathOf4(profile, "spoken-style"))),
     setSpokenStyle: async (profile, on) => {
       const body = { on };
-      await callBackend(rest, pathOf3(profile, "spoken-style"), { method: "PUT", body });
+      await callBackend(rest, pathOf4(profile, "spoken-style"), { method: "PUT", body });
     }
   };
 }
@@ -67118,876 +67452,6 @@ function clipFitter(vrm) {
   return (clip) => spreadArms(clip, arms, angle);
 }
 
-// plugins/companions/src/stage/clip-player.ts
-var FADE_SECONDS = 0.4;
-async function loadClips(paths, load) {
-  const loading = new Map;
-  const clipAt = (path) => {
-    const clip = loading.get(path) ?? load(path);
-    loading.set(path, clip);
-    return clip;
-  };
-  const [idle, listening, thinking, talking] = await Promise.all([
-    clipAt(paths.idle),
-    clipAt(paths.listening),
-    clipAt(paths.thinking),
-    clipAt(paths.talking)
-  ]);
-  return { idle, listening, thinking, talking };
-}
-function createClipPlayer(root, clips) {
-  const mixer = new AnimationMixer(root);
-  let playing = mixer.clipAction(clips.idle).play();
-  return {
-    setState: (state) => {
-      const next = mixer.clipAction(clips[state]);
-      if (next === playing)
-        return;
-      next.reset().play().crossFadeFrom(playing, FADE_SECONDS, false);
-      playing = next;
-    },
-    update: (delta) => {
-      mixer.update(delta);
-    }
-  };
-}
-// node_modules/.bun/@pixiv+three-vrm@3.7.0+6c0c0a5bad5ec5f5/node_modules/@pixiv/three-vrm/lib/nodes/index.module.js
-/*!
- * @pixiv/three-vrm v3.7.0
- * VRM file loader for three.js.
- *
- * Copyright (c) 2019-2026 pixiv Inc.
- * @pixiv/three-vrm is distributed under MIT License
- * https://github.com/pixiv/three-vrm/blob/release/LICENSE
- */
-var threeRevision = parseInt(REVISION, 10);
-if (threeRevision < 174) {
-  console.warn(`MToonNodeMaterial requires Three.js r174 or higher (You are using r${threeRevision}). This would not work correctly.`);
-}
-var refColor = materialReference("color", "color");
-var refMap = materialReference("map", "texture");
-var refNormalMap = materialReference("normalMap", "texture");
-var refNormalScale = materialReference("normalScale", "vec2");
-var refEmissive = materialReference("emissive", "color");
-var refEmissiveIntensity = materialReference("emissiveIntensity", "float");
-var refEmissiveMap = materialReference("emissiveMap", "texture");
-var refShadeColorFactor = materialReference("shadeColorFactor", "color");
-var refShadeMultiplyTexture = materialReference("shadeMultiplyTexture", "texture");
-var refShadingShiftFactor = materialReference("shadingShiftFactor", "float");
-var refShadingShiftTexture = materialReference("shadingShiftTexture", "texture");
-var refShadingShiftTextureScale = materialReference("shadingShiftTextureScale", "float");
-var refShadingToonyFactor = materialReference("shadingToonyFactor", "float");
-var refRimLightingMixFactor = materialReference("rimLightingMixFactor", "float");
-var refRimMultiplyTexture = materialReference("rimMultiplyTexture", "texture");
-var refMatcapFactor = materialReference("matcapFactor", "color");
-var refMatcapTexture = materialReference("matcapTexture", "texture");
-var refParametricRimColorFactor = materialReference("parametricRimColorFactor", "color");
-var refParametricRimLiftFactor = materialReference("parametricRimLiftFactor", "float");
-var refParametricRimFresnelPowerFactor = materialReference("parametricRimFresnelPowerFactor", "float");
-var refOutlineWidthMultiplyTexture = materialReference("outlineWidthMultiplyTexture", "texture");
-var refOutlineWidthFactor = materialReference("outlineWidthFactor", "float");
-var refOutlineColorFactor = materialReference("outlineColorFactor", "color");
-var refOutlineLightingMixFactor = materialReference("outlineLightingMixFactor", "float");
-var refUVAnimationMaskTexture = materialReference("uvAnimationMaskTexture", "texture");
-var refUVAnimationScrollXOffset = materialReference("uvAnimationScrollXOffset", "float");
-var refUVAnimationScrollYOffset = materialReference("uvAnimationScrollYOffset", "float");
-var refUVAnimationRotationPhase = materialReference("uvAnimationRotationPhase", "float");
-var MToonAnimatedUVNode = class extends TempNode {
-  constructor(hasMaskTexture) {
-    super("vec2");
-    this.hasMaskTexture = hasMaskTexture;
-  }
-  setup() {
-    let uvAnimationMask = float(1);
-    if (this.hasMaskTexture) {
-      uvAnimationMask = vec4(refUVAnimationMaskTexture).context({ getUV: () => uv$1() }).b;
-    }
-    let animatedUv = uv$1();
-    const phase = refUVAnimationRotationPhase.mul(uvAnimationMask);
-    const c = cos(phase);
-    const s = sin(phase);
-    animatedUv = animatedUv.sub(vec2(0.5, 0.5));
-    animatedUv = animatedUv.mul(mat2(c, s, s.negate(), c));
-    animatedUv = animatedUv.add(vec2(0.5, 0.5));
-    const scroll = vec2(refUVAnimationScrollXOffset, refUVAnimationScrollYOffset).mul(uvAnimationMask);
-    animatedUv = animatedUv.add(scroll);
-    return animatedUv;
-  }
-};
-var normalViewExport = parseInt(REVISION, 10) >= 178 ? "normalView" : "transformedNormalView";
-var normalViewCompat = exports_three_tsl[normalViewExport];
-var shadeColor = nodeImmutable(PropertyNode, "vec3", "ShadeColor");
-var shadingShift = nodeImmutable(PropertyNode, "float", "ShadingShift");
-var shadingToony = nodeImmutable(PropertyNode, "float", "ShadingToony");
-var rimLightingMix = nodeImmutable(PropertyNode, "float", "RimLightingMix");
-var rimMultiply = nodeImmutable(PropertyNode, "vec3", "RimMultiply");
-var matcap = nodeImmutable(PropertyNode, "vec3", "matcap");
-var parametricRim = nodeImmutable(PropertyNode, "vec3", "ParametricRim");
-var linearstep = Fn(({ a, b, t }) => {
-  const top = t.sub(a);
-  const bottom = b.sub(a);
-  return top.div(bottom).clamp();
-});
-var getShading = Fn(({ dotNL, shadow }) => {
-  const feather = float(1).sub(shadingToony);
-  let shading = dotNL.add(shadingShift);
-  shading = linearstep({
-    a: feather.negate(),
-    b: feather,
-    t: shading
-  });
-  shading = shading.mul(shadow);
-  return shading;
-});
-var getDiffuse = Fn(({ shading, lightColor }) => {
-  const feathered = mix(shadeColor, diffuseColor.rgb, shading);
-  const col = lightColor.mul(BRDF_Lambert({ diffuseColor: feathered }));
-  return col;
-});
-function splitShadow(lightNode, lightColor, builder) {
-  var _a;
-  const baseColorNode = lightNode == null ? undefined : lightNode.baseColorNode;
-  const shadowNode = lightNode == null ? undefined : lightNode.shadowNode;
-  if (lightNode == null || baseColorNode == null || shadowNode == null || lightNode.colorNode === baseColorNode || builder.context.getShadow) {
-    return { lightColor, shadow: float(1) };
-  }
-  const savedColorNode = lightNode.colorNode;
-  let unshadowedLightColor;
-  try {
-    lightNode.colorNode = baseColorNode;
-    unshadowedLightColor = (_a = lightNode.setupDirect(builder)) == null ? undefined : _a.lightColor;
-  } finally {
-    lightNode.colorNode = savedColorNode;
-  }
-  if (unshadowedLightColor == null) {
-    return { lightColor, shadow: float(1) };
-  }
-  return {
-    lightColor: unshadowedLightColor,
-    shadow: shadowNode
-  };
-}
-var MToonLightingModel = class extends LightingModel {
-  constructor() {
-    super();
-  }
-  direct({ lightDirection, lightColor: shadowedLightColor, lightNode, reflectedLight }, builder) {
-    const dotNL = normalViewCompat.dot(lightDirection).clamp(-1, 1);
-    const { lightColor, shadow } = splitShadow(lightNode, shadowedLightColor, builder);
-    const shading = getShading({
-      dotNL,
-      shadow
-    });
-    reflectedLight.directDiffuse.addAssign(getDiffuse({
-      shading,
-      lightColor
-    }));
-    reflectedLight.directSpecular.addAssign(parametricRim.add(matcap).mul(rimMultiply).mul(mix(vec3(0), BRDF_Lambert({ diffuseColor: lightColor }), rimLightingMix)));
-  }
-  indirect(builder) {
-    this.indirectDiffuse(builder);
-    this.indirectSpecular(builder);
-  }
-  indirectDiffuse(builder) {
-    const context = builder.context;
-    const { irradiance, reflectedLight } = context;
-    reflectedLight.indirectDiffuse.addAssign(irradiance.mul(BRDF_Lambert({ diffuseColor: diffuseColor.rgb })));
-  }
-  indirectSpecular(builder) {
-    const context = builder.context;
-    const { irradiance, reflectedLight } = context;
-    reflectedLight.indirectSpecular.addAssign(parametricRim.add(matcap).mul(rimMultiply).mul(mix(vec3(1), BRDF_Lambert({ diffuseColor: irradiance }), rimLightingMix)));
-  }
-};
-var MToonMaterialOutlineWidthMode2 = {
-  None: "none",
-  WorldCoordinates: "worldCoordinates",
-  ScreenCoordinates: "screenCoordinates"
-};
-var mtoonParametricRim = Fn(({
-  parametricRimLift,
-  parametricRimFresnelPower,
-  parametricRimColor
-}) => {
-  const viewDir = positionView.normalize();
-  const dotNV = normalViewCompat.dot(viewDir.negate());
-  const rim = float(1).sub(dotNV).add(parametricRimLift).clamp().pow(parametricRimFresnelPower);
-  return rim.mul(parametricRimColor);
-});
-var MToonNodeMaterial = class extends NodeMaterial {
-  customProgramCacheKey() {
-    let cacheKey = super.customProgramCacheKey();
-    cacheKey += `isOutline:${this.isOutline},`;
-    return cacheKey;
-  }
-  get isMToonNodeMaterial() {
-    return true;
-  }
-  constructor(parameters = {}) {
-    super();
-    if (parameters.transparentWithZWrite) {
-      parameters.depthWrite = true;
-    }
-    delete parameters.transparentWithZWrite;
-    delete parameters.giEqualizationFactor;
-    delete parameters.v0CompatShade;
-    delete parameters.debugMode;
-    this.emissiveNode = null;
-    this.lights = true;
-    this.color = new Color(1, 1, 1);
-    this.map = null;
-    this.emissive = new Color(0, 0, 0);
-    this.emissiveIntensity = 1;
-    this.emissiveMap = null;
-    this.normalMap = null;
-    this.normalScale = new Vector2(1, 1);
-    this.shadeColorFactor = new Color(0, 0, 0);
-    this.shadeMultiplyTexture = null;
-    this.shadingShiftFactor = 0;
-    this.shadingShiftTexture = null;
-    this.shadingShiftTextureScale = 1;
-    this.shadingToonyFactor = 0.9;
-    this.rimLightingMixFactor = 1;
-    this.rimMultiplyTexture = null;
-    this.matcapFactor = new Color(1, 1, 1);
-    this.matcapTexture = null;
-    this.parametricRimColorFactor = new Color(0, 0, 0);
-    this.parametricRimLiftFactor = 0;
-    this.parametricRimFresnelPowerFactor = 5;
-    this.outlineWidthMode = MToonMaterialOutlineWidthMode2.None;
-    this.outlineWidthMultiplyTexture = null;
-    this.outlineWidthFactor = 0;
-    this.outlineColorFactor = new Color(0, 0, 0);
-    this.outlineLightingMixFactor = 1;
-    this.uvAnimationScrollXSpeedFactor = 0;
-    this.uvAnimationScrollYSpeedFactor = 0;
-    this.uvAnimationRotationSpeedFactor = 0;
-    this.uvAnimationMaskTexture = null;
-    this.shadeColorNode = null;
-    this.shadingShiftNode = null;
-    this.shadingToonyNode = null;
-    this.rimLightingMixNode = null;
-    this.rimMultiplyNode = null;
-    this.matcapNode = null;
-    this.parametricRimColorNode = null;
-    this.parametricRimLiftNode = null;
-    this.parametricRimFresnelPowerNode = null;
-    this.uvAnimationScrollXOffset = 0;
-    this.uvAnimationScrollYOffset = 0;
-    this.uvAnimationRotationPhase = 0;
-    this.isOutline = false;
-    this._animatedUVNode = null;
-    this.setValues(parameters);
-  }
-  setupLightingModel() {
-    return new MToonLightingModel;
-  }
-  setup(builder) {
-    var _a;
-    this._animatedUVNode = new MToonAnimatedUVNode((_a = this.uvAnimationMaskTexture && this.uvAnimationMaskTexture.isTexture === true) != null ? _a : false);
-    super.setup(builder);
-  }
-  setupDiffuseColor(builder) {
-    let tempColorNode = null;
-    if (this.colorNode == null) {
-      tempColorNode = vec4(refColor.rgb, 1);
-      if (this.map && this.map.isTexture === true) {
-        const map = refMap.context({ getUV: () => this._animatedUVNode });
-        tempColorNode = tempColorNode.mul(map);
-      }
-      this.colorNode = tempColorNode;
-    }
-    if (this.vertexColors === true && builder.geometry.hasAttribute("color")) {
-      console.warn("MToonNodeMaterial: MToon ignores vertex colors. Consider using a model without vertex colors instead.");
-      this.vertexColors = false;
-    }
-    super.setupDiffuseColor(builder);
-    if (parseInt(REVISION, 10) < 166) {
-      if (this.transparent === false && this.blending === NormalBlending && this.alphaToCoverage === false) {
-        diffuseColor.a.assign(1);
-      }
-    }
-    if (this.colorNode === tempColorNode) {
-      this.colorNode = null;
-    }
-  }
-  setupVariants() {
-    shadeColor.assign(this._setupShadeColorNode());
-    shadingShift.assign(this._setupShadingShiftNode());
-    shadingToony.assign(this._setupShadingToonyNode());
-    rimLightingMix.assign(this._setupRimLightingMixNode());
-    rimMultiply.assign(this._setupRimMultiplyNode());
-    matcap.assign(this._setupMatcapNode());
-    parametricRim.assign(this._setupParametricRimNode());
-  }
-  setupNormal(builder) {
-    const tempNormalNode = this.normalNode;
-    if (this.normalNode == null) {
-      this.normalNode = materialNormal;
-      if (this.normalMap && this.normalMap.isTexture === true) {
-        const map = refNormalMap.context({ getUV: () => this._animatedUVNode });
-        this.normalNode = normalMap(map, refNormalScale);
-      }
-      if (this.isOutline) {
-        this.normalNode = this.normalNode.negate();
-      }
-    }
-    const ret = this.normalNode;
-    this.normalNode = tempNormalNode;
-    return ret;
-  }
-  setupLighting(builder) {
-    let tempEmissiveNode = null;
-    if (this.emissiveNode == null) {
-      tempEmissiveNode = refEmissive.rgb.mul(refEmissiveIntensity);
-      if (this.emissiveMap && this.emissiveMap.isTexture === true) {
-        const map = refEmissiveMap.context({ getUV: () => this._animatedUVNode });
-        tempEmissiveNode = tempEmissiveNode.mul(map.rgb);
-      }
-      this.emissiveNode = tempEmissiveNode;
-    }
-    const ret = super.setupLighting(builder);
-    if (this.emissiveNode === tempEmissiveNode) {
-      this.emissiveNode = null;
-    }
-    return ret;
-  }
-  setupOutput(builder, outputNode) {
-    if (this.isOutline && this.outlineWidthMode !== MToonMaterialOutlineWidthMode2.None) {
-      outputNode = vec4(mix(refOutlineColorFactor, outputNode.xyz.mul(refOutlineColorFactor), refOutlineLightingMixFactor), outputNode.w);
-    }
-    return super.setupOutput(builder, outputNode);
-  }
-  setupPosition(builder) {
-    var _a, _b;
-    const tempPositionNode = this.positionNode;
-    if (this.isOutline && this.outlineWidthMode !== MToonMaterialOutlineWidthMode2.None) {
-      (_a = this.positionNode) != null || (this.positionNode = positionLocal);
-      const normalLocalNormalized = normalLocal.normalize();
-      let width = refOutlineWidthFactor;
-      if (this.outlineWidthMultiplyTexture && this.outlineWidthMultiplyTexture.isTexture === true) {
-        const map = refOutlineWidthMultiplyTexture.context({ getUV: () => this._animatedUVNode });
-        width = width.mul(map.g);
-      }
-      const worldNormalLength = length(modelNormalMatrix.mul(normalLocalNormalized));
-      const outlineOffset = width.mul(worldNormalLength).mul(normalLocalNormalized);
-      if (this.outlineWidthMode === MToonMaterialOutlineWidthMode2.WorldCoordinates) {
-        this.positionNode = this.positionNode.add(outlineOffset);
-      } else if (this.outlineWidthMode === MToonMaterialOutlineWidthMode2.ScreenCoordinates) {
-        const clipScale = cameraProjectionMatrix.element(1).y;
-        const tempPositionView = modelViewMatrix.mul(positionLocal);
-        this.positionNode = this.positionNode.add(outlineOffset.div(clipScale).mul(tempPositionView.z.negate()));
-      }
-      (_b = this.positionNode) != null || (this.positionNode = positionLocal);
-    }
-    const ret = super.setupPosition(builder);
-    ret.z.add(ret.w.mul(0.000001));
-    this.positionNode = tempPositionNode;
-    return ret;
-  }
-  copy(source) {
-    var _a, _b, _c, _d, _e, _f, _g, _h, _i, _j, _k, _l, _m, _n, _o, _p, _q, _r, _s;
-    this.color.copy(source.color);
-    this.map = (_a = source.map) != null ? _a : null;
-    this.emissive.copy(source.emissive);
-    this.emissiveIntensity = source.emissiveIntensity;
-    this.emissiveMap = (_b = source.emissiveMap) != null ? _b : null;
-    this.normalMap = (_c = source.normalMap) != null ? _c : null;
-    this.normalScale.copy(source.normalScale);
-    this.shadeColorFactor.copy(source.shadeColorFactor);
-    this.shadeMultiplyTexture = (_d = source.shadeMultiplyTexture) != null ? _d : null;
-    this.shadingShiftFactor = source.shadingShiftFactor;
-    this.shadingShiftTexture = (_e = source.shadingShiftTexture) != null ? _e : null;
-    this.shadingShiftTextureScale = source.shadingShiftTextureScale;
-    this.shadingToonyFactor = source.shadingToonyFactor;
-    this.rimLightingMixFactor = source.rimLightingMixFactor;
-    this.rimMultiplyTexture = (_f = source.rimMultiplyTexture) != null ? _f : null;
-    this.matcapFactor.copy(source.matcapFactor);
-    this.matcapTexture = (_g = source.matcapTexture) != null ? _g : null;
-    this.parametricRimColorFactor.copy(source.parametricRimColorFactor);
-    this.parametricRimLiftFactor = source.parametricRimLiftFactor;
-    this.parametricRimFresnelPowerFactor = source.parametricRimFresnelPowerFactor;
-    this.outlineWidthMode = source.outlineWidthMode;
-    this.outlineWidthMultiplyTexture = (_h = source.outlineWidthMultiplyTexture) != null ? _h : null;
-    this.outlineWidthFactor = source.outlineWidthFactor;
-    this.outlineColorFactor.copy(source.outlineColorFactor);
-    this.outlineLightingMixFactor = source.outlineLightingMixFactor;
-    this.uvAnimationScrollXSpeedFactor = source.uvAnimationScrollXSpeedFactor;
-    this.uvAnimationScrollYSpeedFactor = source.uvAnimationScrollYSpeedFactor;
-    this.uvAnimationRotationSpeedFactor = source.uvAnimationRotationSpeedFactor;
-    this.uvAnimationMaskTexture = (_i = source.uvAnimationMaskTexture) != null ? _i : null;
-    this.shadeColorNode = (_j = source.shadeColorNode) != null ? _j : null;
-    this.shadingShiftNode = (_k = source.shadingShiftNode) != null ? _k : null;
-    this.shadingToonyNode = (_l = source.shadingToonyNode) != null ? _l : null;
-    this.rimLightingMixNode = (_m = source.rimLightingMixNode) != null ? _m : null;
-    this.rimMultiplyNode = (_n = source.rimMultiplyNode) != null ? _n : null;
-    this.matcapNode = (_o = source.matcapNode) != null ? _o : null;
-    this.parametricRimColorNode = (_p = source.parametricRimColorNode) != null ? _p : null;
-    this.parametricRimLiftNode = (_q = source.parametricRimLiftNode) != null ? _q : null;
-    this.parametricRimFresnelPowerNode = (_r = source.parametricRimFresnelPowerNode) != null ? _r : null;
-    this.isOutline = (_s = source.isOutline) != null ? _s : null;
-    return super.copy(source);
-  }
-  update(delta) {
-    this.uvAnimationScrollXOffset += delta * this.uvAnimationScrollXSpeedFactor;
-    this.uvAnimationScrollYOffset += delta * this.uvAnimationScrollYSpeedFactor;
-    this.uvAnimationRotationPhase += delta * this.uvAnimationRotationSpeedFactor;
-  }
-  _setupShadeColorNode() {
-    if (this.shadeColorNode != null) {
-      return this.shadeColorNode.rgb;
-    }
-    let shadeColorNode = refShadeColorFactor.rgb;
-    if (this.shadeMultiplyTexture && this.shadeMultiplyTexture.isTexture === true) {
-      const map = refShadeMultiplyTexture.context({ getUV: () => this._animatedUVNode });
-      shadeColorNode = shadeColorNode.mul(map.rgb);
-    }
-    return shadeColorNode;
-  }
-  _setupShadingShiftNode() {
-    if (this.shadingShiftNode != null) {
-      return float(this.shadingShiftNode);
-    }
-    let shadingShiftNode = refShadingShiftFactor;
-    if (this.shadingShiftTexture && this.shadingShiftTexture.isTexture === true) {
-      const map = refShadingShiftTexture.context({ getUV: () => this._animatedUVNode });
-      shadingShiftNode = shadingShiftNode.add(map.r.mul(refShadingShiftTextureScale));
-    }
-    return shadingShiftNode;
-  }
-  _setupShadingToonyNode() {
-    if (this.shadingToonyNode != null) {
-      return float(this.shadingToonyNode);
-    }
-    return refShadingToonyFactor;
-  }
-  _setupRimLightingMixNode() {
-    if (this.rimLightingMixNode != null) {
-      return float(this.rimLightingMixNode);
-    }
-    return refRimLightingMixFactor;
-  }
-  _setupRimMultiplyNode() {
-    if (this.rimMultiplyNode != null) {
-      return this.rimMultiplyNode.rgb;
-    }
-    if (this.rimMultiplyTexture && this.rimMultiplyTexture.isTexture === true) {
-      const map = refRimMultiplyTexture.context({ getUV: () => this._animatedUVNode });
-      return map.rgb;
-    }
-    return vec3(1);
-  }
-  _setupMatcapNode() {
-    if (this.matcapNode != null) {
-      return this.matcapNode.rgb;
-    }
-    if (this.matcapTexture && this.matcapTexture.isTexture === true) {
-      const map = refMatcapTexture.context({
-        getUV: () => matcapUV.mul(vec2(1, -1)).add(vec2(0, 1))
-      });
-      return map.rgb.mul(refMatcapFactor.rgb);
-    }
-    return vec3(0);
-  }
-  _setupParametricRimNode() {
-    const parametricRimColor = this.parametricRimColorNode != null ? this.parametricRimColorNode.rgb : refParametricRimColorFactor.rgb;
-    const parametricRimLift = this.parametricRimLiftNode != null ? float(this.parametricRimLiftNode) : refParametricRimLiftFactor;
-    const parametricRimFresnelPower = this.parametricRimFresnelPowerNode != null ? float(this.parametricRimFresnelPowerNode) : refParametricRimFresnelPowerFactor;
-    return mtoonParametricRim({
-      parametricRimLift,
-      parametricRimFresnelPower,
-      parametricRimColor
-    });
-  }
-};
-/*!
- * @pixiv/three-vrm-materials-mtoon v3.7.0
- * MToon (toon material) module for @pixiv/three-vrm
- *
- * Copyright (c) 2019-2026 pixiv Inc.
- * @pixiv/three-vrm-materials-mtoon is distributed under MIT License
- * https://github.com/pixiv/three-vrm/blob/release/LICENSE
- */
-
-// plugins/companions/src/stage/breathing.ts
-var SECONDS = 3.8;
-var CHEST = 0.025;
-var SHOULDERS = 0.05;
-var LEFT = new Vector3(1, 0, 0);
-var AHEAD2 = new Vector3(0, 0, 1);
-function breathe(overlay, time) {
-  const phase = time / SECONDS * 2 * Math.PI;
-  const breath = Math.sin(phase + 0.4 * Math.sin(phase));
-  overlay.turn("chest", LEFT, -CHEST * breath);
-  overlay.turn("neck", LEFT, CHEST * breath);
-  overlay.turn("leftShoulder", AHEAD2, SHOULDERS * breath);
-  overlay.turn("leftUpperArm", AHEAD2, -SHOULDERS * breath);
-  overlay.turn("rightShoulder", AHEAD2, -SHOULDERS * breath);
-  overlay.turn("rightUpperArm", AHEAD2, SHOULDERS * breath);
-}
-
-// plugins/companions/src/stage/blink.ts
-var FALL = 0.06;
-var SHUT = 0.04;
-var RISE = 0.12;
-var BLINK = FALL + SHUT + RISE;
-var SHORTEST_GAP = 1.2;
-var LONGEST_GAP = 6.5;
-function lids(time) {
-  if (time < FALL)
-    return Math.max(time / FALL, 0);
-  if (time < FALL + SHUT)
-    return 1;
-  return Math.max(1 - (time - FALL - SHUT) / RISE, 0);
-}
-function createBlink(random) {
-  const gap = () => SHORTEST_GAP + random() ** 2 * (LONGEST_GAP - SHORTEST_GAP);
-  let time = -gap();
-  return (delta) => {
-    time += delta;
-    if (time >= BLINK)
-      time = -gap();
-    return lids(time);
-  };
-}
-
-// plugins/companions/src/speech/lip-sync.ts
-var VOWELS = ["aa", "ih", "ou", "ee", "oh"];
-var CLOSED = { aa: 0, ih: 0, ou: 0, ee: 0, oh: 0 };
-var FORMANTS = {
-  aa: [850, 1200],
-  ih: [400, 2000],
-  ou: [350, 800],
-  ee: [300, 2300],
-  oh: [500, 900]
-};
-var FIRST_FORMANT = [200, 1100];
-var SECOND_FORMANT = [900, 3000];
-var QUIET = -50;
-var LOUD = -12;
-var OPENING = 0.03;
-var CLOSING = 0.08;
-function openness(samples) {
-  let power = 0;
-  for (const sample of samples)
-    power += sample ** 2;
-  const loudness = 10 * Math.log10(power / samples.length);
-  const part = Math.min(Math.max((loudness - QUIET) / (LOUD - QUIET), 0), 1);
-  return part ** 2 * (3 - 2 * part);
-}
-function loudest({ levels, sampleRate }, [lowest, highest]) {
-  const step = sampleRate / 2 / levels.length;
-  let best = Number.NEGATIVE_INFINITY;
-  let frequency = lowest;
-  for (let index = Math.round(lowest / step);index <= highest / step; index += 1) {
-    let level = 0;
-    for (const near of levels.subarray(index - 2, index + 3))
-      level += near;
-    if (level > best) {
-      best = level;
-      frequency = index * step;
-    }
-  }
-  return frequency;
-}
-function likeness(sound) {
-  const first = loudest(sound, FIRST_FORMANT);
-  const second = loudest(sound, SECOND_FORMANT);
-  const closeness = VOWELS.map((vowel) => {
-    const [itsFirst, itsSecond] = FORMANTS[vowel];
-    const distance = Math.log(first / itsFirst) ** 2 + Math.log(second / itsSecond) ** 2;
-    return (distance + 0.001) ** -2;
-  });
-  const total = closeness.reduce((sum, share) => sum + share, 0);
-  const [aa = 0, ih = 0, ou = 0, ee = 0, oh = 0] = closeness.map((share) => share / total);
-  return { aa, ih, ou, ee, oh };
-}
-function createLipSync() {
-  let shape = CLOSED;
-  return (delta, heard) => {
-    const open = heard === undefined ? 0 : openness(heard.samples);
-    const target = heard === undefined || open === 0 ? CLOSED : likeness(heard);
-    const towards = (vowel) => {
-      const change = target[vowel] * open - shape[vowel];
-      return shape[vowel] + change * (1 - Math.exp(-delta / (change > 0 ? OPENING : CLOSING)));
-    };
-    shape = {
-      aa: towards("aa"),
-      ih: towards("ih"),
-      ou: towards("ou"),
-      ee: towards("ee"),
-      oh: towards("oh")
-    };
-    return shape;
-  };
-}
-
-// plugins/companions/src/stage/mouth.ts
-function createMouth({ expressionManager }) {
-  const lipSync = createLipSync();
-  return (delta, heard) => {
-    const shape = lipSync(delta, heard);
-    for (const vowel of VOWELS)
-      expressionManager?.setValue(vowel, shape[vowel]);
-  };
-}
-
-// plugins/companions/src/stage/face.ts
-function createFace(vrm, random) {
-  const blink = createBlink(random);
-  const mouth = createMouth(vrm);
-  return (delta, heard) => {
-    vrm.expressionManager?.setValue("blink", blink(delta));
-    mouth(delta, heard);
-    vrm.expressionManager?.update();
-  };
-}
-
-// plugins/companions/src/stage/overlay.ts
-function bodyAxes(vrm) {
-  return vrm.scene.quaternion.clone().invert();
-}
-function createOverlay(vrm) {
-  const { humanoid } = vrm;
-  const axes = bodyAxes(vrm);
-  const hips = humanoid.getNormalizedBoneNode("hips");
-  const turned = new Map;
-  let hipsPlace;
-  const turnBone = (bone, axis, radians) => {
-    if (!turned.has(bone))
-      turned.set(bone, bone.quaternion.clone());
-    bone.quaternion.premultiply(new Quaternion().setFromAxisAngle(axis, radians));
-  };
-  return {
-    turn: (name, axis, radians) => {
-      const bone = humanoid.getNormalizedBoneNode(name);
-      if (bone)
-        turnBone(bone, axis.clone().applyQuaternion(axes), radians);
-    },
-    turnInWorld: (name, axis, radians) => {
-      const bone = humanoid.getNormalizedBoneNode(name);
-      if (!bone?.parent)
-        return;
-      const fromWorld = bone.parent.getWorldQuaternion(new Quaternion).invert();
-      turnBone(bone, axis.clone().applyQuaternion(fromWorld), radians);
-    },
-    shiftHips: (by) => {
-      if (!hips)
-        return;
-      hipsPlace ??= hips.position.clone();
-      hips.position.add(by.clone().applyQuaternion(hips.quaternion));
-    },
-    clear: () => {
-      for (const [bone, turn] of turned)
-        bone.quaternion.copy(turn);
-      turned.clear();
-      if (hipsPlace)
-        hips?.position.copy(hipsPlace);
-      hipsPlace = undefined;
-    }
-  };
-}
-
-// plugins/companions/src/stage/gaze.ts
-var HEAD_SHARE = 0.4;
-var MOST_TURN = 0.35;
-var NECK_SHARE = 0.4;
-var FOLLOW = 5;
-function createGaze(vrm, overlay) {
-  const { humanoid, lookAt } = vrm;
-  const ahead = new Vector3(0, 0, 1).applyQuaternion(bodyAxes(vrm));
-  let aim;
-  return {
-    turnHead: (delta, watcher) => {
-      aim ??= watcher.clone();
-      aim.lerp(watcher, 1 - Math.exp(-FOLLOW * delta));
-      const head = humanoid.getNormalizedBoneNode("head");
-      if (!head)
-        return;
-      const facing = ahead.clone().applyQuaternion(head.getWorldQuaternion(new Quaternion));
-      const wanted = aim.clone().sub(head.getWorldPosition(new Vector3));
-      const turn = Math.min(facing.angleTo(wanted) * HEAD_SHARE, MOST_TURN);
-      const axis = facing.cross(wanted).normalize();
-      const neckTurn = humanoid.getNormalizedBoneNode("neck") ? turn * NECK_SHARE : 0;
-      overlay.turnInWorld("neck", axis, neckTurn);
-      overlay.turnInWorld("head", axis, turn - neckTurn);
-    },
-    aimEyes: () => {
-      if (!lookAt || !aim)
-        return;
-      humanoid.getRawBoneNode("head")?.updateWorldMatrix(true, false);
-      lookAt.lookAt(aim);
-    }
-  };
-}
-
-// plugins/companions/src/stage/spring-tuning.ts
-var SPRING_STEP = 1 / 60;
-var SOFT = 8;
-var KEPT = 0.25;
-var DAMPING = 0.4;
-var LEAST_GRAVITY = 0.15;
-function soften(spring, length) {
-  const pull = spring.stiffness + spring.gravityPower;
-  const quickness = Math.sqrt(pull / (length * SPRING_STEP));
-  if (!(length > 0) || quickness <= SOFT)
-    return spring;
-  const slowed = SOFT * (quickness / SOFT) ** KEPT;
-  const stiffness = spring.stiffness * (slowed / quickness) ** 2;
-  const gravity = spring.gravityPower * (slowed / quickness) ** 2;
-  const decay = Math.exp(-2 * DAMPING * slowed * SPRING_STEP);
-  return {
-    stiffness,
-    gravityPower: Math.max(gravity, stiffness * LEAST_GRAVITY),
-    dragForce: 1 - decay * (1 + (slowed * SPRING_STEP) ** 2)
-  };
-}
-
-// plugins/companions/src/stage/wind.ts
-var FORCE = 0.1;
-var LAG_ACROSS = 1.6;
-var LAG_DOWN = 0.9;
-var breeze = (time, place) => {
-  const local = time - place.x * LAG_ACROSS + place.y * LAG_DOWN;
-  const gust = 0.5 + 0.5 * Math.sin(local * 0.9 + 1.3 * Math.sin(local * 0.37));
-  const flutter = 0.3 * Math.sin(local * 4.3 + Math.sin(local * 1.7));
-  const heading = 0.5 + 0.5 * Math.sin(local * 0.23);
-  const force = FORCE * (0.2 + gust * (0.8 + flutter));
-  return new Vector3(Math.cos(heading), 0, -Math.sin(heading)).multiplyScalar(force);
-};
-
-// plugins/companions/src/stage/secondary-motion.ts
-var LONGEST_CATCH_UP = 0.1;
-var FLESH = /breast|bust|oppai|mune|胸|乳/iu;
-function tune(joint) {
-  const root = joint.bone.getWorldPosition(new Vector3);
-  const tip = joint.bone.localToWorld(joint.initialLocalChildPosition.clone());
-  Object.assign(joint.settings, soften(joint.settings, root.distanceTo(tip)));
-}
-function exposed(joint) {
-  const { gravityDir, gravityPower, stiffness } = joint.settings;
-  return {
-    joint,
-    gravity: gravityDir.clone().multiplyScalar(gravityPower),
-    pull: stiffness + gravityPower
-  };
-}
-function blow({ joint, gravity, pull }, time, wind) {
-  const place = joint.bone.getWorldPosition(new Vector3);
-  joint.settings.gravityDir.copy(gravity).addScaledVector(wind(time, place), pull);
-  joint.settings.gravityPower = 1;
-}
-function createSecondaryMotion(vrm, wind = breeze) {
-  const { scene, springBoneManager: springs } = vrm;
-  if (!springs)
-    return { update: () => {} };
-  scene.updateWorldMatrix(true, true);
-  const loose = [...springs.joints].filter(({ bone }) => !FLESH.test(bone.name));
-  for (const joint of loose)
-    tune(joint);
-  const blown = loose.map((joint) => exposed(joint));
-  let shown;
-  let time = 0;
-  let owed = 0;
-  const seat = () => {
-    scene.updateWorldMatrix(true, true);
-    springs.reset();
-    return [...springs.joints].map(({ bone }) => ({
-      bone,
-      before: bone.quaternion.clone(),
-      after: bone.quaternion.clone()
-    }));
-  };
-  const step = (bones) => {
-    for (const { bone, after } of bones) {
-      bone.quaternion.copy(after);
-      bone.updateMatrix();
-    }
-    scene.updateWorldMatrix(true, true);
-    for (const each of blown)
-      blow(each, time, wind);
-    springs.update(SPRING_STEP);
-    time += SPRING_STEP;
-    for (const { bone, before, after } of bones) {
-      before.copy(after);
-      after.copy(bone.quaternion);
-    }
-  };
-  return {
-    update: (delta) => {
-      shown ??= seat();
-      owed += Math.min(delta, LONGEST_CATCH_UP);
-      for (;owed >= SPRING_STEP; owed -= SPRING_STEP)
-        step(shown);
-      for (const { bone, before, after } of shown) {
-        bone.quaternion.slerpQuaternions(before, after, owed / SPRING_STEP);
-        bone.updateMatrix();
-      }
-    }
-  };
-}
-
-// plugins/companions/src/stage/sway.ts
-var SIDEWAYS = 0.016;
-var TO_AND_FRO = 0.006;
-var BALANCE = 0.6;
-var LEFT2 = new Vector3(1, 0, 0);
-var AHEAD3 = new Vector3(0, 0, 1);
-function drift(time, seconds) {
-  const phase = time / seconds * 2 * Math.PI;
-  return 0.65 * Math.sin(phase) + 0.35 * Math.sin(phase * 0.618 + 1);
-}
-function sway(vrm, overlay, time) {
-  const hips = vrm.humanoid.getNormalizedBoneNode("hips");
-  const leg = vrm.humanoid.getNormalizedBoneNode("leftUpperLeg");
-  const foot = vrm.humanoid.getNormalizedBoneNode("leftFoot");
-  if (!hips || !leg || !foot)
-    return;
-  const reach = () => hips.worldToLocal(foot.getWorldPosition(new Vector3));
-  const planted = reach();
-  for (const [axis, lean] of [
-    [AHEAD3, SIDEWAYS * drift(time, 8.3)],
-    [LEFT2, TO_AND_FRO * drift(time, 6.1)]
-  ]) {
-    for (const name of ["leftUpperLeg", "rightUpperLeg"])
-      overlay.turn(name, axis, lean);
-    for (const name of ["leftFoot", "rightFoot"])
-      overlay.turn(name, axis, -lean);
-    overlay.turn("spine", axis, -lean * BALANCE);
-  }
-  overlay.shiftHips(planted.sub(reach()));
-}
-
-// plugins/companions/src/stage/vitals.ts
-function createVitals(vrm, random = Math.random) {
-  const { humanoid, lookAt, materials, nodeConstraintManager } = vrm;
-  const overlay = createOverlay(vrm);
-  const gaze = createGaze(vrm, overlay);
-  const face = createFace(vrm, random);
-  const secondaryMotion = createSecondaryMotion(vrm);
-  let time = 0;
-  return {
-    update: (delta, watcher, heard) => {
-      time += delta;
-      sway(vrm, overlay, time);
-      breathe(overlay, time);
-      if (watcher)
-        gaze.turnHead(delta, watcher);
-      humanoid.update();
-      overlay.clear();
-      gaze.aimEyes();
-      lookAt?.update(delta);
-      face(delta, heard);
-      nodeConstraintManager?.update();
-      for (const material of materials ?? []) {
-        if (material instanceof MToonNodeMaterial)
-          material.update(delta);
-      }
-      secondaryMotion.update(delta);
-    }
-  };
-}
-
 // node_modules/.bun/@pixiv+three-vrm-animation@3.7.0+6c0c0a5bad5ec5f5/node_modules/@pixiv/three-vrm-animation/lib/three-vrm-animation.module.js
 /*!
  * @pixiv/three-vrm-animation v3.7.0
@@ -69641,6 +69105,463 @@ var VRMAnimationLoaderPlugin = class {
  *
  * Copyright (c) 2019-2026 pixiv Inc.
  * @pixiv/three-vrm-core is distributed under MIT License
+ * https://github.com/pixiv/three-vrm/blob/release/LICENSE
+ */
+// node_modules/.bun/@pixiv+three-vrm@3.7.0+6c0c0a5bad5ec5f5/node_modules/@pixiv/three-vrm/lib/nodes/index.module.js
+/*!
+ * @pixiv/three-vrm v3.7.0
+ * VRM file loader for three.js.
+ *
+ * Copyright (c) 2019-2026 pixiv Inc.
+ * @pixiv/three-vrm is distributed under MIT License
+ * https://github.com/pixiv/three-vrm/blob/release/LICENSE
+ */
+var threeRevision = parseInt(REVISION, 10);
+if (threeRevision < 174) {
+  console.warn(`MToonNodeMaterial requires Three.js r174 or higher (You are using r${threeRevision}). This would not work correctly.`);
+}
+var refColor = materialReference("color", "color");
+var refMap = materialReference("map", "texture");
+var refNormalMap = materialReference("normalMap", "texture");
+var refNormalScale = materialReference("normalScale", "vec2");
+var refEmissive = materialReference("emissive", "color");
+var refEmissiveIntensity = materialReference("emissiveIntensity", "float");
+var refEmissiveMap = materialReference("emissiveMap", "texture");
+var refShadeColorFactor = materialReference("shadeColorFactor", "color");
+var refShadeMultiplyTexture = materialReference("shadeMultiplyTexture", "texture");
+var refShadingShiftFactor = materialReference("shadingShiftFactor", "float");
+var refShadingShiftTexture = materialReference("shadingShiftTexture", "texture");
+var refShadingShiftTextureScale = materialReference("shadingShiftTextureScale", "float");
+var refShadingToonyFactor = materialReference("shadingToonyFactor", "float");
+var refRimLightingMixFactor = materialReference("rimLightingMixFactor", "float");
+var refRimMultiplyTexture = materialReference("rimMultiplyTexture", "texture");
+var refMatcapFactor = materialReference("matcapFactor", "color");
+var refMatcapTexture = materialReference("matcapTexture", "texture");
+var refParametricRimColorFactor = materialReference("parametricRimColorFactor", "color");
+var refParametricRimLiftFactor = materialReference("parametricRimLiftFactor", "float");
+var refParametricRimFresnelPowerFactor = materialReference("parametricRimFresnelPowerFactor", "float");
+var refOutlineWidthMultiplyTexture = materialReference("outlineWidthMultiplyTexture", "texture");
+var refOutlineWidthFactor = materialReference("outlineWidthFactor", "float");
+var refOutlineColorFactor = materialReference("outlineColorFactor", "color");
+var refOutlineLightingMixFactor = materialReference("outlineLightingMixFactor", "float");
+var refUVAnimationMaskTexture = materialReference("uvAnimationMaskTexture", "texture");
+var refUVAnimationScrollXOffset = materialReference("uvAnimationScrollXOffset", "float");
+var refUVAnimationScrollYOffset = materialReference("uvAnimationScrollYOffset", "float");
+var refUVAnimationRotationPhase = materialReference("uvAnimationRotationPhase", "float");
+var MToonAnimatedUVNode = class extends TempNode {
+  constructor(hasMaskTexture) {
+    super("vec2");
+    this.hasMaskTexture = hasMaskTexture;
+  }
+  setup() {
+    let uvAnimationMask = float(1);
+    if (this.hasMaskTexture) {
+      uvAnimationMask = vec4(refUVAnimationMaskTexture).context({ getUV: () => uv$1() }).b;
+    }
+    let animatedUv = uv$1();
+    const phase = refUVAnimationRotationPhase.mul(uvAnimationMask);
+    const c = cos(phase);
+    const s = sin(phase);
+    animatedUv = animatedUv.sub(vec2(0.5, 0.5));
+    animatedUv = animatedUv.mul(mat2(c, s, s.negate(), c));
+    animatedUv = animatedUv.add(vec2(0.5, 0.5));
+    const scroll = vec2(refUVAnimationScrollXOffset, refUVAnimationScrollYOffset).mul(uvAnimationMask);
+    animatedUv = animatedUv.add(scroll);
+    return animatedUv;
+  }
+};
+var normalViewExport = parseInt(REVISION, 10) >= 178 ? "normalView" : "transformedNormalView";
+var normalViewCompat = exports_three_tsl[normalViewExport];
+var shadeColor = nodeImmutable(PropertyNode, "vec3", "ShadeColor");
+var shadingShift = nodeImmutable(PropertyNode, "float", "ShadingShift");
+var shadingToony = nodeImmutable(PropertyNode, "float", "ShadingToony");
+var rimLightingMix = nodeImmutable(PropertyNode, "float", "RimLightingMix");
+var rimMultiply = nodeImmutable(PropertyNode, "vec3", "RimMultiply");
+var matcap = nodeImmutable(PropertyNode, "vec3", "matcap");
+var parametricRim = nodeImmutable(PropertyNode, "vec3", "ParametricRim");
+var linearstep = Fn(({ a, b, t }) => {
+  const top = t.sub(a);
+  const bottom = b.sub(a);
+  return top.div(bottom).clamp();
+});
+var getShading = Fn(({ dotNL, shadow }) => {
+  const feather = float(1).sub(shadingToony);
+  let shading = dotNL.add(shadingShift);
+  shading = linearstep({
+    a: feather.negate(),
+    b: feather,
+    t: shading
+  });
+  shading = shading.mul(shadow);
+  return shading;
+});
+var getDiffuse = Fn(({ shading, lightColor }) => {
+  const feathered = mix(shadeColor, diffuseColor.rgb, shading);
+  const col = lightColor.mul(BRDF_Lambert({ diffuseColor: feathered }));
+  return col;
+});
+function splitShadow(lightNode, lightColor, builder) {
+  var _a;
+  const baseColorNode = lightNode == null ? undefined : lightNode.baseColorNode;
+  const shadowNode = lightNode == null ? undefined : lightNode.shadowNode;
+  if (lightNode == null || baseColorNode == null || shadowNode == null || lightNode.colorNode === baseColorNode || builder.context.getShadow) {
+    return { lightColor, shadow: float(1) };
+  }
+  const savedColorNode = lightNode.colorNode;
+  let unshadowedLightColor;
+  try {
+    lightNode.colorNode = baseColorNode;
+    unshadowedLightColor = (_a = lightNode.setupDirect(builder)) == null ? undefined : _a.lightColor;
+  } finally {
+    lightNode.colorNode = savedColorNode;
+  }
+  if (unshadowedLightColor == null) {
+    return { lightColor, shadow: float(1) };
+  }
+  return {
+    lightColor: unshadowedLightColor,
+    shadow: shadowNode
+  };
+}
+var MToonLightingModel = class extends LightingModel {
+  constructor() {
+    super();
+  }
+  direct({ lightDirection, lightColor: shadowedLightColor, lightNode, reflectedLight }, builder) {
+    const dotNL = normalViewCompat.dot(lightDirection).clamp(-1, 1);
+    const { lightColor, shadow } = splitShadow(lightNode, shadowedLightColor, builder);
+    const shading = getShading({
+      dotNL,
+      shadow
+    });
+    reflectedLight.directDiffuse.addAssign(getDiffuse({
+      shading,
+      lightColor
+    }));
+    reflectedLight.directSpecular.addAssign(parametricRim.add(matcap).mul(rimMultiply).mul(mix(vec3(0), BRDF_Lambert({ diffuseColor: lightColor }), rimLightingMix)));
+  }
+  indirect(builder) {
+    this.indirectDiffuse(builder);
+    this.indirectSpecular(builder);
+  }
+  indirectDiffuse(builder) {
+    const context = builder.context;
+    const { irradiance, reflectedLight } = context;
+    reflectedLight.indirectDiffuse.addAssign(irradiance.mul(BRDF_Lambert({ diffuseColor: diffuseColor.rgb })));
+  }
+  indirectSpecular(builder) {
+    const context = builder.context;
+    const { irradiance, reflectedLight } = context;
+    reflectedLight.indirectSpecular.addAssign(parametricRim.add(matcap).mul(rimMultiply).mul(mix(vec3(1), BRDF_Lambert({ diffuseColor: irradiance }), rimLightingMix)));
+  }
+};
+var MToonMaterialOutlineWidthMode2 = {
+  None: "none",
+  WorldCoordinates: "worldCoordinates",
+  ScreenCoordinates: "screenCoordinates"
+};
+var mtoonParametricRim = Fn(({
+  parametricRimLift,
+  parametricRimFresnelPower,
+  parametricRimColor
+}) => {
+  const viewDir = positionView.normalize();
+  const dotNV = normalViewCompat.dot(viewDir.negate());
+  const rim = float(1).sub(dotNV).add(parametricRimLift).clamp().pow(parametricRimFresnelPower);
+  return rim.mul(parametricRimColor);
+});
+var MToonNodeMaterial = class extends NodeMaterial {
+  customProgramCacheKey() {
+    let cacheKey = super.customProgramCacheKey();
+    cacheKey += `isOutline:${this.isOutline},`;
+    return cacheKey;
+  }
+  get isMToonNodeMaterial() {
+    return true;
+  }
+  constructor(parameters = {}) {
+    super();
+    if (parameters.transparentWithZWrite) {
+      parameters.depthWrite = true;
+    }
+    delete parameters.transparentWithZWrite;
+    delete parameters.giEqualizationFactor;
+    delete parameters.v0CompatShade;
+    delete parameters.debugMode;
+    this.emissiveNode = null;
+    this.lights = true;
+    this.color = new Color(1, 1, 1);
+    this.map = null;
+    this.emissive = new Color(0, 0, 0);
+    this.emissiveIntensity = 1;
+    this.emissiveMap = null;
+    this.normalMap = null;
+    this.normalScale = new Vector2(1, 1);
+    this.shadeColorFactor = new Color(0, 0, 0);
+    this.shadeMultiplyTexture = null;
+    this.shadingShiftFactor = 0;
+    this.shadingShiftTexture = null;
+    this.shadingShiftTextureScale = 1;
+    this.shadingToonyFactor = 0.9;
+    this.rimLightingMixFactor = 1;
+    this.rimMultiplyTexture = null;
+    this.matcapFactor = new Color(1, 1, 1);
+    this.matcapTexture = null;
+    this.parametricRimColorFactor = new Color(0, 0, 0);
+    this.parametricRimLiftFactor = 0;
+    this.parametricRimFresnelPowerFactor = 5;
+    this.outlineWidthMode = MToonMaterialOutlineWidthMode2.None;
+    this.outlineWidthMultiplyTexture = null;
+    this.outlineWidthFactor = 0;
+    this.outlineColorFactor = new Color(0, 0, 0);
+    this.outlineLightingMixFactor = 1;
+    this.uvAnimationScrollXSpeedFactor = 0;
+    this.uvAnimationScrollYSpeedFactor = 0;
+    this.uvAnimationRotationSpeedFactor = 0;
+    this.uvAnimationMaskTexture = null;
+    this.shadeColorNode = null;
+    this.shadingShiftNode = null;
+    this.shadingToonyNode = null;
+    this.rimLightingMixNode = null;
+    this.rimMultiplyNode = null;
+    this.matcapNode = null;
+    this.parametricRimColorNode = null;
+    this.parametricRimLiftNode = null;
+    this.parametricRimFresnelPowerNode = null;
+    this.uvAnimationScrollXOffset = 0;
+    this.uvAnimationScrollYOffset = 0;
+    this.uvAnimationRotationPhase = 0;
+    this.isOutline = false;
+    this._animatedUVNode = null;
+    this.setValues(parameters);
+  }
+  setupLightingModel() {
+    return new MToonLightingModel;
+  }
+  setup(builder) {
+    var _a;
+    this._animatedUVNode = new MToonAnimatedUVNode((_a = this.uvAnimationMaskTexture && this.uvAnimationMaskTexture.isTexture === true) != null ? _a : false);
+    super.setup(builder);
+  }
+  setupDiffuseColor(builder) {
+    let tempColorNode = null;
+    if (this.colorNode == null) {
+      tempColorNode = vec4(refColor.rgb, 1);
+      if (this.map && this.map.isTexture === true) {
+        const map = refMap.context({ getUV: () => this._animatedUVNode });
+        tempColorNode = tempColorNode.mul(map);
+      }
+      this.colorNode = tempColorNode;
+    }
+    if (this.vertexColors === true && builder.geometry.hasAttribute("color")) {
+      console.warn("MToonNodeMaterial: MToon ignores vertex colors. Consider using a model without vertex colors instead.");
+      this.vertexColors = false;
+    }
+    super.setupDiffuseColor(builder);
+    if (parseInt(REVISION, 10) < 166) {
+      if (this.transparent === false && this.blending === NormalBlending && this.alphaToCoverage === false) {
+        diffuseColor.a.assign(1);
+      }
+    }
+    if (this.colorNode === tempColorNode) {
+      this.colorNode = null;
+    }
+  }
+  setupVariants() {
+    shadeColor.assign(this._setupShadeColorNode());
+    shadingShift.assign(this._setupShadingShiftNode());
+    shadingToony.assign(this._setupShadingToonyNode());
+    rimLightingMix.assign(this._setupRimLightingMixNode());
+    rimMultiply.assign(this._setupRimMultiplyNode());
+    matcap.assign(this._setupMatcapNode());
+    parametricRim.assign(this._setupParametricRimNode());
+  }
+  setupNormal(builder) {
+    const tempNormalNode = this.normalNode;
+    if (this.normalNode == null) {
+      this.normalNode = materialNormal;
+      if (this.normalMap && this.normalMap.isTexture === true) {
+        const map = refNormalMap.context({ getUV: () => this._animatedUVNode });
+        this.normalNode = normalMap(map, refNormalScale);
+      }
+      if (this.isOutline) {
+        this.normalNode = this.normalNode.negate();
+      }
+    }
+    const ret = this.normalNode;
+    this.normalNode = tempNormalNode;
+    return ret;
+  }
+  setupLighting(builder) {
+    let tempEmissiveNode = null;
+    if (this.emissiveNode == null) {
+      tempEmissiveNode = refEmissive.rgb.mul(refEmissiveIntensity);
+      if (this.emissiveMap && this.emissiveMap.isTexture === true) {
+        const map = refEmissiveMap.context({ getUV: () => this._animatedUVNode });
+        tempEmissiveNode = tempEmissiveNode.mul(map.rgb);
+      }
+      this.emissiveNode = tempEmissiveNode;
+    }
+    const ret = super.setupLighting(builder);
+    if (this.emissiveNode === tempEmissiveNode) {
+      this.emissiveNode = null;
+    }
+    return ret;
+  }
+  setupOutput(builder, outputNode) {
+    if (this.isOutline && this.outlineWidthMode !== MToonMaterialOutlineWidthMode2.None) {
+      outputNode = vec4(mix(refOutlineColorFactor, outputNode.xyz.mul(refOutlineColorFactor), refOutlineLightingMixFactor), outputNode.w);
+    }
+    return super.setupOutput(builder, outputNode);
+  }
+  setupPosition(builder) {
+    var _a, _b;
+    const tempPositionNode = this.positionNode;
+    if (this.isOutline && this.outlineWidthMode !== MToonMaterialOutlineWidthMode2.None) {
+      (_a = this.positionNode) != null || (this.positionNode = positionLocal);
+      const normalLocalNormalized = normalLocal.normalize();
+      let width = refOutlineWidthFactor;
+      if (this.outlineWidthMultiplyTexture && this.outlineWidthMultiplyTexture.isTexture === true) {
+        const map = refOutlineWidthMultiplyTexture.context({ getUV: () => this._animatedUVNode });
+        width = width.mul(map.g);
+      }
+      const worldNormalLength = length(modelNormalMatrix.mul(normalLocalNormalized));
+      const outlineOffset = width.mul(worldNormalLength).mul(normalLocalNormalized);
+      if (this.outlineWidthMode === MToonMaterialOutlineWidthMode2.WorldCoordinates) {
+        this.positionNode = this.positionNode.add(outlineOffset);
+      } else if (this.outlineWidthMode === MToonMaterialOutlineWidthMode2.ScreenCoordinates) {
+        const clipScale = cameraProjectionMatrix.element(1).y;
+        const tempPositionView = modelViewMatrix.mul(positionLocal);
+        this.positionNode = this.positionNode.add(outlineOffset.div(clipScale).mul(tempPositionView.z.negate()));
+      }
+      (_b = this.positionNode) != null || (this.positionNode = positionLocal);
+    }
+    const ret = super.setupPosition(builder);
+    ret.z.add(ret.w.mul(0.000001));
+    this.positionNode = tempPositionNode;
+    return ret;
+  }
+  copy(source) {
+    var _a, _b, _c, _d, _e, _f, _g, _h, _i, _j, _k, _l, _m, _n, _o, _p, _q, _r, _s;
+    this.color.copy(source.color);
+    this.map = (_a = source.map) != null ? _a : null;
+    this.emissive.copy(source.emissive);
+    this.emissiveIntensity = source.emissiveIntensity;
+    this.emissiveMap = (_b = source.emissiveMap) != null ? _b : null;
+    this.normalMap = (_c = source.normalMap) != null ? _c : null;
+    this.normalScale.copy(source.normalScale);
+    this.shadeColorFactor.copy(source.shadeColorFactor);
+    this.shadeMultiplyTexture = (_d = source.shadeMultiplyTexture) != null ? _d : null;
+    this.shadingShiftFactor = source.shadingShiftFactor;
+    this.shadingShiftTexture = (_e = source.shadingShiftTexture) != null ? _e : null;
+    this.shadingShiftTextureScale = source.shadingShiftTextureScale;
+    this.shadingToonyFactor = source.shadingToonyFactor;
+    this.rimLightingMixFactor = source.rimLightingMixFactor;
+    this.rimMultiplyTexture = (_f = source.rimMultiplyTexture) != null ? _f : null;
+    this.matcapFactor.copy(source.matcapFactor);
+    this.matcapTexture = (_g = source.matcapTexture) != null ? _g : null;
+    this.parametricRimColorFactor.copy(source.parametricRimColorFactor);
+    this.parametricRimLiftFactor = source.parametricRimLiftFactor;
+    this.parametricRimFresnelPowerFactor = source.parametricRimFresnelPowerFactor;
+    this.outlineWidthMode = source.outlineWidthMode;
+    this.outlineWidthMultiplyTexture = (_h = source.outlineWidthMultiplyTexture) != null ? _h : null;
+    this.outlineWidthFactor = source.outlineWidthFactor;
+    this.outlineColorFactor.copy(source.outlineColorFactor);
+    this.outlineLightingMixFactor = source.outlineLightingMixFactor;
+    this.uvAnimationScrollXSpeedFactor = source.uvAnimationScrollXSpeedFactor;
+    this.uvAnimationScrollYSpeedFactor = source.uvAnimationScrollYSpeedFactor;
+    this.uvAnimationRotationSpeedFactor = source.uvAnimationRotationSpeedFactor;
+    this.uvAnimationMaskTexture = (_i = source.uvAnimationMaskTexture) != null ? _i : null;
+    this.shadeColorNode = (_j = source.shadeColorNode) != null ? _j : null;
+    this.shadingShiftNode = (_k = source.shadingShiftNode) != null ? _k : null;
+    this.shadingToonyNode = (_l = source.shadingToonyNode) != null ? _l : null;
+    this.rimLightingMixNode = (_m = source.rimLightingMixNode) != null ? _m : null;
+    this.rimMultiplyNode = (_n = source.rimMultiplyNode) != null ? _n : null;
+    this.matcapNode = (_o = source.matcapNode) != null ? _o : null;
+    this.parametricRimColorNode = (_p = source.parametricRimColorNode) != null ? _p : null;
+    this.parametricRimLiftNode = (_q = source.parametricRimLiftNode) != null ? _q : null;
+    this.parametricRimFresnelPowerNode = (_r = source.parametricRimFresnelPowerNode) != null ? _r : null;
+    this.isOutline = (_s = source.isOutline) != null ? _s : null;
+    return super.copy(source);
+  }
+  update(delta) {
+    this.uvAnimationScrollXOffset += delta * this.uvAnimationScrollXSpeedFactor;
+    this.uvAnimationScrollYOffset += delta * this.uvAnimationScrollYSpeedFactor;
+    this.uvAnimationRotationPhase += delta * this.uvAnimationRotationSpeedFactor;
+  }
+  _setupShadeColorNode() {
+    if (this.shadeColorNode != null) {
+      return this.shadeColorNode.rgb;
+    }
+    let shadeColorNode = refShadeColorFactor.rgb;
+    if (this.shadeMultiplyTexture && this.shadeMultiplyTexture.isTexture === true) {
+      const map = refShadeMultiplyTexture.context({ getUV: () => this._animatedUVNode });
+      shadeColorNode = shadeColorNode.mul(map.rgb);
+    }
+    return shadeColorNode;
+  }
+  _setupShadingShiftNode() {
+    if (this.shadingShiftNode != null) {
+      return float(this.shadingShiftNode);
+    }
+    let shadingShiftNode = refShadingShiftFactor;
+    if (this.shadingShiftTexture && this.shadingShiftTexture.isTexture === true) {
+      const map = refShadingShiftTexture.context({ getUV: () => this._animatedUVNode });
+      shadingShiftNode = shadingShiftNode.add(map.r.mul(refShadingShiftTextureScale));
+    }
+    return shadingShiftNode;
+  }
+  _setupShadingToonyNode() {
+    if (this.shadingToonyNode != null) {
+      return float(this.shadingToonyNode);
+    }
+    return refShadingToonyFactor;
+  }
+  _setupRimLightingMixNode() {
+    if (this.rimLightingMixNode != null) {
+      return float(this.rimLightingMixNode);
+    }
+    return refRimLightingMixFactor;
+  }
+  _setupRimMultiplyNode() {
+    if (this.rimMultiplyNode != null) {
+      return this.rimMultiplyNode.rgb;
+    }
+    if (this.rimMultiplyTexture && this.rimMultiplyTexture.isTexture === true) {
+      const map = refRimMultiplyTexture.context({ getUV: () => this._animatedUVNode });
+      return map.rgb;
+    }
+    return vec3(1);
+  }
+  _setupMatcapNode() {
+    if (this.matcapNode != null) {
+      return this.matcapNode.rgb;
+    }
+    if (this.matcapTexture && this.matcapTexture.isTexture === true) {
+      const map = refMatcapTexture.context({
+        getUV: () => matcapUV.mul(vec2(1, -1)).add(vec2(0, 1))
+      });
+      return map.rgb.mul(refMatcapFactor.rgb);
+    }
+    return vec3(0);
+  }
+  _setupParametricRimNode() {
+    const parametricRimColor = this.parametricRimColorNode != null ? this.parametricRimColorNode.rgb : refParametricRimColorFactor.rgb;
+    const parametricRimLift = this.parametricRimLiftNode != null ? float(this.parametricRimLiftNode) : refParametricRimLiftFactor;
+    const parametricRimFresnelPower = this.parametricRimFresnelPowerNode != null ? float(this.parametricRimFresnelPowerNode) : refParametricRimFresnelPowerFactor;
+    return mtoonParametricRim({
+      parametricRimLift,
+      parametricRimFresnelPower,
+      parametricRimColor
+    });
+  }
+};
+/*!
+ * @pixiv/three-vrm-materials-mtoon v3.7.0
+ * MToon (toon material) module for @pixiv/three-vrm
+ *
+ * Copyright (c) 2019-2026 pixiv Inc.
+ * @pixiv/three-vrm-materials-mtoon is distributed under MIT License
  * https://github.com/pixiv/three-vrm/blob/release/LICENSE
  */
 
@@ -72236,6 +72157,502 @@ async function loadClip(loader, file, vrm) {
   return createVRMAnimationClip(animation, vrm);
 }
 
+// plugins/companions/src/stage/clip-files.ts
+function clipLoader(vrm, loader, loadFile) {
+  const fitClip = clipFitter(vrm);
+  const bodyTracks = new Set(Object.values(vrm.humanoid.normalizedHumanBones).flatMap(({ node }) => [
+    `${node.name}.quaternion`,
+    `${node.name}.position`
+  ]));
+  return async (path) => {
+    const clip = await loadClip(loader, await loadFile(path), vrm);
+    clip.tracks = clip.tracks.filter(({ name }) => bodyTracks.has(name));
+    return fitClip(clip);
+  };
+}
+
+// plugins/companions/src/stage/blend.ts
+function createBlend(first) {
+  const shares = new Map([[first, 1]]);
+  let leading = first;
+  const shareOf = (member) => shares.get(member) ?? 0;
+  return {
+    lead: (member) => {
+      leading = member;
+      shares.set(member, shareOf(member));
+    },
+    advance: (by) => {
+      const before = shareOf(leading);
+      if (before === 1)
+        return;
+      const after = Math.min(before + by, 1);
+      for (const [member, share] of shares) {
+        const left = share * (1 - after) / (1 - before);
+        if (member === leading)
+          shares.set(member, after);
+        else if (left === 0)
+          shares.delete(member);
+        else
+          shares.set(member, left);
+      }
+    },
+    shareOf,
+    members: () => shares.keys()
+  };
+}
+
+// plugins/companions/src/stage/clip-player.ts
+var STATE_FADE_SECONDS = 0.4;
+var GESTURE_FADE_SECONDS = 0.3;
+var LEAST_REST = 0.0001;
+async function loadClips(paths, load) {
+  const loading = new Map;
+  const clipAt = (path) => {
+    const clip = loading.get(path) ?? load(path);
+    loading.set(path, clip);
+    return clip;
+  };
+  const [idle, listening, thinking, talking] = await Promise.all([
+    clipAt(paths.idle),
+    clipAt(paths.listening),
+    clipAt(paths.thinking),
+    clipAt(paths.talking)
+  ]);
+  return { idle, listening, thinking, talking };
+}
+function createGestures(mixer) {
+  const blend = createBlend(undefined);
+  let playing;
+  return {
+    play: (clip) => {
+      const action = mixer.clipAction(clip.clone()).setLoop(LoopOnce, 1);
+      action.clampWhenFinished = true;
+      const left = Math.max(clip.duration - GESTURE_FADE_SECONDS, GESTURE_FADE_SECONDS);
+      playing = { action: action.play(), left };
+      blend.lead(playing);
+    },
+    advance: (delta) => {
+      if (playing) {
+        playing.left -= delta;
+        if (playing.left <= 0)
+          playing = undefined;
+        blend.lead(playing);
+      }
+      const before = [...blend.members()];
+      blend.advance(delta / GESTURE_FADE_SECONDS);
+      const rest = Math.max(blend.shareOf(undefined), LEAST_REST);
+      for (const gesture of before) {
+        const share = blend.shareOf(gesture);
+        if (gesture)
+          gesture.action.weight = share / rest;
+        if (gesture && gesture !== playing && share === 0)
+          mixer.uncacheAction(gesture.action.getClip());
+      }
+    }
+  };
+}
+function createClipPlayer(root, clips) {
+  const mixer = new AnimationMixer(root);
+  const blend = createBlend(mixer.clipAction(clips.idle).play());
+  const gestures = createGestures(mixer);
+  return {
+    setState: (state) => {
+      const next = mixer.clipAction(clips[state]);
+      if (blend.shareOf(next) === 0)
+        next.reset().play();
+      blend.lead(next);
+    },
+    playGesture: gestures.play,
+    update: (delta) => {
+      const before = [...blend.members()];
+      blend.advance(delta / STATE_FADE_SECONDS);
+      for (const action of before)
+        action.weight = blend.shareOf(action);
+      gestures.advance(delta);
+      mixer.update(delta);
+    }
+  };
+}
+
+// plugins/companions/src/stage/breathing.ts
+var SECONDS = 3.8;
+var CHEST = 0.025;
+var SHOULDERS = 0.05;
+var LEFT = new Vector3(1, 0, 0);
+var AHEAD2 = new Vector3(0, 0, 1);
+function breathe(overlay, time) {
+  const phase = time / SECONDS * 2 * Math.PI;
+  const breath = Math.sin(phase + 0.4 * Math.sin(phase));
+  overlay.turn("chest", LEFT, -CHEST * breath);
+  overlay.turn("neck", LEFT, CHEST * breath);
+  overlay.turn("leftShoulder", AHEAD2, SHOULDERS * breath);
+  overlay.turn("leftUpperArm", AHEAD2, -SHOULDERS * breath);
+  overlay.turn("rightShoulder", AHEAD2, -SHOULDERS * breath);
+  overlay.turn("rightUpperArm", AHEAD2, SHOULDERS * breath);
+}
+
+// plugins/companions/src/stage/blink.ts
+var FALL = 0.06;
+var SHUT = 0.04;
+var RISE = 0.12;
+var BLINK = FALL + SHUT + RISE;
+var SHORTEST_GAP = 1.2;
+var LONGEST_GAP = 6.5;
+function lids(time) {
+  if (time < FALL)
+    return Math.max(time / FALL, 0);
+  if (time < FALL + SHUT)
+    return 1;
+  return Math.max(1 - (time - FALL - SHUT) / RISE, 0);
+}
+function createBlink(random) {
+  const gap = () => SHORTEST_GAP + random() ** 2 * (LONGEST_GAP - SHORTEST_GAP);
+  let time = -gap();
+  return (delta) => {
+    time += delta;
+    if (time >= BLINK)
+      time = -gap();
+    return lids(time);
+  };
+}
+
+// plugins/companions/src/speech/lip-sync.ts
+var VOWELS = ["aa", "ih", "ou", "ee", "oh"];
+var CLOSED = { aa: 0, ih: 0, ou: 0, ee: 0, oh: 0 };
+var FORMANTS = {
+  aa: [850, 1200],
+  ih: [400, 2000],
+  ou: [350, 800],
+  ee: [300, 2300],
+  oh: [500, 900]
+};
+var FIRST_FORMANT = [200, 1100];
+var SECOND_FORMANT = [900, 3000];
+var QUIET = -50;
+var LOUD = -12;
+var OPENING = 0.03;
+var CLOSING = 0.08;
+function openness(samples) {
+  let power = 0;
+  for (const sample of samples)
+    power += sample ** 2;
+  const loudness = 10 * Math.log10(power / samples.length);
+  const part = Math.min(Math.max((loudness - QUIET) / (LOUD - QUIET), 0), 1);
+  return part ** 2 * (3 - 2 * part);
+}
+function loudest({ levels, sampleRate }, [lowest, highest]) {
+  const step = sampleRate / 2 / levels.length;
+  let best = Number.NEGATIVE_INFINITY;
+  let frequency = lowest;
+  for (let index = Math.round(lowest / step);index <= highest / step; index += 1) {
+    let level = 0;
+    for (const near of levels.subarray(index - 2, index + 3))
+      level += near;
+    if (level > best) {
+      best = level;
+      frequency = index * step;
+    }
+  }
+  return frequency;
+}
+function likeness(sound) {
+  const first = loudest(sound, FIRST_FORMANT);
+  const second = loudest(sound, SECOND_FORMANT);
+  const closeness = VOWELS.map((vowel) => {
+    const [itsFirst, itsSecond] = FORMANTS[vowel];
+    const distance = Math.log(first / itsFirst) ** 2 + Math.log(second / itsSecond) ** 2;
+    return (distance + 0.001) ** -2;
+  });
+  const total = closeness.reduce((sum, share) => sum + share, 0);
+  const [aa = 0, ih = 0, ou = 0, ee = 0, oh = 0] = closeness.map((share) => share / total);
+  return { aa, ih, ou, ee, oh };
+}
+function createLipSync() {
+  let shape = CLOSED;
+  return (delta, heard) => {
+    const open = heard === undefined ? 0 : openness(heard.samples);
+    const target = heard === undefined || open === 0 ? CLOSED : likeness(heard);
+    const towards = (vowel) => {
+      const change = target[vowel] * open - shape[vowel];
+      return shape[vowel] + change * (1 - Math.exp(-delta / (change > 0 ? OPENING : CLOSING)));
+    };
+    shape = {
+      aa: towards("aa"),
+      ih: towards("ih"),
+      ou: towards("ou"),
+      ee: towards("ee"),
+      oh: towards("oh")
+    };
+    return shape;
+  };
+}
+
+// plugins/companions/src/stage/mouth.ts
+function createMouth({ expressionManager }) {
+  const lipSync = createLipSync();
+  return (delta, heard) => {
+    const shape = lipSync(delta, heard);
+    for (const vowel of VOWELS)
+      expressionManager?.setValue(vowel, shape[vowel]);
+  };
+}
+
+// plugins/companions/src/stage/face.ts
+function createFace(vrm, random) {
+  const blink = createBlink(random);
+  const mouth = createMouth(vrm);
+  return (delta, heard) => {
+    vrm.expressionManager?.setValue("blink", blink(delta));
+    mouth(delta, heard);
+    vrm.expressionManager?.update();
+  };
+}
+
+// plugins/companions/src/stage/overlay.ts
+function bodyAxes(vrm) {
+  return vrm.scene.quaternion.clone().invert();
+}
+function createOverlay(vrm) {
+  const { humanoid } = vrm;
+  const axes = bodyAxes(vrm);
+  const hips = humanoid.getNormalizedBoneNode("hips");
+  const turned = new Map;
+  let hipsPlace;
+  const turnBone = (bone, axis, radians) => {
+    if (!turned.has(bone))
+      turned.set(bone, bone.quaternion.clone());
+    bone.quaternion.premultiply(new Quaternion().setFromAxisAngle(axis, radians));
+  };
+  return {
+    turn: (name, axis, radians) => {
+      const bone = humanoid.getNormalizedBoneNode(name);
+      if (bone)
+        turnBone(bone, axis.clone().applyQuaternion(axes), radians);
+    },
+    turnInWorld: (name, axis, radians) => {
+      const bone = humanoid.getNormalizedBoneNode(name);
+      if (!bone?.parent)
+        return;
+      const fromWorld = bone.parent.getWorldQuaternion(new Quaternion).invert();
+      turnBone(bone, axis.clone().applyQuaternion(fromWorld), radians);
+    },
+    shiftHips: (by) => {
+      if (!hips)
+        return;
+      hipsPlace ??= hips.position.clone();
+      hips.position.add(by.clone().applyQuaternion(hips.quaternion));
+    },
+    clear: () => {
+      for (const [bone, turn] of turned)
+        bone.quaternion.copy(turn);
+      turned.clear();
+      if (hipsPlace)
+        hips?.position.copy(hipsPlace);
+      hipsPlace = undefined;
+    }
+  };
+}
+
+// plugins/companions/src/stage/gaze.ts
+var HEAD_SHARE = 0.4;
+var MOST_TURN = 0.35;
+var NECK_SHARE = 0.4;
+var FOLLOW = 5;
+function createGaze(vrm, overlay) {
+  const { humanoid, lookAt } = vrm;
+  const ahead = new Vector3(0, 0, 1).applyQuaternion(bodyAxes(vrm));
+  let aim;
+  return {
+    turnHead: (delta, watcher) => {
+      aim ??= watcher.clone();
+      aim.lerp(watcher, 1 - Math.exp(-FOLLOW * delta));
+      const head = humanoid.getNormalizedBoneNode("head");
+      if (!head)
+        return;
+      const facing = ahead.clone().applyQuaternion(head.getWorldQuaternion(new Quaternion));
+      const wanted = aim.clone().sub(head.getWorldPosition(new Vector3));
+      const turn = Math.min(facing.angleTo(wanted) * HEAD_SHARE, MOST_TURN);
+      const axis = facing.cross(wanted).normalize();
+      const neckTurn = humanoid.getNormalizedBoneNode("neck") ? turn * NECK_SHARE : 0;
+      overlay.turnInWorld("neck", axis, neckTurn);
+      overlay.turnInWorld("head", axis, turn - neckTurn);
+    },
+    aimEyes: () => {
+      if (!lookAt || !aim)
+        return;
+      humanoid.getRawBoneNode("head")?.updateWorldMatrix(true, false);
+      lookAt.lookAt(aim);
+    }
+  };
+}
+
+// plugins/companions/src/stage/spring-tuning.ts
+var SPRING_STEP = 1 / 60;
+var SOFT = 8;
+var KEPT = 0.25;
+var DAMPING = 0.4;
+var LEAST_GRAVITY = 0.15;
+function soften(spring, length) {
+  const pull = spring.stiffness + spring.gravityPower;
+  const quickness = Math.sqrt(pull / (length * SPRING_STEP));
+  if (!(length > 0) || quickness <= SOFT)
+    return spring;
+  const slowed = SOFT * (quickness / SOFT) ** KEPT;
+  const stiffness = spring.stiffness * (slowed / quickness) ** 2;
+  const gravity = spring.gravityPower * (slowed / quickness) ** 2;
+  const decay = Math.exp(-2 * DAMPING * slowed * SPRING_STEP);
+  return {
+    stiffness,
+    gravityPower: Math.max(gravity, stiffness * LEAST_GRAVITY),
+    dragForce: 1 - decay * (1 + (slowed * SPRING_STEP) ** 2)
+  };
+}
+
+// plugins/companions/src/stage/wind.ts
+var FORCE = 0.1;
+var LAG_ACROSS = 1.6;
+var LAG_DOWN = 0.9;
+var breeze = (time, place) => {
+  const local = time - place.x * LAG_ACROSS + place.y * LAG_DOWN;
+  const gust = 0.5 + 0.5 * Math.sin(local * 0.9 + 1.3 * Math.sin(local * 0.37));
+  const flutter = 0.3 * Math.sin(local * 4.3 + Math.sin(local * 1.7));
+  const heading = 0.5 + 0.5 * Math.sin(local * 0.23);
+  const force = FORCE * (0.2 + gust * (0.8 + flutter));
+  return new Vector3(Math.cos(heading), 0, -Math.sin(heading)).multiplyScalar(force);
+};
+
+// plugins/companions/src/stage/secondary-motion.ts
+var LONGEST_CATCH_UP = 0.1;
+var FLESH = /breast|bust|oppai|mune|胸|乳/iu;
+function tune(joint) {
+  const root = joint.bone.getWorldPosition(new Vector3);
+  const tip = joint.bone.localToWorld(joint.initialLocalChildPosition.clone());
+  Object.assign(joint.settings, soften(joint.settings, root.distanceTo(tip)));
+}
+function exposed(joint) {
+  const { gravityDir, gravityPower, stiffness } = joint.settings;
+  return {
+    joint,
+    gravity: gravityDir.clone().multiplyScalar(gravityPower),
+    pull: stiffness + gravityPower
+  };
+}
+function blow({ joint, gravity, pull }, time, wind) {
+  const place = joint.bone.getWorldPosition(new Vector3);
+  joint.settings.gravityDir.copy(gravity).addScaledVector(wind(time, place), pull);
+  joint.settings.gravityPower = 1;
+}
+function createSecondaryMotion(vrm, wind = breeze) {
+  const { scene, springBoneManager: springs } = vrm;
+  if (!springs)
+    return { update: () => {} };
+  scene.updateWorldMatrix(true, true);
+  const loose = [...springs.joints].filter(({ bone }) => !FLESH.test(bone.name));
+  for (const joint of loose)
+    tune(joint);
+  const blown = loose.map((joint) => exposed(joint));
+  let shown;
+  let time = 0;
+  let owed = 0;
+  const seat = () => {
+    scene.updateWorldMatrix(true, true);
+    springs.reset();
+    return [...springs.joints].map(({ bone }) => ({
+      bone,
+      before: bone.quaternion.clone(),
+      after: bone.quaternion.clone()
+    }));
+  };
+  const step = (bones) => {
+    for (const { bone, after } of bones) {
+      bone.quaternion.copy(after);
+      bone.updateMatrix();
+    }
+    scene.updateWorldMatrix(true, true);
+    for (const each of blown)
+      blow(each, time, wind);
+    springs.update(SPRING_STEP);
+    time += SPRING_STEP;
+    for (const { bone, before, after } of bones) {
+      before.copy(after);
+      after.copy(bone.quaternion);
+    }
+  };
+  return {
+    update: (delta) => {
+      shown ??= seat();
+      owed += Math.min(delta, LONGEST_CATCH_UP);
+      for (;owed >= SPRING_STEP; owed -= SPRING_STEP)
+        step(shown);
+      for (const { bone, before, after } of shown) {
+        bone.quaternion.slerpQuaternions(before, after, owed / SPRING_STEP);
+        bone.updateMatrix();
+      }
+    }
+  };
+}
+
+// plugins/companions/src/stage/sway.ts
+var SIDEWAYS = 0.016;
+var TO_AND_FRO = 0.006;
+var BALANCE = 0.6;
+var LEFT2 = new Vector3(1, 0, 0);
+var AHEAD3 = new Vector3(0, 0, 1);
+function drift(time, seconds) {
+  const phase = time / seconds * 2 * Math.PI;
+  return 0.65 * Math.sin(phase) + 0.35 * Math.sin(phase * 0.618 + 1);
+}
+function sway(vrm, overlay, time) {
+  const hips = vrm.humanoid.getNormalizedBoneNode("hips");
+  const leg = vrm.humanoid.getNormalizedBoneNode("leftUpperLeg");
+  const foot = vrm.humanoid.getNormalizedBoneNode("leftFoot");
+  if (!hips || !leg || !foot)
+    return;
+  const reach = () => hips.worldToLocal(foot.getWorldPosition(new Vector3));
+  const planted = reach();
+  for (const [axis, lean] of [
+    [AHEAD3, SIDEWAYS * drift(time, 8.3)],
+    [LEFT2, TO_AND_FRO * drift(time, 6.1)]
+  ]) {
+    for (const name of ["leftUpperLeg", "rightUpperLeg"])
+      overlay.turn(name, axis, lean);
+    for (const name of ["leftFoot", "rightFoot"])
+      overlay.turn(name, axis, -lean);
+    overlay.turn("spine", axis, -lean * BALANCE);
+  }
+  overlay.shiftHips(planted.sub(reach()));
+}
+
+// plugins/companions/src/stage/vitals.ts
+function createVitals(vrm, random = Math.random) {
+  const { humanoid, lookAt, materials, nodeConstraintManager } = vrm;
+  const overlay = createOverlay(vrm);
+  const gaze = createGaze(vrm, overlay);
+  const face = createFace(vrm, random);
+  const secondaryMotion = createSecondaryMotion(vrm);
+  let time = 0;
+  return {
+    update: (delta, watcher, heard) => {
+      time += delta;
+      sway(vrm, overlay, time);
+      breathe(overlay, time);
+      if (watcher)
+        gaze.turnHead(delta, watcher);
+      humanoid.update();
+      overlay.clear();
+      gaze.aimEyes();
+      lookAt?.update(delta);
+      face(delta, heard);
+      nodeConstraintManager?.update();
+      for (const material of materials ?? []) {
+        if (material instanceof MToonNodeMaterial)
+          material.update(delta);
+      }
+      secondaryMotion.update(delta);
+    }
+  };
+}
+
 // plugins/companions/src/stage/avatar.ts
 var SETTLE_SECONDS = 3;
 var SETTLE_STEP = 1 / 60;
@@ -72251,8 +72668,8 @@ function measure(vrm) {
 async function loadAvatar(companion, loadFile) {
   const loader = createLoader();
   const vrm = await loadVrm(loader, await loadFile(companion.avatar));
-  const fitClip = clipFitter(vrm);
-  const clips = await loadClips(companion.clips, async (path) => fitClip(await loadClip(loader, await loadFile(path), vrm)));
+  const clipAt = clipLoader(vrm, loader, loadFile);
+  const clips = await loadClips(companion.clips, clipAt);
   const body = measure(vrm);
   const player = createClipPlayer(vrm.scene, clips);
   const vitals = createVitals(vrm);
@@ -72262,10 +72679,18 @@ async function loadAvatar(companion, loadFile) {
   };
   for (let time = 0;time < SETTLE_SECONDS; time += SETTLE_STEP)
     update(SETTLE_STEP);
+  let turn = 0;
   return {
     object: vrm.scene,
     body,
     setState: player.setState,
+    playGesture: async (path) => {
+      turn += 1;
+      const mine = turn;
+      const clip = await clipAt(path);
+      if (mine === turn)
+        player.playGesture(clip);
+    },
     update,
     dispose: () => {
       VRMUtils.deepDispose(vrm.scene);
@@ -73282,6 +73707,7 @@ function createStage(container, loadFile) {
       state = next;
       shown?.setState(next);
     },
+    playGesture: (clip) => shown?.playGesture(clip) ?? Promise.resolve(),
     followVoice: (heard) => {
       voice = heard;
     },
@@ -73297,6 +73723,22 @@ function createStage(container, loadFile) {
     }
   };
 }
+
+// plugins/companions/src/settings/clips-rules.ts
+var clipsRules = [
+  [
+    ".companions-clips",
+    "margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:.5rem"
+  ],
+  [".companions-clip", "display:flex;flex-wrap:wrap;align-items:center;gap:.25rem"],
+  [".companions-clip .ui-field-label", "white-space:nowrap"],
+  [".companions-clip input", "flex:1;min-width:8rem"],
+  [
+    ".companions-clips>li",
+    `display:grid;gap:.25rem;padding-bottom:.5rem;border-bottom:${theme.divider}`
+  ],
+  [".companions-new-clip", "display:flex;flex-direction:column;gap:.5rem"]
+];
 
 // plugins/companions/src/settings/settings-rules.ts
 var settingsRules = [
@@ -73431,6 +73873,7 @@ var companionsStyles = [
   uiStyles(ROOT),
   scopeRules(ROOT, [...pageRules, ...chatRules, ...settingsRules]),
   scopeRules(ROOT, speechRules),
+  scopeRules(ROOT, clipsRules),
   scopeRules(ROOT, thinkingRules),
   scopeRules(ROOT, thinkingMotionRules, "@media (prefers-reduced-motion:no-preference)"),
   thinkingKeyframes,
@@ -73439,7 +73882,7 @@ var companionsStyles = [
 `);
 
 // plugins/companions/src/plugin.tsx
-import { jsx as jsx24 } from "react/jsx-runtime";
+import { jsx as jsx28 } from "react/jsx-runtime";
 var COMPANIONS_PATH = "/companions";
 var plugin = {
   id: "companions",
@@ -73461,7 +73904,7 @@ var plugin = {
         id: "page",
         area: ROUTES_AREA,
         data: { path: COMPANIONS_PATH },
-        render: () => /* @__PURE__ */ jsx24(CompanionsPage, {
+        render: () => /* @__PURE__ */ jsx28(CompanionsPage, {
           listProfiles: host.profiles.list,
           createStage,
           gateway: host,

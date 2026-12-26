@@ -1,16 +1,14 @@
 """Reads what a VRM file says about itself, refusing one the stage could not show."""
 
-import os
-import struct
 from collections.abc import Mapping
-from typing import BinaryIO, cast
+from typing import BinaryIO
 
 from pydantic import BaseModel, Field, ValidationError
 
+from .glb_file import json_chunk
 from .uploads import RefusedFileError
 
-GLB_HEADER = struct.Struct("<4sII")
-CHUNK_HEADER = struct.Struct("<I4s")
+NOT_A_MODEL = "This file is not a VRM: it is not a 3D model at all."
 # The versions of VRM 1.0 that the stage's loader reads
 SPEC_VERSIONS = frozenset({"1.0", "1.0-beta"})
 # VRM requires these of every humanoid, and the stage's loader refuses a model without one
@@ -115,31 +113,12 @@ def _licence(meta: Mapping[str, object] | None) -> dict[str, str | bool]:
     }
 
 
-def _json_chunk(file: BinaryIO) -> bytes:
-    """The JSON chunk of a GLB file, which comes first in it."""
-    size = file.seek(0, os.SEEK_END)
-    _ = file.seek(0)
-    header = file.read(GLB_HEADER.size)
-    if not header.startswith(b"glTF"):
-        raise RefusedFileError("This file is not a VRM: it is not a 3D model at all.")
-    head = file.read(CHUNK_HEADER.size)
-    if len(head) < CHUNK_HEADER.size:
-        raise RefusedFileError("This file is incomplete.")
-    total = cast("int", GLB_HEADER.unpack(header)[2])
-    length, kind = cast("tuple[int, bytes]", CHUNK_HEADER.unpack(head))
-    if max(total, file.tell() + length) > size:
-        raise RefusedFileError("This file is incomplete.")
-    if kind != b"JSON":
-        raise RefusedFileError("This file is damaged: it does not describe its model.")
-    return file.read(length)
-
-
 def read_vrm(file: BinaryIO) -> AvatarDetails:
     """What a VRM 0.x or 1.0 file says of its model.
 
     Raises `RefusedFileError` for any other file, and for a model without a whole humanoid."""
     try:
-        extensions = _Gltf.model_validate_json(_json_chunk(file)).extensions
+        extensions = _Gltf.model_validate_json(json_chunk(file, NOT_A_MODEL)).extensions
     except ValidationError as error:
         raise RefusedFileError(
             "This file is damaged: its description is not valid."

@@ -1,3 +1,4 @@
+import { fakeClips } from './fake-clips.ts'
 import type { CompanionSettings, CompanionStore } from '../../src/companion-store.ts'
 
 const NOTHING: CompanionSettings = { avatar: undefined, backdrop: undefined }
@@ -14,6 +15,7 @@ export function fakeCompanions(
   const kept = new Map(Object.entries(settings))
   const read = (profile: string): CompanionSettings => kept.get(profile) ?? NOTHING
   return {
+    ...fakeClips(),
     read: (profile) => Promise.resolve(read(profile)),
     setFile: (profile, kind, file) => {
       if (file?.size === 0) return Promise.reject(new Error(`${file.name} is empty.`))

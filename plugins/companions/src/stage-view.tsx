@@ -18,6 +18,8 @@ export interface StageViewProps {
   readonly createStage: CreateStage
   /** Gives what is heard of the avatar's voice at this moment, for its mouth to follow. */
   readonly heard: () => Spectrum | undefined
+  /** Told of the stage once it is made, for what plays on it. It must stay the same function. */
+  readonly onStage?: (stage: Stage | undefined) => void
 }
 
 type Showing = 'loading' | 'shown' | { readonly error: string }
@@ -72,6 +74,7 @@ export function StageView({
   state,
   createStage,
   heard,
+  onStage,
 }: StageViewProps): ReactNode {
   const { container, stage } = useStage(createStage)
   const showing = useShowing(stage, companion)
@@ -81,6 +84,9 @@ export function StageView({
   useEffect(() => {
     stage?.followVoice(heard)
   }, [stage, heard])
+  useEffect(() => {
+    onStage?.(stage)
+  }, [stage, onStage])
   return (
     <>
       <Backdrop path={backdrop} />

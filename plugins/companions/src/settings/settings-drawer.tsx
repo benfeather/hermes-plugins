@@ -5,6 +5,7 @@ import type { ReactNode } from 'react'
 import type { ConfiguredCompanion } from '../use-companion.ts'
 import { avatarSection } from './avatar-section.tsx'
 import { backdropSection } from './backdrop-section.tsx'
+import { clipsSection } from './clips-section.tsx'
 import type { Section } from './section.ts'
 import { spokenStyleSection } from './spoken-style-section.tsx'
 import { voiceSection } from './voice-section.tsx'
@@ -12,6 +13,7 @@ import { voiceSection } from './voice-section.tsx'
 const sections: readonly Section[] = [
   avatarSection,
   backdropSection,
+  clipsSection,
   voiceSection,
   spokenStyleSection,
 ]
