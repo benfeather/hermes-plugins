@@ -73143,6 +73143,7 @@ var clipsRules = [
     "margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:.5rem"
   ],
   [".companions-clip", "display:flex;flex-wrap:wrap;align-items:center;gap:.25rem"],
+  [".companions-clip .ui-field-label", "white-space:nowrap"],
   [".companions-clip input", "flex:1;min-width:8rem"],
   [
     ".companions-clips>li",
