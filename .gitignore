@@ -4,3 +4,5 @@ __pycache__/
 node_modules/
 .tmp/
 .agents/worktrees/
+# Local models and animations for trying the companions plugin: licensed files, never committed
+/assets/
