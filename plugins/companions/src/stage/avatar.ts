@@ -11,6 +11,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 
 import type { LoadFile } from '../backend.ts'
 import type { Companion, State } from '../companion.ts'
+import { clipFitter } from './arm-offset.ts'
 import { createClipPlayer, loadClips } from './clip-player.ts'
 import type { Body } from './framing.ts'
 
@@ -86,8 +87,9 @@ function measure(vrm: VRM): Body {
 export async function loadAvatar(companion: Companion, loadFile: LoadFile): Promise<Avatar> {
   const loader = createLoader()
   const vrm = await loadVrm(loader, await loadFile(companion.avatar))
+  const fitClip = clipFitter(vrm)
   const clips = await loadClips(companion.clips, async (path) =>
-    loadClip(loader, await loadFile(path), vrm),
+    fitClip(await loadClip(loader, await loadFile(path), vrm)),
   )
   const body = measure(vrm)
   const player = createClipPlayer(vrm.scene, clips)

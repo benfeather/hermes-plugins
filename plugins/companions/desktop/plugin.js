@@ -69361,6 +69361,115 @@ function addPrimitiveAttributes(geometry, primitiveDef, parser) {
   });
 }
 
+// plugins/companions/src/stage/torso.ts
+var TORSO_BONES = [
+  "hips",
+  "spine",
+  "chest",
+  "upperChest",
+  "leftUpperLeg",
+  "rightUpperLeg"
+];
+var OWN_WEIGHT = 0.8;
+var GRAIN = 0.01;
+function weightOn(joints, mesh, vertex) {
+  const indices = mesh.geometry.getAttribute("skinIndex");
+  const weights = mesh.geometry.getAttribute("skinWeight");
+  let total = 0;
+  for (let slot = 0;slot < weights.itemSize; slot += 1) {
+    const joint = mesh.skeleton.bones[indices.getComponent(vertex, slot)];
+    if (joint && joints.has(joint))
+      total += weights.getComponent(vertex, slot);
+  }
+  return total;
+}
+function pointsOver([a, b, c]) {
+  const longest = Math.max(a.distanceTo(b), b.distanceTo(c), c.distanceTo(a));
+  const steps = Math.max(1, Math.ceil(longest / GRAIN));
+  return Array.from({ length: steps + 1 }, (_, along) => Array.from({ length: steps - along + 1 }, (_unused, across) => a.clone().multiplyScalar((steps - along - across) / steps).addScaledVector(b, along / steps).addScaledVector(c, across / steps))).flat();
+}
+function pointsOn(joints, mesh) {
+  const { index } = mesh.geometry;
+  const own = new Map;
+  const cornerAt = (at) => {
+    const vertex = index ? index.getX(at) : at;
+    if (!own.has(vertex)) {
+      const place = mesh.getVertexPosition(vertex, new Vector3);
+      own.set(vertex, weightOn(joints, mesh, vertex) >= OWN_WEIGHT ? mesh.localToWorld(place) : undefined);
+    }
+    return own.get(vertex);
+  };
+  const points = [];
+  const { count } = index ?? mesh.geometry.getAttribute("position");
+  for (let at = 0;at < count; at += 3) {
+    const [a, b, c] = [cornerAt(at), cornerAt(at + 1), cornerAt(at + 2)];
+    if (a && b && c)
+      points.push(...pointsOver([a, b, c]));
+  }
+  return points;
+}
+function torsoSurface(vrm) {
+  const joints = new Set(TORSO_BONES.map((bone) => vrm.humanoid.getRawBoneNode(bone)).filter((node) => node !== null));
+  const surface = [];
+  vrm.scene.traverse((object) => {
+    if (object instanceof SkinnedMesh)
+      surface.push(pointsOn(joints, object));
+  });
+  return surface.flat();
+}
+
+// plugins/companions/src/stage/arm-offset.ts
+var FORWARD = new Vector3(0, 0, 1);
+var HANG = 7 * Math.PI / 180;
+var CLEARANCE = 0.06;
+var MOST = 30 * Math.PI / 180;
+function armOffset({ shoulder, elbow, reach, profile }) {
+  const needed = profile.filter(({ drop }) => drop > elbow / 2 && drop < reach).map(({ drop, halfWidth }) => Math.atan((halfWidth - shoulder) / drop + CLEARANCE));
+  return Math.min(Math.max(HANG, ...needed) - HANG, MOST);
+}
+function spreadArms(clip, arms, angle) {
+  const spread = (track) => {
+    const arm = arms.find(({ node }) => track.name === `${node}.quaternion`);
+    const turned = track.clone();
+    if (!arm)
+      return turned;
+    const outward = new Quaternion().setFromAxisAngle(FORWARD, arm.side * angle);
+    const pose = new Quaternion;
+    for (let at = 0;at < turned.values.length; at += 4)
+      pose.fromArray(turned.values, at).premultiply(outward).toArray(turned.values, at);
+    return turned;
+  };
+  return new AnimationClip(clip.name, clip.duration, clip.tracks.map(spread), clip.blendMode);
+}
+function placeOf(vrm, bone) {
+  return vrm.humanoid.getNormalizedBoneNode(bone)?.getWorldPosition(new Vector3);
+}
+function buildOf(vrm) {
+  const joints = ["UpperArm", "LowerArm", "Hand", "MiddleDistal"].map((joint) => placeOf(vrm, `left${joint}`)).filter((place) => place !== undefined);
+  const [shoulder, elbow] = joints;
+  if (!shoulder || !elbow)
+    return;
+  return {
+    shoulder: Math.abs(shoulder.x),
+    elbow: shoulder.distanceTo(elbow),
+    reach: joints.slice(1).reduce((sum, at, i) => sum + at.distanceTo(joints[i] ?? at), 0),
+    profile: torsoSurface(vrm).map(({ x, y }) => ({
+      drop: shoulder.y - y,
+      halfWidth: Math.abs(x)
+    }))
+  };
+}
+function clipFitter(vrm) {
+  vrm.scene.updateWorldMatrix(true, true);
+  const build = buildOf(vrm);
+  const angle = build ? armOffset(build) : 0;
+  const arms = ["leftUpperArm", "rightUpperArm"].flatMap((bone) => {
+    const arm = vrm.humanoid.getNormalizedBoneNode(bone);
+    return arm ? [{ node: arm.name, side: Math.sign(arm.position.x) }] : [];
+  });
+  return (clip) => spreadArms(clip, arms, angle);
+}
+
 // plugins/companions/src/stage/clip-player.ts
 var FADE_SECONDS = 0.4;
 async function loadClips(paths, load) {
@@ -69438,7 +69547,8 @@ function measure(vrm) {
 async function loadAvatar(companion, loadFile) {
   const loader = createLoader();
   const vrm = await loadVrm(loader, await loadFile(companion.avatar));
-  const clips = await loadClips(companion.clips, async (path) => loadClip(loader, await loadFile(path), vrm));
+  const fitClip = clipFitter(vrm);
+  const clips = await loadClips(companion.clips, async (path) => fitClip(await loadClip(loader, await loadFile(path), vrm)));
   const body = measure(vrm);
   const player = createClipPlayer(vrm.scene, clips);
   const update = (delta) => {

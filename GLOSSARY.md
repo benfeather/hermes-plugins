@@ -20,6 +20,10 @@ _Avoid_: Character, figure
 One body animation, a `.vrma` file.
 _Avoid_: Motion, animation
 
+**Arm offset**:
+How much further out an **Avatar**'s upper arms turn in every **Clip**, so that they clear its body. Sized from its torso, and zero when they are clear already.
+_Avoid_: Arm spread, push-out
+
 **State**:
 What the **Stage** is doing: `idle`, `listening`, `thinking` or `talking`. Each loops a **Clip**.
 _Avoid_: Mode, status
