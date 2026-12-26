@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # turn-check.sh: checks on a running dev stack how the Companions page follows a turn: its states, a tool
-# call's name, an interrupted reply, a failed one, and one still running as the page opens. It gives the
-# stack that COMPOSE_PROJECT_NAME names the model of slow-model.sh while it runs, and the mock one after.
-# It needs `agent-browser`, `bun`, `docker` and `jq`, and finds the stack through HERMES_PORT.
+# call's name, the text box's thinking indicator, an interrupted reply, a failed one, and one still
+# running as the page opens. It gives the stack that COMPOSE_PROJECT_NAME names the model of
+# slow-model.sh while it runs, and the mock one after. It needs `agent-browser`, `bun`, `docker` and
+# `jq`, and finds the stack through HERMES_PORT.
 set -euo pipefail
 
 here=$(cd "$(dirname "$0")" && pwd)
@@ -12,6 +13,10 @@ source "$here/webapp.sh"
 page() { agent-browser eval "JSON.stringify($1)" | jq --raw-output fromjson; }
 state_is() { echo "document.querySelector('.companions').dataset.state === '$1'"; }
 last_is() { echo "document.querySelector('.companions-transcript li:last-child')?.dataset.role === '$1'"; }
+# The text box's indicator: its dots, and the words a screen reader is told
+thinking="document.querySelector('.companions-text-box .companions-thinking-dots') !== null &&
+  document.querySelector('.companions-text-box [role=status]').textContent === 'The agent is thinking'"
+moving="document.querySelector('.companions-thinking').getAnimations({ subtree: true }).length"
 start_over() {
   button 'New conversation'
   agent-browser wait --text 'Nothing said yet.' >/dev/null
@@ -29,7 +34,15 @@ start_over
 send_message 'please use a tool'
 check 'a running tool shows its name, and the avatar thinks' \
   "$(holds "chatCheck.said().includes('terminal (running)') && $(state_is thinking)")"
+check 'the text box shows it is thinking while the tool runs' \
+  "$(holds "chatCheck.said().includes('terminal (running)') && $thinking")"
+check 'its dots move' "$(holds "$moving === 3" 2)"
+agent-browser set media light reduced-motion >/dev/null
+check 'and stay still for a user who prefers reduced motion' "$(holds "$thinking && $moving === 0" 2)"
+agent-browser set media light >/dev/null
 check 'the reply follows the tool' "$(holds "$(last_is agent) && $(state_is idle)" 40)"
+check 'and the indicator is gone once the turn ends' \
+  "$(holds "!document.querySelector('.companions-thinking-dots')" 2)"
 states=$(page 'chatCheck.states()' | jq --compact-output .)
 check "the states followed the turn: $states" "$([[ $states == \
   '["thinking","talking","thinking","talking","idle"]' ]] && echo true)"
