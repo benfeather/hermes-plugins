@@ -1,5 +1,3 @@
-/// <reference types="node" />
-/// <reference lib="es2023" />
 // arm-check.ts: checks that no avatar's arms sink into its body. It plays each default clip on the
 // bundled avatar and on every VRM in a folder, without a GPU, and prints how deep the deepest arm or
 // hand bone reaches inside the torso, hips and thighs. It exits 1 when one is past its limit.
@@ -64,7 +62,7 @@ const { values, positionals } = parseArgs({
   allowPositionals: true,
 })
 const [folder] = positionals
-if (!folder) throw new Error('Name the folder that holds the VRM files.')
+if (folder === undefined || folder === '') throw new Error('Name the folder that holds the VRM files.')
 const models = readdirSync(folder)
   .filter((file) => file.endsWith('.vrm'))
   .toSorted()
