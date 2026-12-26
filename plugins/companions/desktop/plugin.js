@@ -1978,7 +1978,7 @@ function NewClip() {
       }),
       /* @__PURE__ */ jsx17(FileControl, {
         what: "clip",
-        accept: ".vrma",
+        accept: ".vrma,.fbx",
         isOwn: false,
         onChange: async (file) => {
           if (file === undefined)
@@ -1995,7 +1995,7 @@ function ClipsBody() {
   return /* @__PURE__ */ jsxs13(Fragment8, {
     children: [
       /* @__PURE__ */ jsx17("p", {
-        children: "Upload a VRM animation (.vrma) to replace the default clip of a state, or to add a gesture, which plays once."
+        children: "Upload a VRM animation (.vrma) or a Mixamo animation (.fbx) to replace the default clip of a state, or to add a gesture, which plays once."
       }),
       clips.length > 0 && /* @__PURE__ */ jsx17("ul", {
         className: "companions-clips",

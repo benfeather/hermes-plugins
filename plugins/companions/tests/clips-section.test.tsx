@@ -83,6 +83,14 @@ it('adds a named gesture and plays it, without loading the avatar again', async 
   expect(nameField(newClip())).toHaveProperty('value', '')
 })
 
+it('takes an .fbx as it takes a .vrma', async () => {
+  const stage = await open()
+  await userEvent.type(nameField(newClip()), 'wave')
+  await upload(file('hello.fbx'))
+  await press('Play wave')
+  expect(stage.gestures).toStrictEqual(['/clip-files/hello.fbx'])
+})
+
 it('renames a gesture, and says why a name is refused', async () => {
   const companions = fakeCompanions()
   await companions.addClip('default', nod, file('yes.vrma'))

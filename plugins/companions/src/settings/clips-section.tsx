@@ -25,7 +25,7 @@ function NewClip(): ReactNode {
       </div>
       <FileControl
         what="clip"
-        accept=".vrma"
+        accept=".vrma,.fbx"
         isOwn={false}
         onChange={async (file) => {
           if (file === undefined) return
@@ -42,8 +42,8 @@ function ClipsBody(): ReactNode {
   return (
     <>
       <p>
-        Upload a VRM animation (.vrma) to replace the default clip of a state, or to add a gesture,
-        which plays once.
+        Upload a VRM animation (.vrma) or a Mixamo animation (.fbx) to replace the default clip of a
+        state, or to add a gesture, which plays once.
       </p>
       {clips.length > 0 && (
         <ul className="companions-clips">
