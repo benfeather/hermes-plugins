@@ -20,6 +20,10 @@ _Avoid_: Character, figure
 One body animation, a `.vrma` file.
 _Avoid_: Motion, animation
 
+**Arm offset**:
+How much further out an **Avatar**'s upper arms turn in every **Clip**, so that they clear its body. Sized from its torso, and zero when they are clear already.
+_Avoid_: Arm spread, push-out
+
 **State**:
 What the **Stage** is doing: `idle`, `listening`, `thinking` or `talking`. Each loops a **Clip**.
 _Avoid_: Mode, status
@@ -51,3 +55,11 @@ _Avoid_: Scene, viewport
 **Secondary motion**:
 The simulated movement of an **Avatar**'s hair, cloth and accessories.
 _Avoid_: Physics
+
+**Vitals**:
+What an **Avatar** does by itself over any **Clip**: it blinks, breathes, shifts its weight and looks towards the camera.
+_Avoid_: Idle motion, idle animation
+
+**Wind**:
+The light, varying push of air that keeps **Secondary motion** going when the body is still.
+_Avoid_: Breeze, external force

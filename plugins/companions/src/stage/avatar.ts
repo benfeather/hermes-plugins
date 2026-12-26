@@ -1,18 +1,15 @@
-import { MToonMaterialLoaderPlugin, VRM, VRMLoaderPlugin, VRMUtils } from '@pixiv/three-vrm'
-import {
-  createVRMAnimationClip,
-  VRMAnimation,
-  VRMAnimationLoaderPlugin,
-} from '@pixiv/three-vrm-animation'
-import { MToonNodeMaterial } from '@pixiv/three-vrm/nodes'
+import { VRMUtils } from '@pixiv/three-vrm'
+import type { VRM } from '@pixiv/three-vrm'
 import { Box3, Vector3 } from 'three'
-import type { AnimationClip, Object3D } from 'three'
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+import type { Object3D } from 'three'
 
 import type { LoadFile } from '../backend.ts'
 import type { Companion, State } from '../companion.ts'
+import { clipFitter } from './arm-offset.ts'
 import { createClipPlayer, loadClips } from './clip-player.ts'
 import type { Body } from './framing.ts'
+import { createVitals } from './vitals.ts'
+import { createLoader, loadClip, loadVrm } from './vrm-files.ts'
 
 /** An avatar, ready to draw. */
 export interface Avatar {
@@ -20,8 +17,8 @@ export interface Avatar {
   /** Its body's heights, standing at rest. */
   readonly body: Body
   readonly setState: (state: State) => void
-  /** Moves its clip and its secondary motion on by some seconds. */
-  readonly update: (delta: number) => void
+  /** Moves its clip, vitals and secondary motion on by some seconds. It looks towards a watcher. */
+  readonly update: (delta: number, watcher?: Vector3) => void
   /** Frees its GPU memory. */
   readonly dispose: () => void
 }
@@ -29,40 +26,6 @@ export interface Avatar {
 // Hair starts across the face and falls into place over about this long
 const SETTLE_SECONDS = 3
 const SETTLE_STEP = 1 / 60
-
-function createLoader(): GLTFLoader {
-  const loader = new GLTFLoader()
-  loader.register(
-    (parser) =>
-      new VRMLoaderPlugin(parser, {
-        migrateV0Surprised: true,
-        mtoonMaterialPlugin: new MToonMaterialLoaderPlugin(parser, {
-          materialType: MToonNodeMaterial,
-        }),
-      }),
-  )
-  loader.register((parser) => new VRMAnimationLoaderPlugin(parser))
-  return loader
-}
-
-async function loadVrm(loader: GLTFLoader, file: ArrayBuffer): Promise<VRM> {
-  const vrm: unknown = (await loader.parseAsync(file, '')).userData['vrm']
-  if (!(vrm instanceof VRM)) throw new TypeError('The avatar is not a VRM file.')
-  VRMUtils.rotateVRM0(vrm)
-  // A skinned mesh is culled by its bounds at rest, which a clip moves it out of
-  vrm.scene.traverse((object) => {
-    object.frustumCulled = false
-  })
-  return vrm
-}
-
-async function loadClip(loader: GLTFLoader, file: ArrayBuffer, vrm: VRM): Promise<AnimationClip> {
-  const animations: unknown = (await loader.parseAsync(file, '')).userData['vrmAnimations']
-  const animation: unknown = Array.isArray(animations) ? animations[0] : undefined
-  if (!(animation instanceof VRMAnimation))
-    throw new TypeError('A clip is not a VRM Animation file.')
-  return createVRMAnimationClip(animation, vrm)
-}
 
 function measure(vrm: VRM): Body {
   vrm.scene.updateWorldMatrix(true, true)
@@ -86,14 +49,16 @@ function measure(vrm: VRM): Body {
 export async function loadAvatar(companion: Companion, loadFile: LoadFile): Promise<Avatar> {
   const loader = createLoader()
   const vrm = await loadVrm(loader, await loadFile(companion.avatar))
+  const fitClip = clipFitter(vrm)
   const clips = await loadClips(companion.clips, async (path) =>
-    loadClip(loader, await loadFile(path), vrm),
+    fitClip(await loadClip(loader, await loadFile(path), vrm)),
   )
   const body = measure(vrm)
   const player = createClipPlayer(vrm.scene, clips)
-  const update = (delta: number): void => {
+  const vitals = createVitals(vrm)
+  const update = (delta: number, watcher?: Vector3): void => {
     player.update(delta)
-    vrm.update(delta)
+    vitals.update(delta, watcher)
   }
   for (let time = 0; time < SETTLE_SECONDS; time += SETTLE_STEP) update(SETTLE_STEP)
   return {

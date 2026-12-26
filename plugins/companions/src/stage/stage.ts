@@ -61,7 +61,7 @@ export function createStage(container: HTMLElement, loadFile: LoadFile): Stage {
 
   const draw = (time: number): void => {
     timer.update(time)
-    shown?.update(Math.min(timer.getDelta(), LONGEST_STEP))
+    shown?.update(Math.min(timer.getDelta(), LONGEST_STEP), orbit.camera.position)
     orbit.update()
     renderer.render(scene, orbit.camera)
   }

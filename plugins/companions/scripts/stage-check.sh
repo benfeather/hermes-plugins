@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
 # stage-check.sh: opens the Companions page of a running dev stack in a headless browser, and checks
-# that each profile's avatar draws and idles, that scrolling stops at its limits, and that the console
-# holds no error. It needs `agent-browser`, `bun` and `jq`, and finds the stack through HERMES_PORT.
+# that each profile's avatar draws, idles and blinks, that its hair moves and its head follows the
+# camera, that scrolling stops at its limits, and that the console holds no error. It needs `agent-browser`, `bun` and `jq`, and finds the stack through HERMES_PORT.
 set -euo pipefail
 
 here=$(cd "$(dirname "$0")" && pwd)
-export AGENT_BROWSER_SESSION=companions-stage-check
+# Named by port, so that checks of two stacks at once do not share a browser
+export AGENT_BROWSER_SESSION=companions-stage-check-${HERMES_PORT:-19120}
 url=http://localhost:${HERMES_PORT:-19120}
 trap 'agent-browser close >/dev/null 2>&1 || true' EXIT
 
@@ -21,6 +22,15 @@ button() {
 }
 shows() { agent-browser snapshot -i | grep --quiet --ignore-case -- "$1"; }
 value() { agent-browser eval "$1.then(JSON.stringify)" | jq --raw-output "fromjson | $2"; }
+
+# Orbits the camera with the mouse from one x to another, and lets the head catch up
+orbit() {
+  agent-browser mouse move "$1" 400 >/dev/null
+  agent-browser mouse down >/dev/null
+  agent-browser mouse move "$2" 400 >/dev/null
+  agent-browser mouse up >/dev/null
+  sleep 1.5
+}
 
 until_shows() {
   for _ in {1..40}; do
@@ -70,7 +80,17 @@ for profile in default coder; do
   sleep 2
   check "$profile's avatar draws" "$(value 'stageCheck.drawn()' '. > 0.05')"
   check "$profile's avatar moves" "$(value 'stageCheck.moved()' '. > 0')"
+  check "$profile's hair moves" "$(value 'stageCheck.hairMoved()' '. > 0.001')"
 done
+check 'the avatar blinks' "$(value 'stageCheck.blinks()' .)"
+# The sine of the difference, as a heading wraps at half a turn
+orbit 700 900
+right=$(value 'stageCheck.heading()' .)
+orbit 900 500
+left=$(value 'stageCheck.heading()' .)
+check 'the head follows the camera a little' \
+  "$(jq --null-input "$left - $right | sin | fabs | . > 0.1 and . < 0.8")"
+orbit 700 900
 check 'scrolling zooms, and stops at both limits' "$(value 'stageCheck.zoom()' \
   '.near > .far * 1.5 and (.far - .farther | fabs) < 0.01 and (.near - .nearer | fabs) < 0.02')"
 

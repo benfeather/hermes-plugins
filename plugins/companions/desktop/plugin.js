@@ -65259,6 +65259,894 @@ VRMUtils.rotateVRM0 = rotateVRM0;
  * https://github.com/pixiv/three-vrm/blob/release/LICENSE
  */
 
+// plugins/companions/src/stage/torso.ts
+var TORSO_BONES = [
+  "hips",
+  "spine",
+  "chest",
+  "upperChest",
+  "leftUpperLeg",
+  "rightUpperLeg"
+];
+var OWN_WEIGHT = 0.8;
+var GRAIN = 0.01;
+function weightOn(joints, mesh, vertex) {
+  const indices = mesh.geometry.getAttribute("skinIndex");
+  const weights = mesh.geometry.getAttribute("skinWeight");
+  let total = 0;
+  for (let slot = 0;slot < weights.itemSize; slot += 1) {
+    const joint = mesh.skeleton.bones[indices.getComponent(vertex, slot)];
+    if (joint && joints.has(joint))
+      total += weights.getComponent(vertex, slot);
+  }
+  return total;
+}
+function pointsOver([a, b, c]) {
+  const longest = Math.max(a.distanceTo(b), b.distanceTo(c), c.distanceTo(a));
+  const steps = Math.max(1, Math.ceil(longest / GRAIN));
+  return Array.from({ length: steps + 1 }, (_, along) => Array.from({ length: steps - along + 1 }, (_unused, across) => a.clone().multiplyScalar((steps - along - across) / steps).addScaledVector(b, along / steps).addScaledVector(c, across / steps))).flat();
+}
+function pointsOn(joints, mesh) {
+  const { index } = mesh.geometry;
+  const own = new Map;
+  const cornerAt = (at) => {
+    const vertex = index ? index.getX(at) : at;
+    if (!own.has(vertex)) {
+      const place = mesh.getVertexPosition(vertex, new Vector3);
+      own.set(vertex, weightOn(joints, mesh, vertex) >= OWN_WEIGHT ? mesh.localToWorld(place) : undefined);
+    }
+    return own.get(vertex);
+  };
+  const points = [];
+  const { count } = index ?? mesh.geometry.getAttribute("position");
+  for (let at = 0;at < count; at += 3) {
+    const [a, b, c] = [cornerAt(at), cornerAt(at + 1), cornerAt(at + 2)];
+    if (a && b && c)
+      points.push(...pointsOver([a, b, c]));
+  }
+  return points;
+}
+function torsoSurface(vrm) {
+  const joints = new Set(TORSO_BONES.map((bone) => vrm.humanoid.getRawBoneNode(bone)).filter((node) => node !== null));
+  const surface = [];
+  vrm.scene.traverse((object) => {
+    if (object instanceof SkinnedMesh)
+      surface.push(pointsOn(joints, object));
+  });
+  return surface.flat();
+}
+
+// plugins/companions/src/stage/arm-offset.ts
+var FORWARD = new Vector3(0, 0, 1);
+var HANG = 7 * Math.PI / 180;
+var CLEARANCE = 0.06;
+var MOST = 30 * Math.PI / 180;
+function armOffset({ shoulder, elbow, reach, profile }) {
+  const needed = profile.filter(({ drop }) => drop > elbow / 2 && drop < reach).map(({ drop, halfWidth }) => Math.atan((halfWidth - shoulder) / drop + CLEARANCE));
+  return Math.min(Math.max(HANG, ...needed) - HANG, MOST);
+}
+function spreadArms(clip, arms, angle) {
+  const spread = (track) => {
+    const arm = arms.find(({ node }) => track.name === `${node}.quaternion`);
+    const turned = track.clone();
+    if (!arm)
+      return turned;
+    const outward = new Quaternion().setFromAxisAngle(FORWARD, arm.side * angle);
+    const pose = new Quaternion;
+    for (let at = 0;at < turned.values.length; at += 4)
+      pose.fromArray(turned.values, at).premultiply(outward).toArray(turned.values, at);
+    return turned;
+  };
+  return new AnimationClip(clip.name, clip.duration, clip.tracks.map(spread), clip.blendMode);
+}
+function placeOf(vrm, bone) {
+  return vrm.humanoid.getNormalizedBoneNode(bone)?.getWorldPosition(new Vector3);
+}
+function buildOf(vrm) {
+  const joints = ["UpperArm", "LowerArm", "Hand", "MiddleDistal"].map((joint) => placeOf(vrm, `left${joint}`)).filter((place) => place !== undefined);
+  const [shoulder, elbow] = joints;
+  if (!shoulder || !elbow)
+    return;
+  return {
+    shoulder: Math.abs(shoulder.x),
+    elbow: shoulder.distanceTo(elbow),
+    reach: joints.slice(1).reduce((sum, at, i) => sum + at.distanceTo(joints[i] ?? at), 0),
+    profile: torsoSurface(vrm).map(({ x, y }) => ({
+      drop: shoulder.y - y,
+      halfWidth: Math.abs(x)
+    }))
+  };
+}
+function clipFitter(vrm) {
+  vrm.scene.updateWorldMatrix(true, true);
+  const build = buildOf(vrm);
+  const angle = build ? armOffset(build) : 0;
+  const arms = ["leftUpperArm", "rightUpperArm"].flatMap((bone) => {
+    const arm = vrm.humanoid.getNormalizedBoneNode(bone);
+    return arm ? [{ node: arm.name, side: Math.sign(arm.position.x) }] : [];
+  });
+  return (clip) => spreadArms(clip, arms, angle);
+}
+
+// plugins/companions/src/stage/clip-player.ts
+var FADE_SECONDS = 0.4;
+async function loadClips(paths, load) {
+  const loading = new Map;
+  const clipAt = (path) => {
+    const clip = loading.get(path) ?? load(path);
+    loading.set(path, clip);
+    return clip;
+  };
+  const [idle, listening, thinking, talking] = await Promise.all([
+    clipAt(paths.idle),
+    clipAt(paths.listening),
+    clipAt(paths.thinking),
+    clipAt(paths.talking)
+  ]);
+  return { idle, listening, thinking, talking };
+}
+function createClipPlayer(root, clips) {
+  const mixer = new AnimationMixer(root);
+  let playing = mixer.clipAction(clips.idle).play();
+  return {
+    setState: (state) => {
+      const next = mixer.clipAction(clips[state]);
+      if (next === playing)
+        return;
+      next.reset().play().crossFadeFrom(playing, FADE_SECONDS, false);
+      playing = next;
+    },
+    update: (delta) => {
+      mixer.update(delta);
+    }
+  };
+}
+// node_modules/.bun/@pixiv+three-vrm@3.7.0+6c0c0a5bad5ec5f5/node_modules/@pixiv/three-vrm/lib/nodes/index.module.js
+/*!
+ * @pixiv/three-vrm v3.7.0
+ * VRM file loader for three.js.
+ *
+ * Copyright (c) 2019-2026 pixiv Inc.
+ * @pixiv/three-vrm is distributed under MIT License
+ * https://github.com/pixiv/three-vrm/blob/release/LICENSE
+ */
+var threeRevision = parseInt(REVISION, 10);
+if (threeRevision < 174) {
+  console.warn(`MToonNodeMaterial requires Three.js r174 or higher (You are using r${threeRevision}). This would not work correctly.`);
+}
+var refColor = materialReference("color", "color");
+var refMap = materialReference("map", "texture");
+var refNormalMap = materialReference("normalMap", "texture");
+var refNormalScale = materialReference("normalScale", "vec2");
+var refEmissive = materialReference("emissive", "color");
+var refEmissiveIntensity = materialReference("emissiveIntensity", "float");
+var refEmissiveMap = materialReference("emissiveMap", "texture");
+var refShadeColorFactor = materialReference("shadeColorFactor", "color");
+var refShadeMultiplyTexture = materialReference("shadeMultiplyTexture", "texture");
+var refShadingShiftFactor = materialReference("shadingShiftFactor", "float");
+var refShadingShiftTexture = materialReference("shadingShiftTexture", "texture");
+var refShadingShiftTextureScale = materialReference("shadingShiftTextureScale", "float");
+var refShadingToonyFactor = materialReference("shadingToonyFactor", "float");
+var refRimLightingMixFactor = materialReference("rimLightingMixFactor", "float");
+var refRimMultiplyTexture = materialReference("rimMultiplyTexture", "texture");
+var refMatcapFactor = materialReference("matcapFactor", "color");
+var refMatcapTexture = materialReference("matcapTexture", "texture");
+var refParametricRimColorFactor = materialReference("parametricRimColorFactor", "color");
+var refParametricRimLiftFactor = materialReference("parametricRimLiftFactor", "float");
+var refParametricRimFresnelPowerFactor = materialReference("parametricRimFresnelPowerFactor", "float");
+var refOutlineWidthMultiplyTexture = materialReference("outlineWidthMultiplyTexture", "texture");
+var refOutlineWidthFactor = materialReference("outlineWidthFactor", "float");
+var refOutlineColorFactor = materialReference("outlineColorFactor", "color");
+var refOutlineLightingMixFactor = materialReference("outlineLightingMixFactor", "float");
+var refUVAnimationMaskTexture = materialReference("uvAnimationMaskTexture", "texture");
+var refUVAnimationScrollXOffset = materialReference("uvAnimationScrollXOffset", "float");
+var refUVAnimationScrollYOffset = materialReference("uvAnimationScrollYOffset", "float");
+var refUVAnimationRotationPhase = materialReference("uvAnimationRotationPhase", "float");
+var MToonAnimatedUVNode = class extends TempNode {
+  constructor(hasMaskTexture) {
+    super("vec2");
+    this.hasMaskTexture = hasMaskTexture;
+  }
+  setup() {
+    let uvAnimationMask = float(1);
+    if (this.hasMaskTexture) {
+      uvAnimationMask = vec4(refUVAnimationMaskTexture).context({ getUV: () => uv$1() }).b;
+    }
+    let animatedUv = uv$1();
+    const phase = refUVAnimationRotationPhase.mul(uvAnimationMask);
+    const c = cos(phase);
+    const s = sin(phase);
+    animatedUv = animatedUv.sub(vec2(0.5, 0.5));
+    animatedUv = animatedUv.mul(mat2(c, s, s.negate(), c));
+    animatedUv = animatedUv.add(vec2(0.5, 0.5));
+    const scroll = vec2(refUVAnimationScrollXOffset, refUVAnimationScrollYOffset).mul(uvAnimationMask);
+    animatedUv = animatedUv.add(scroll);
+    return animatedUv;
+  }
+};
+var normalViewExport = parseInt(REVISION, 10) >= 178 ? "normalView" : "transformedNormalView";
+var normalViewCompat = exports_three_tsl[normalViewExport];
+var shadeColor = nodeImmutable(PropertyNode, "vec3", "ShadeColor");
+var shadingShift = nodeImmutable(PropertyNode, "float", "ShadingShift");
+var shadingToony = nodeImmutable(PropertyNode, "float", "ShadingToony");
+var rimLightingMix = nodeImmutable(PropertyNode, "float", "RimLightingMix");
+var rimMultiply = nodeImmutable(PropertyNode, "vec3", "RimMultiply");
+var matcap = nodeImmutable(PropertyNode, "vec3", "matcap");
+var parametricRim = nodeImmutable(PropertyNode, "vec3", "ParametricRim");
+var linearstep = Fn(({ a, b, t }) => {
+  const top = t.sub(a);
+  const bottom = b.sub(a);
+  return top.div(bottom).clamp();
+});
+var getShading = Fn(({ dotNL, shadow }) => {
+  const feather = float(1).sub(shadingToony);
+  let shading = dotNL.add(shadingShift);
+  shading = linearstep({
+    a: feather.negate(),
+    b: feather,
+    t: shading
+  });
+  shading = shading.mul(shadow);
+  return shading;
+});
+var getDiffuse = Fn(({ shading, lightColor }) => {
+  const feathered = mix(shadeColor, diffuseColor.rgb, shading);
+  const col = lightColor.mul(BRDF_Lambert({ diffuseColor: feathered }));
+  return col;
+});
+function splitShadow(lightNode, lightColor, builder) {
+  var _a;
+  const baseColorNode = lightNode == null ? undefined : lightNode.baseColorNode;
+  const shadowNode = lightNode == null ? undefined : lightNode.shadowNode;
+  if (lightNode == null || baseColorNode == null || shadowNode == null || lightNode.colorNode === baseColorNode || builder.context.getShadow) {
+    return { lightColor, shadow: float(1) };
+  }
+  const savedColorNode = lightNode.colorNode;
+  let unshadowedLightColor;
+  try {
+    lightNode.colorNode = baseColorNode;
+    unshadowedLightColor = (_a = lightNode.setupDirect(builder)) == null ? undefined : _a.lightColor;
+  } finally {
+    lightNode.colorNode = savedColorNode;
+  }
+  if (unshadowedLightColor == null) {
+    return { lightColor, shadow: float(1) };
+  }
+  return {
+    lightColor: unshadowedLightColor,
+    shadow: shadowNode
+  };
+}
+var MToonLightingModel = class extends LightingModel {
+  constructor() {
+    super();
+  }
+  direct({ lightDirection, lightColor: shadowedLightColor, lightNode, reflectedLight }, builder) {
+    const dotNL = normalViewCompat.dot(lightDirection).clamp(-1, 1);
+    const { lightColor, shadow } = splitShadow(lightNode, shadowedLightColor, builder);
+    const shading = getShading({
+      dotNL,
+      shadow
+    });
+    reflectedLight.directDiffuse.addAssign(getDiffuse({
+      shading,
+      lightColor
+    }));
+    reflectedLight.directSpecular.addAssign(parametricRim.add(matcap).mul(rimMultiply).mul(mix(vec3(0), BRDF_Lambert({ diffuseColor: lightColor }), rimLightingMix)));
+  }
+  indirect(builder) {
+    this.indirectDiffuse(builder);
+    this.indirectSpecular(builder);
+  }
+  indirectDiffuse(builder) {
+    const context = builder.context;
+    const { irradiance, reflectedLight } = context;
+    reflectedLight.indirectDiffuse.addAssign(irradiance.mul(BRDF_Lambert({ diffuseColor: diffuseColor.rgb })));
+  }
+  indirectSpecular(builder) {
+    const context = builder.context;
+    const { irradiance, reflectedLight } = context;
+    reflectedLight.indirectSpecular.addAssign(parametricRim.add(matcap).mul(rimMultiply).mul(mix(vec3(1), BRDF_Lambert({ diffuseColor: irradiance }), rimLightingMix)));
+  }
+};
+var MToonMaterialOutlineWidthMode2 = {
+  None: "none",
+  WorldCoordinates: "worldCoordinates",
+  ScreenCoordinates: "screenCoordinates"
+};
+var mtoonParametricRim = Fn(({
+  parametricRimLift,
+  parametricRimFresnelPower,
+  parametricRimColor
+}) => {
+  const viewDir = positionView.normalize();
+  const dotNV = normalViewCompat.dot(viewDir.negate());
+  const rim = float(1).sub(dotNV).add(parametricRimLift).clamp().pow(parametricRimFresnelPower);
+  return rim.mul(parametricRimColor);
+});
+var MToonNodeMaterial = class extends NodeMaterial {
+  customProgramCacheKey() {
+    let cacheKey = super.customProgramCacheKey();
+    cacheKey += `isOutline:${this.isOutline},`;
+    return cacheKey;
+  }
+  get isMToonNodeMaterial() {
+    return true;
+  }
+  constructor(parameters = {}) {
+    super();
+    if (parameters.transparentWithZWrite) {
+      parameters.depthWrite = true;
+    }
+    delete parameters.transparentWithZWrite;
+    delete parameters.giEqualizationFactor;
+    delete parameters.v0CompatShade;
+    delete parameters.debugMode;
+    this.emissiveNode = null;
+    this.lights = true;
+    this.color = new Color(1, 1, 1);
+    this.map = null;
+    this.emissive = new Color(0, 0, 0);
+    this.emissiveIntensity = 1;
+    this.emissiveMap = null;
+    this.normalMap = null;
+    this.normalScale = new Vector2(1, 1);
+    this.shadeColorFactor = new Color(0, 0, 0);
+    this.shadeMultiplyTexture = null;
+    this.shadingShiftFactor = 0;
+    this.shadingShiftTexture = null;
+    this.shadingShiftTextureScale = 1;
+    this.shadingToonyFactor = 0.9;
+    this.rimLightingMixFactor = 1;
+    this.rimMultiplyTexture = null;
+    this.matcapFactor = new Color(1, 1, 1);
+    this.matcapTexture = null;
+    this.parametricRimColorFactor = new Color(0, 0, 0);
+    this.parametricRimLiftFactor = 0;
+    this.parametricRimFresnelPowerFactor = 5;
+    this.outlineWidthMode = MToonMaterialOutlineWidthMode2.None;
+    this.outlineWidthMultiplyTexture = null;
+    this.outlineWidthFactor = 0;
+    this.outlineColorFactor = new Color(0, 0, 0);
+    this.outlineLightingMixFactor = 1;
+    this.uvAnimationScrollXSpeedFactor = 0;
+    this.uvAnimationScrollYSpeedFactor = 0;
+    this.uvAnimationRotationSpeedFactor = 0;
+    this.uvAnimationMaskTexture = null;
+    this.shadeColorNode = null;
+    this.shadingShiftNode = null;
+    this.shadingToonyNode = null;
+    this.rimLightingMixNode = null;
+    this.rimMultiplyNode = null;
+    this.matcapNode = null;
+    this.parametricRimColorNode = null;
+    this.parametricRimLiftNode = null;
+    this.parametricRimFresnelPowerNode = null;
+    this.uvAnimationScrollXOffset = 0;
+    this.uvAnimationScrollYOffset = 0;
+    this.uvAnimationRotationPhase = 0;
+    this.isOutline = false;
+    this._animatedUVNode = null;
+    this.setValues(parameters);
+  }
+  setupLightingModel() {
+    return new MToonLightingModel;
+  }
+  setup(builder) {
+    var _a;
+    this._animatedUVNode = new MToonAnimatedUVNode((_a = this.uvAnimationMaskTexture && this.uvAnimationMaskTexture.isTexture === true) != null ? _a : false);
+    super.setup(builder);
+  }
+  setupDiffuseColor(builder) {
+    let tempColorNode = null;
+    if (this.colorNode == null) {
+      tempColorNode = vec4(refColor.rgb, 1);
+      if (this.map && this.map.isTexture === true) {
+        const map = refMap.context({ getUV: () => this._animatedUVNode });
+        tempColorNode = tempColorNode.mul(map);
+      }
+      this.colorNode = tempColorNode;
+    }
+    if (this.vertexColors === true && builder.geometry.hasAttribute("color")) {
+      console.warn("MToonNodeMaterial: MToon ignores vertex colors. Consider using a model without vertex colors instead.");
+      this.vertexColors = false;
+    }
+    super.setupDiffuseColor(builder);
+    if (parseInt(REVISION, 10) < 166) {
+      if (this.transparent === false && this.blending === NormalBlending && this.alphaToCoverage === false) {
+        diffuseColor.a.assign(1);
+      }
+    }
+    if (this.colorNode === tempColorNode) {
+      this.colorNode = null;
+    }
+  }
+  setupVariants() {
+    shadeColor.assign(this._setupShadeColorNode());
+    shadingShift.assign(this._setupShadingShiftNode());
+    shadingToony.assign(this._setupShadingToonyNode());
+    rimLightingMix.assign(this._setupRimLightingMixNode());
+    rimMultiply.assign(this._setupRimMultiplyNode());
+    matcap.assign(this._setupMatcapNode());
+    parametricRim.assign(this._setupParametricRimNode());
+  }
+  setupNormal(builder) {
+    const tempNormalNode = this.normalNode;
+    if (this.normalNode == null) {
+      this.normalNode = materialNormal;
+      if (this.normalMap && this.normalMap.isTexture === true) {
+        const map = refNormalMap.context({ getUV: () => this._animatedUVNode });
+        this.normalNode = normalMap(map, refNormalScale);
+      }
+      if (this.isOutline) {
+        this.normalNode = this.normalNode.negate();
+      }
+    }
+    const ret = this.normalNode;
+    this.normalNode = tempNormalNode;
+    return ret;
+  }
+  setupLighting(builder) {
+    let tempEmissiveNode = null;
+    if (this.emissiveNode == null) {
+      tempEmissiveNode = refEmissive.rgb.mul(refEmissiveIntensity);
+      if (this.emissiveMap && this.emissiveMap.isTexture === true) {
+        const map = refEmissiveMap.context({ getUV: () => this._animatedUVNode });
+        tempEmissiveNode = tempEmissiveNode.mul(map.rgb);
+      }
+      this.emissiveNode = tempEmissiveNode;
+    }
+    const ret = super.setupLighting(builder);
+    if (this.emissiveNode === tempEmissiveNode) {
+      this.emissiveNode = null;
+    }
+    return ret;
+  }
+  setupOutput(builder, outputNode) {
+    if (this.isOutline && this.outlineWidthMode !== MToonMaterialOutlineWidthMode2.None) {
+      outputNode = vec4(mix(refOutlineColorFactor, outputNode.xyz.mul(refOutlineColorFactor), refOutlineLightingMixFactor), outputNode.w);
+    }
+    return super.setupOutput(builder, outputNode);
+  }
+  setupPosition(builder) {
+    var _a, _b;
+    const tempPositionNode = this.positionNode;
+    if (this.isOutline && this.outlineWidthMode !== MToonMaterialOutlineWidthMode2.None) {
+      (_a = this.positionNode) != null || (this.positionNode = positionLocal);
+      const normalLocalNormalized = normalLocal.normalize();
+      let width = refOutlineWidthFactor;
+      if (this.outlineWidthMultiplyTexture && this.outlineWidthMultiplyTexture.isTexture === true) {
+        const map = refOutlineWidthMultiplyTexture.context({ getUV: () => this._animatedUVNode });
+        width = width.mul(map.g);
+      }
+      const worldNormalLength = length(modelNormalMatrix.mul(normalLocalNormalized));
+      const outlineOffset = width.mul(worldNormalLength).mul(normalLocalNormalized);
+      if (this.outlineWidthMode === MToonMaterialOutlineWidthMode2.WorldCoordinates) {
+        this.positionNode = this.positionNode.add(outlineOffset);
+      } else if (this.outlineWidthMode === MToonMaterialOutlineWidthMode2.ScreenCoordinates) {
+        const clipScale = cameraProjectionMatrix.element(1).y;
+        const tempPositionView = modelViewMatrix.mul(positionLocal);
+        this.positionNode = this.positionNode.add(outlineOffset.div(clipScale).mul(tempPositionView.z.negate()));
+      }
+      (_b = this.positionNode) != null || (this.positionNode = positionLocal);
+    }
+    const ret = super.setupPosition(builder);
+    ret.z.add(ret.w.mul(0.000001));
+    this.positionNode = tempPositionNode;
+    return ret;
+  }
+  copy(source) {
+    var _a, _b, _c, _d, _e, _f, _g, _h, _i, _j, _k, _l, _m, _n, _o, _p, _q, _r, _s;
+    this.color.copy(source.color);
+    this.map = (_a = source.map) != null ? _a : null;
+    this.emissive.copy(source.emissive);
+    this.emissiveIntensity = source.emissiveIntensity;
+    this.emissiveMap = (_b = source.emissiveMap) != null ? _b : null;
+    this.normalMap = (_c = source.normalMap) != null ? _c : null;
+    this.normalScale.copy(source.normalScale);
+    this.shadeColorFactor.copy(source.shadeColorFactor);
+    this.shadeMultiplyTexture = (_d = source.shadeMultiplyTexture) != null ? _d : null;
+    this.shadingShiftFactor = source.shadingShiftFactor;
+    this.shadingShiftTexture = (_e = source.shadingShiftTexture) != null ? _e : null;
+    this.shadingShiftTextureScale = source.shadingShiftTextureScale;
+    this.shadingToonyFactor = source.shadingToonyFactor;
+    this.rimLightingMixFactor = source.rimLightingMixFactor;
+    this.rimMultiplyTexture = (_f = source.rimMultiplyTexture) != null ? _f : null;
+    this.matcapFactor.copy(source.matcapFactor);
+    this.matcapTexture = (_g = source.matcapTexture) != null ? _g : null;
+    this.parametricRimColorFactor.copy(source.parametricRimColorFactor);
+    this.parametricRimLiftFactor = source.parametricRimLiftFactor;
+    this.parametricRimFresnelPowerFactor = source.parametricRimFresnelPowerFactor;
+    this.outlineWidthMode = source.outlineWidthMode;
+    this.outlineWidthMultiplyTexture = (_h = source.outlineWidthMultiplyTexture) != null ? _h : null;
+    this.outlineWidthFactor = source.outlineWidthFactor;
+    this.outlineColorFactor.copy(source.outlineColorFactor);
+    this.outlineLightingMixFactor = source.outlineLightingMixFactor;
+    this.uvAnimationScrollXSpeedFactor = source.uvAnimationScrollXSpeedFactor;
+    this.uvAnimationScrollYSpeedFactor = source.uvAnimationScrollYSpeedFactor;
+    this.uvAnimationRotationSpeedFactor = source.uvAnimationRotationSpeedFactor;
+    this.uvAnimationMaskTexture = (_i = source.uvAnimationMaskTexture) != null ? _i : null;
+    this.shadeColorNode = (_j = source.shadeColorNode) != null ? _j : null;
+    this.shadingShiftNode = (_k = source.shadingShiftNode) != null ? _k : null;
+    this.shadingToonyNode = (_l = source.shadingToonyNode) != null ? _l : null;
+    this.rimLightingMixNode = (_m = source.rimLightingMixNode) != null ? _m : null;
+    this.rimMultiplyNode = (_n = source.rimMultiplyNode) != null ? _n : null;
+    this.matcapNode = (_o = source.matcapNode) != null ? _o : null;
+    this.parametricRimColorNode = (_p = source.parametricRimColorNode) != null ? _p : null;
+    this.parametricRimLiftNode = (_q = source.parametricRimLiftNode) != null ? _q : null;
+    this.parametricRimFresnelPowerNode = (_r = source.parametricRimFresnelPowerNode) != null ? _r : null;
+    this.isOutline = (_s = source.isOutline) != null ? _s : null;
+    return super.copy(source);
+  }
+  update(delta) {
+    this.uvAnimationScrollXOffset += delta * this.uvAnimationScrollXSpeedFactor;
+    this.uvAnimationScrollYOffset += delta * this.uvAnimationScrollYSpeedFactor;
+    this.uvAnimationRotationPhase += delta * this.uvAnimationRotationSpeedFactor;
+  }
+  _setupShadeColorNode() {
+    if (this.shadeColorNode != null) {
+      return this.shadeColorNode.rgb;
+    }
+    let shadeColorNode = refShadeColorFactor.rgb;
+    if (this.shadeMultiplyTexture && this.shadeMultiplyTexture.isTexture === true) {
+      const map = refShadeMultiplyTexture.context({ getUV: () => this._animatedUVNode });
+      shadeColorNode = shadeColorNode.mul(map.rgb);
+    }
+    return shadeColorNode;
+  }
+  _setupShadingShiftNode() {
+    if (this.shadingShiftNode != null) {
+      return float(this.shadingShiftNode);
+    }
+    let shadingShiftNode = refShadingShiftFactor;
+    if (this.shadingShiftTexture && this.shadingShiftTexture.isTexture === true) {
+      const map = refShadingShiftTexture.context({ getUV: () => this._animatedUVNode });
+      shadingShiftNode = shadingShiftNode.add(map.r.mul(refShadingShiftTextureScale));
+    }
+    return shadingShiftNode;
+  }
+  _setupShadingToonyNode() {
+    if (this.shadingToonyNode != null) {
+      return float(this.shadingToonyNode);
+    }
+    return refShadingToonyFactor;
+  }
+  _setupRimLightingMixNode() {
+    if (this.rimLightingMixNode != null) {
+      return float(this.rimLightingMixNode);
+    }
+    return refRimLightingMixFactor;
+  }
+  _setupRimMultiplyNode() {
+    if (this.rimMultiplyNode != null) {
+      return this.rimMultiplyNode.rgb;
+    }
+    if (this.rimMultiplyTexture && this.rimMultiplyTexture.isTexture === true) {
+      const map = refRimMultiplyTexture.context({ getUV: () => this._animatedUVNode });
+      return map.rgb;
+    }
+    return vec3(1);
+  }
+  _setupMatcapNode() {
+    if (this.matcapNode != null) {
+      return this.matcapNode.rgb;
+    }
+    if (this.matcapTexture && this.matcapTexture.isTexture === true) {
+      const map = refMatcapTexture.context({
+        getUV: () => matcapUV.mul(vec2(1, -1)).add(vec2(0, 1))
+      });
+      return map.rgb.mul(refMatcapFactor.rgb);
+    }
+    return vec3(0);
+  }
+  _setupParametricRimNode() {
+    const parametricRimColor = this.parametricRimColorNode != null ? this.parametricRimColorNode.rgb : refParametricRimColorFactor.rgb;
+    const parametricRimLift = this.parametricRimLiftNode != null ? float(this.parametricRimLiftNode) : refParametricRimLiftFactor;
+    const parametricRimFresnelPower = this.parametricRimFresnelPowerNode != null ? float(this.parametricRimFresnelPowerNode) : refParametricRimFresnelPowerFactor;
+    return mtoonParametricRim({
+      parametricRimLift,
+      parametricRimFresnelPower,
+      parametricRimColor
+    });
+  }
+};
+/*!
+ * @pixiv/three-vrm-materials-mtoon v3.7.0
+ * MToon (toon material) module for @pixiv/three-vrm
+ *
+ * Copyright (c) 2019-2026 pixiv Inc.
+ * @pixiv/three-vrm-materials-mtoon is distributed under MIT License
+ * https://github.com/pixiv/three-vrm/blob/release/LICENSE
+ */
+
+// plugins/companions/src/stage/blink.ts
+var FALL = 0.06;
+var SHUT = 0.04;
+var RISE = 0.12;
+var BLINK = FALL + SHUT + RISE;
+var SHORTEST_GAP = 1.2;
+var LONGEST_GAP = 6.5;
+function lids(time) {
+  if (time < FALL)
+    return Math.max(time / FALL, 0);
+  if (time < FALL + SHUT)
+    return 1;
+  return Math.max(1 - (time - FALL - SHUT) / RISE, 0);
+}
+function createBlink(random) {
+  const gap = () => SHORTEST_GAP + random() ** 2 * (LONGEST_GAP - SHORTEST_GAP);
+  let time = -gap();
+  return (delta) => {
+    time += delta;
+    if (time >= BLINK)
+      time = -gap();
+    return lids(time);
+  };
+}
+
+// plugins/companions/src/stage/breathing.ts
+var SECONDS = 3.8;
+var CHEST = 0.025;
+var SHOULDERS = 0.05;
+var LEFT = new Vector3(1, 0, 0);
+var AHEAD = new Vector3(0, 0, 1);
+function breathe(overlay, time) {
+  const phase = time / SECONDS * 2 * Math.PI;
+  const breath = Math.sin(phase + 0.4 * Math.sin(phase));
+  overlay.turn("chest", LEFT, -CHEST * breath);
+  overlay.turn("neck", LEFT, CHEST * breath);
+  overlay.turn("leftShoulder", AHEAD, SHOULDERS * breath);
+  overlay.turn("leftUpperArm", AHEAD, -SHOULDERS * breath);
+  overlay.turn("rightShoulder", AHEAD, -SHOULDERS * breath);
+  overlay.turn("rightUpperArm", AHEAD, SHOULDERS * breath);
+}
+
+// plugins/companions/src/stage/overlay.ts
+function bodyAxes(vrm) {
+  return vrm.scene.quaternion.clone().invert();
+}
+function createOverlay(vrm) {
+  const { humanoid } = vrm;
+  const axes = bodyAxes(vrm);
+  const hips = humanoid.getNormalizedBoneNode("hips");
+  const turned = new Map;
+  let hipsPlace;
+  const turnBone = (bone, axis, radians) => {
+    if (!turned.has(bone))
+      turned.set(bone, bone.quaternion.clone());
+    bone.quaternion.premultiply(new Quaternion().setFromAxisAngle(axis, radians));
+  };
+  return {
+    turn: (name, axis, radians) => {
+      const bone = humanoid.getNormalizedBoneNode(name);
+      if (bone)
+        turnBone(bone, axis.clone().applyQuaternion(axes), radians);
+    },
+    turnInWorld: (name, axis, radians) => {
+      const bone = humanoid.getNormalizedBoneNode(name);
+      if (!bone?.parent)
+        return;
+      const fromWorld = bone.parent.getWorldQuaternion(new Quaternion).invert();
+      turnBone(bone, axis.clone().applyQuaternion(fromWorld), radians);
+    },
+    shiftHips: (by) => {
+      if (!hips)
+        return;
+      hipsPlace ??= hips.position.clone();
+      hips.position.add(by.clone().applyQuaternion(hips.quaternion));
+    },
+    clear: () => {
+      for (const [bone, turn] of turned)
+        bone.quaternion.copy(turn);
+      turned.clear();
+      if (hipsPlace)
+        hips?.position.copy(hipsPlace);
+      hipsPlace = undefined;
+    }
+  };
+}
+
+// plugins/companions/src/stage/gaze.ts
+var HEAD_SHARE = 0.4;
+var MOST_TURN = 0.35;
+var NECK_SHARE = 0.4;
+var FOLLOW = 5;
+function createGaze(vrm, overlay) {
+  const { humanoid, lookAt } = vrm;
+  const ahead = new Vector3(0, 0, 1).applyQuaternion(bodyAxes(vrm));
+  let aim;
+  return {
+    turnHead: (delta, watcher) => {
+      aim ??= watcher.clone();
+      aim.lerp(watcher, 1 - Math.exp(-FOLLOW * delta));
+      const head = humanoid.getNormalizedBoneNode("head");
+      if (!head)
+        return;
+      const facing = ahead.clone().applyQuaternion(head.getWorldQuaternion(new Quaternion));
+      const wanted = aim.clone().sub(head.getWorldPosition(new Vector3));
+      const turn = Math.min(facing.angleTo(wanted) * HEAD_SHARE, MOST_TURN);
+      const axis = facing.cross(wanted).normalize();
+      const neckTurn = humanoid.getNormalizedBoneNode("neck") ? turn * NECK_SHARE : 0;
+      overlay.turnInWorld("neck", axis, neckTurn);
+      overlay.turnInWorld("head", axis, turn - neckTurn);
+    },
+    aimEyes: () => {
+      if (!lookAt || !aim)
+        return;
+      humanoid.getRawBoneNode("head")?.updateWorldMatrix(true, false);
+      lookAt.lookAt(aim);
+    }
+  };
+}
+
+// plugins/companions/src/stage/spring-tuning.ts
+var SPRING_STEP = 1 / 60;
+var SOFT = 8;
+var KEPT = 0.25;
+var DAMPING = 0.4;
+var LEAST_GRAVITY = 0.15;
+function soften(spring, length) {
+  const pull = spring.stiffness + spring.gravityPower;
+  const quickness = Math.sqrt(pull / (length * SPRING_STEP));
+  if (!(length > 0) || quickness <= SOFT)
+    return spring;
+  const slowed = SOFT * (quickness / SOFT) ** KEPT;
+  const stiffness = spring.stiffness * (slowed / quickness) ** 2;
+  const gravity = spring.gravityPower * (slowed / quickness) ** 2;
+  const decay = Math.exp(-2 * DAMPING * slowed * SPRING_STEP);
+  return {
+    stiffness,
+    gravityPower: Math.max(gravity, stiffness * LEAST_GRAVITY),
+    dragForce: 1 - decay * (1 + (slowed * SPRING_STEP) ** 2)
+  };
+}
+
+// plugins/companions/src/stage/wind.ts
+var FORCE = 0.1;
+var LAG_ACROSS = 1.6;
+var LAG_DOWN = 0.9;
+var breeze = (time, place) => {
+  const local = time - place.x * LAG_ACROSS + place.y * LAG_DOWN;
+  const gust = 0.5 + 0.5 * Math.sin(local * 0.9 + 1.3 * Math.sin(local * 0.37));
+  const flutter = 0.3 * Math.sin(local * 4.3 + Math.sin(local * 1.7));
+  const heading = 0.5 + 0.5 * Math.sin(local * 0.23);
+  const force = FORCE * (0.2 + gust * (0.8 + flutter));
+  return new Vector3(Math.cos(heading), 0, -Math.sin(heading)).multiplyScalar(force);
+};
+
+// plugins/companions/src/stage/secondary-motion.ts
+var LONGEST_CATCH_UP = 0.1;
+var FLESH = /breast|bust|oppai|mune|胸|乳/iu;
+function tune(joint) {
+  const root = joint.bone.getWorldPosition(new Vector3);
+  const tip = joint.bone.localToWorld(joint.initialLocalChildPosition.clone());
+  Object.assign(joint.settings, soften(joint.settings, root.distanceTo(tip)));
+}
+function exposed(joint) {
+  const { gravityDir, gravityPower, stiffness } = joint.settings;
+  return {
+    joint,
+    gravity: gravityDir.clone().multiplyScalar(gravityPower),
+    pull: stiffness + gravityPower
+  };
+}
+function blow({ joint, gravity, pull }, time, wind) {
+  const place = joint.bone.getWorldPosition(new Vector3);
+  joint.settings.gravityDir.copy(gravity).addScaledVector(wind(time, place), pull);
+  joint.settings.gravityPower = 1;
+}
+function createSecondaryMotion(vrm, wind = breeze) {
+  const { scene, springBoneManager: springs } = vrm;
+  if (!springs)
+    return { update: () => {} };
+  scene.updateWorldMatrix(true, true);
+  const loose = [...springs.joints].filter(({ bone }) => !FLESH.test(bone.name));
+  for (const joint of loose)
+    tune(joint);
+  const blown = loose.map((joint) => exposed(joint));
+  let shown;
+  let time = 0;
+  let owed = 0;
+  const seat = () => {
+    scene.updateWorldMatrix(true, true);
+    springs.reset();
+    return [...springs.joints].map(({ bone }) => ({
+      bone,
+      before: bone.quaternion.clone(),
+      after: bone.quaternion.clone()
+    }));
+  };
+  const step = (bones) => {
+    for (const { bone, after } of bones) {
+      bone.quaternion.copy(after);
+      bone.updateMatrix();
+    }
+    scene.updateWorldMatrix(true, true);
+    for (const each of blown)
+      blow(each, time, wind);
+    springs.update(SPRING_STEP);
+    time += SPRING_STEP;
+    for (const { bone, before, after } of bones) {
+      before.copy(after);
+      after.copy(bone.quaternion);
+    }
+  };
+  return {
+    update: (delta) => {
+      shown ??= seat();
+      owed += Math.min(delta, LONGEST_CATCH_UP);
+      for (;owed >= SPRING_STEP; owed -= SPRING_STEP)
+        step(shown);
+      for (const { bone, before, after } of shown) {
+        bone.quaternion.slerpQuaternions(before, after, owed / SPRING_STEP);
+        bone.updateMatrix();
+      }
+    }
+  };
+}
+
+// plugins/companions/src/stage/sway.ts
+var SIDEWAYS = 0.016;
+var TO_AND_FRO = 0.006;
+var BALANCE = 0.6;
+var LEFT2 = new Vector3(1, 0, 0);
+var AHEAD2 = new Vector3(0, 0, 1);
+function drift(time, seconds) {
+  const phase = time / seconds * 2 * Math.PI;
+  return 0.65 * Math.sin(phase) + 0.35 * Math.sin(phase * 0.618 + 1);
+}
+function sway(vrm, overlay, time) {
+  const hips = vrm.humanoid.getNormalizedBoneNode("hips");
+  const leg = vrm.humanoid.getNormalizedBoneNode("leftUpperLeg");
+  const foot = vrm.humanoid.getNormalizedBoneNode("leftFoot");
+  if (!hips || !leg || !foot)
+    return;
+  const reach = () => hips.worldToLocal(foot.getWorldPosition(new Vector3));
+  const planted = reach();
+  for (const [axis, lean] of [
+    [AHEAD2, SIDEWAYS * drift(time, 8.3)],
+    [LEFT2, TO_AND_FRO * drift(time, 6.1)]
+  ]) {
+    for (const name of ["leftUpperLeg", "rightUpperLeg"])
+      overlay.turn(name, axis, lean);
+    for (const name of ["leftFoot", "rightFoot"])
+      overlay.turn(name, axis, -lean);
+    overlay.turn("spine", axis, -lean * BALANCE);
+  }
+  overlay.shiftHips(planted.sub(reach()));
+}
+
+// plugins/companions/src/stage/vitals.ts
+function createVitals(vrm, random = Math.random) {
+  const { expressionManager, humanoid, lookAt, materials, nodeConstraintManager } = vrm;
+  const overlay = createOverlay(vrm);
+  const gaze = createGaze(vrm, overlay);
+  const blink = createBlink(random);
+  const secondaryMotion = createSecondaryMotion(vrm);
+  let time = 0;
+  return {
+    update: (delta, watcher) => {
+      time += delta;
+      sway(vrm, overlay, time);
+      breathe(overlay, time);
+      if (watcher)
+        gaze.turnHead(delta, watcher);
+      humanoid.update();
+      overlay.clear();
+      gaze.aimEyes();
+      lookAt?.update(delta);
+      expressionManager?.setValue("blink", blink(delta));
+      expressionManager?.update();
+      nodeConstraintManager?.update();
+      for (const material of materials ?? []) {
+        if (material instanceof MToonNodeMaterial)
+          material.update(delta);
+      }
+      secondaryMotion.update(delta);
+    }
+  };
+}
+
 // node_modules/.bun/@pixiv+three-vrm-animation@3.7.0+6c0c0a5bad5ec5f5/node_modules/@pixiv/three-vrm-animation/lib/three-vrm-animation.module.js
 /*!
  * @pixiv/three-vrm-animation v3.7.0
@@ -66912,463 +67800,6 @@ var VRMAnimationLoaderPlugin = class {
  *
  * Copyright (c) 2019-2026 pixiv Inc.
  * @pixiv/three-vrm-core is distributed under MIT License
- * https://github.com/pixiv/three-vrm/blob/release/LICENSE
- */
-// node_modules/.bun/@pixiv+three-vrm@3.7.0+6c0c0a5bad5ec5f5/node_modules/@pixiv/three-vrm/lib/nodes/index.module.js
-/*!
- * @pixiv/three-vrm v3.7.0
- * VRM file loader for three.js.
- *
- * Copyright (c) 2019-2026 pixiv Inc.
- * @pixiv/three-vrm is distributed under MIT License
- * https://github.com/pixiv/three-vrm/blob/release/LICENSE
- */
-var threeRevision = parseInt(REVISION, 10);
-if (threeRevision < 174) {
-  console.warn(`MToonNodeMaterial requires Three.js r174 or higher (You are using r${threeRevision}). This would not work correctly.`);
-}
-var refColor = materialReference("color", "color");
-var refMap = materialReference("map", "texture");
-var refNormalMap = materialReference("normalMap", "texture");
-var refNormalScale = materialReference("normalScale", "vec2");
-var refEmissive = materialReference("emissive", "color");
-var refEmissiveIntensity = materialReference("emissiveIntensity", "float");
-var refEmissiveMap = materialReference("emissiveMap", "texture");
-var refShadeColorFactor = materialReference("shadeColorFactor", "color");
-var refShadeMultiplyTexture = materialReference("shadeMultiplyTexture", "texture");
-var refShadingShiftFactor = materialReference("shadingShiftFactor", "float");
-var refShadingShiftTexture = materialReference("shadingShiftTexture", "texture");
-var refShadingShiftTextureScale = materialReference("shadingShiftTextureScale", "float");
-var refShadingToonyFactor = materialReference("shadingToonyFactor", "float");
-var refRimLightingMixFactor = materialReference("rimLightingMixFactor", "float");
-var refRimMultiplyTexture = materialReference("rimMultiplyTexture", "texture");
-var refMatcapFactor = materialReference("matcapFactor", "color");
-var refMatcapTexture = materialReference("matcapTexture", "texture");
-var refParametricRimColorFactor = materialReference("parametricRimColorFactor", "color");
-var refParametricRimLiftFactor = materialReference("parametricRimLiftFactor", "float");
-var refParametricRimFresnelPowerFactor = materialReference("parametricRimFresnelPowerFactor", "float");
-var refOutlineWidthMultiplyTexture = materialReference("outlineWidthMultiplyTexture", "texture");
-var refOutlineWidthFactor = materialReference("outlineWidthFactor", "float");
-var refOutlineColorFactor = materialReference("outlineColorFactor", "color");
-var refOutlineLightingMixFactor = materialReference("outlineLightingMixFactor", "float");
-var refUVAnimationMaskTexture = materialReference("uvAnimationMaskTexture", "texture");
-var refUVAnimationScrollXOffset = materialReference("uvAnimationScrollXOffset", "float");
-var refUVAnimationScrollYOffset = materialReference("uvAnimationScrollYOffset", "float");
-var refUVAnimationRotationPhase = materialReference("uvAnimationRotationPhase", "float");
-var MToonAnimatedUVNode = class extends TempNode {
-  constructor(hasMaskTexture) {
-    super("vec2");
-    this.hasMaskTexture = hasMaskTexture;
-  }
-  setup() {
-    let uvAnimationMask = float(1);
-    if (this.hasMaskTexture) {
-      uvAnimationMask = vec4(refUVAnimationMaskTexture).context({ getUV: () => uv$1() }).b;
-    }
-    let animatedUv = uv$1();
-    const phase = refUVAnimationRotationPhase.mul(uvAnimationMask);
-    const c = cos(phase);
-    const s = sin(phase);
-    animatedUv = animatedUv.sub(vec2(0.5, 0.5));
-    animatedUv = animatedUv.mul(mat2(c, s, s.negate(), c));
-    animatedUv = animatedUv.add(vec2(0.5, 0.5));
-    const scroll = vec2(refUVAnimationScrollXOffset, refUVAnimationScrollYOffset).mul(uvAnimationMask);
-    animatedUv = animatedUv.add(scroll);
-    return animatedUv;
-  }
-};
-var normalViewExport = parseInt(REVISION, 10) >= 178 ? "normalView" : "transformedNormalView";
-var normalViewCompat = exports_three_tsl[normalViewExport];
-var shadeColor = nodeImmutable(PropertyNode, "vec3", "ShadeColor");
-var shadingShift = nodeImmutable(PropertyNode, "float", "ShadingShift");
-var shadingToony = nodeImmutable(PropertyNode, "float", "ShadingToony");
-var rimLightingMix = nodeImmutable(PropertyNode, "float", "RimLightingMix");
-var rimMultiply = nodeImmutable(PropertyNode, "vec3", "RimMultiply");
-var matcap = nodeImmutable(PropertyNode, "vec3", "matcap");
-var parametricRim = nodeImmutable(PropertyNode, "vec3", "ParametricRim");
-var linearstep = Fn(({ a, b, t }) => {
-  const top = t.sub(a);
-  const bottom = b.sub(a);
-  return top.div(bottom).clamp();
-});
-var getShading = Fn(({ dotNL, shadow }) => {
-  const feather = float(1).sub(shadingToony);
-  let shading = dotNL.add(shadingShift);
-  shading = linearstep({
-    a: feather.negate(),
-    b: feather,
-    t: shading
-  });
-  shading = shading.mul(shadow);
-  return shading;
-});
-var getDiffuse = Fn(({ shading, lightColor }) => {
-  const feathered = mix(shadeColor, diffuseColor.rgb, shading);
-  const col = lightColor.mul(BRDF_Lambert({ diffuseColor: feathered }));
-  return col;
-});
-function splitShadow(lightNode, lightColor, builder) {
-  var _a;
-  const baseColorNode = lightNode == null ? undefined : lightNode.baseColorNode;
-  const shadowNode = lightNode == null ? undefined : lightNode.shadowNode;
-  if (lightNode == null || baseColorNode == null || shadowNode == null || lightNode.colorNode === baseColorNode || builder.context.getShadow) {
-    return { lightColor, shadow: float(1) };
-  }
-  const savedColorNode = lightNode.colorNode;
-  let unshadowedLightColor;
-  try {
-    lightNode.colorNode = baseColorNode;
-    unshadowedLightColor = (_a = lightNode.setupDirect(builder)) == null ? undefined : _a.lightColor;
-  } finally {
-    lightNode.colorNode = savedColorNode;
-  }
-  if (unshadowedLightColor == null) {
-    return { lightColor, shadow: float(1) };
-  }
-  return {
-    lightColor: unshadowedLightColor,
-    shadow: shadowNode
-  };
-}
-var MToonLightingModel = class extends LightingModel {
-  constructor() {
-    super();
-  }
-  direct({ lightDirection, lightColor: shadowedLightColor, lightNode, reflectedLight }, builder) {
-    const dotNL = normalViewCompat.dot(lightDirection).clamp(-1, 1);
-    const { lightColor, shadow } = splitShadow(lightNode, shadowedLightColor, builder);
-    const shading = getShading({
-      dotNL,
-      shadow
-    });
-    reflectedLight.directDiffuse.addAssign(getDiffuse({
-      shading,
-      lightColor
-    }));
-    reflectedLight.directSpecular.addAssign(parametricRim.add(matcap).mul(rimMultiply).mul(mix(vec3(0), BRDF_Lambert({ diffuseColor: lightColor }), rimLightingMix)));
-  }
-  indirect(builder) {
-    this.indirectDiffuse(builder);
-    this.indirectSpecular(builder);
-  }
-  indirectDiffuse(builder) {
-    const context = builder.context;
-    const { irradiance, reflectedLight } = context;
-    reflectedLight.indirectDiffuse.addAssign(irradiance.mul(BRDF_Lambert({ diffuseColor: diffuseColor.rgb })));
-  }
-  indirectSpecular(builder) {
-    const context = builder.context;
-    const { irradiance, reflectedLight } = context;
-    reflectedLight.indirectSpecular.addAssign(parametricRim.add(matcap).mul(rimMultiply).mul(mix(vec3(1), BRDF_Lambert({ diffuseColor: irradiance }), rimLightingMix)));
-  }
-};
-var MToonMaterialOutlineWidthMode2 = {
-  None: "none",
-  WorldCoordinates: "worldCoordinates",
-  ScreenCoordinates: "screenCoordinates"
-};
-var mtoonParametricRim = Fn(({
-  parametricRimLift,
-  parametricRimFresnelPower,
-  parametricRimColor
-}) => {
-  const viewDir = positionView.normalize();
-  const dotNV = normalViewCompat.dot(viewDir.negate());
-  const rim = float(1).sub(dotNV).add(parametricRimLift).clamp().pow(parametricRimFresnelPower);
-  return rim.mul(parametricRimColor);
-});
-var MToonNodeMaterial = class extends NodeMaterial {
-  customProgramCacheKey() {
-    let cacheKey = super.customProgramCacheKey();
-    cacheKey += `isOutline:${this.isOutline},`;
-    return cacheKey;
-  }
-  get isMToonNodeMaterial() {
-    return true;
-  }
-  constructor(parameters = {}) {
-    super();
-    if (parameters.transparentWithZWrite) {
-      parameters.depthWrite = true;
-    }
-    delete parameters.transparentWithZWrite;
-    delete parameters.giEqualizationFactor;
-    delete parameters.v0CompatShade;
-    delete parameters.debugMode;
-    this.emissiveNode = null;
-    this.lights = true;
-    this.color = new Color(1, 1, 1);
-    this.map = null;
-    this.emissive = new Color(0, 0, 0);
-    this.emissiveIntensity = 1;
-    this.emissiveMap = null;
-    this.normalMap = null;
-    this.normalScale = new Vector2(1, 1);
-    this.shadeColorFactor = new Color(0, 0, 0);
-    this.shadeMultiplyTexture = null;
-    this.shadingShiftFactor = 0;
-    this.shadingShiftTexture = null;
-    this.shadingShiftTextureScale = 1;
-    this.shadingToonyFactor = 0.9;
-    this.rimLightingMixFactor = 1;
-    this.rimMultiplyTexture = null;
-    this.matcapFactor = new Color(1, 1, 1);
-    this.matcapTexture = null;
-    this.parametricRimColorFactor = new Color(0, 0, 0);
-    this.parametricRimLiftFactor = 0;
-    this.parametricRimFresnelPowerFactor = 5;
-    this.outlineWidthMode = MToonMaterialOutlineWidthMode2.None;
-    this.outlineWidthMultiplyTexture = null;
-    this.outlineWidthFactor = 0;
-    this.outlineColorFactor = new Color(0, 0, 0);
-    this.outlineLightingMixFactor = 1;
-    this.uvAnimationScrollXSpeedFactor = 0;
-    this.uvAnimationScrollYSpeedFactor = 0;
-    this.uvAnimationRotationSpeedFactor = 0;
-    this.uvAnimationMaskTexture = null;
-    this.shadeColorNode = null;
-    this.shadingShiftNode = null;
-    this.shadingToonyNode = null;
-    this.rimLightingMixNode = null;
-    this.rimMultiplyNode = null;
-    this.matcapNode = null;
-    this.parametricRimColorNode = null;
-    this.parametricRimLiftNode = null;
-    this.parametricRimFresnelPowerNode = null;
-    this.uvAnimationScrollXOffset = 0;
-    this.uvAnimationScrollYOffset = 0;
-    this.uvAnimationRotationPhase = 0;
-    this.isOutline = false;
-    this._animatedUVNode = null;
-    this.setValues(parameters);
-  }
-  setupLightingModel() {
-    return new MToonLightingModel;
-  }
-  setup(builder) {
-    var _a;
-    this._animatedUVNode = new MToonAnimatedUVNode((_a = this.uvAnimationMaskTexture && this.uvAnimationMaskTexture.isTexture === true) != null ? _a : false);
-    super.setup(builder);
-  }
-  setupDiffuseColor(builder) {
-    let tempColorNode = null;
-    if (this.colorNode == null) {
-      tempColorNode = vec4(refColor.rgb, 1);
-      if (this.map && this.map.isTexture === true) {
-        const map = refMap.context({ getUV: () => this._animatedUVNode });
-        tempColorNode = tempColorNode.mul(map);
-      }
-      this.colorNode = tempColorNode;
-    }
-    if (this.vertexColors === true && builder.geometry.hasAttribute("color")) {
-      console.warn("MToonNodeMaterial: MToon ignores vertex colors. Consider using a model without vertex colors instead.");
-      this.vertexColors = false;
-    }
-    super.setupDiffuseColor(builder);
-    if (parseInt(REVISION, 10) < 166) {
-      if (this.transparent === false && this.blending === NormalBlending && this.alphaToCoverage === false) {
-        diffuseColor.a.assign(1);
-      }
-    }
-    if (this.colorNode === tempColorNode) {
-      this.colorNode = null;
-    }
-  }
-  setupVariants() {
-    shadeColor.assign(this._setupShadeColorNode());
-    shadingShift.assign(this._setupShadingShiftNode());
-    shadingToony.assign(this._setupShadingToonyNode());
-    rimLightingMix.assign(this._setupRimLightingMixNode());
-    rimMultiply.assign(this._setupRimMultiplyNode());
-    matcap.assign(this._setupMatcapNode());
-    parametricRim.assign(this._setupParametricRimNode());
-  }
-  setupNormal(builder) {
-    const tempNormalNode = this.normalNode;
-    if (this.normalNode == null) {
-      this.normalNode = materialNormal;
-      if (this.normalMap && this.normalMap.isTexture === true) {
-        const map = refNormalMap.context({ getUV: () => this._animatedUVNode });
-        this.normalNode = normalMap(map, refNormalScale);
-      }
-      if (this.isOutline) {
-        this.normalNode = this.normalNode.negate();
-      }
-    }
-    const ret = this.normalNode;
-    this.normalNode = tempNormalNode;
-    return ret;
-  }
-  setupLighting(builder) {
-    let tempEmissiveNode = null;
-    if (this.emissiveNode == null) {
-      tempEmissiveNode = refEmissive.rgb.mul(refEmissiveIntensity);
-      if (this.emissiveMap && this.emissiveMap.isTexture === true) {
-        const map = refEmissiveMap.context({ getUV: () => this._animatedUVNode });
-        tempEmissiveNode = tempEmissiveNode.mul(map.rgb);
-      }
-      this.emissiveNode = tempEmissiveNode;
-    }
-    const ret = super.setupLighting(builder);
-    if (this.emissiveNode === tempEmissiveNode) {
-      this.emissiveNode = null;
-    }
-    return ret;
-  }
-  setupOutput(builder, outputNode) {
-    if (this.isOutline && this.outlineWidthMode !== MToonMaterialOutlineWidthMode2.None) {
-      outputNode = vec4(mix(refOutlineColorFactor, outputNode.xyz.mul(refOutlineColorFactor), refOutlineLightingMixFactor), outputNode.w);
-    }
-    return super.setupOutput(builder, outputNode);
-  }
-  setupPosition(builder) {
-    var _a, _b;
-    const tempPositionNode = this.positionNode;
-    if (this.isOutline && this.outlineWidthMode !== MToonMaterialOutlineWidthMode2.None) {
-      (_a = this.positionNode) != null || (this.positionNode = positionLocal);
-      const normalLocalNormalized = normalLocal.normalize();
-      let width = refOutlineWidthFactor;
-      if (this.outlineWidthMultiplyTexture && this.outlineWidthMultiplyTexture.isTexture === true) {
-        const map = refOutlineWidthMultiplyTexture.context({ getUV: () => this._animatedUVNode });
-        width = width.mul(map.g);
-      }
-      const worldNormalLength = length(modelNormalMatrix.mul(normalLocalNormalized));
-      const outlineOffset = width.mul(worldNormalLength).mul(normalLocalNormalized);
-      if (this.outlineWidthMode === MToonMaterialOutlineWidthMode2.WorldCoordinates) {
-        this.positionNode = this.positionNode.add(outlineOffset);
-      } else if (this.outlineWidthMode === MToonMaterialOutlineWidthMode2.ScreenCoordinates) {
-        const clipScale = cameraProjectionMatrix.element(1).y;
-        const tempPositionView = modelViewMatrix.mul(positionLocal);
-        this.positionNode = this.positionNode.add(outlineOffset.div(clipScale).mul(tempPositionView.z.negate()));
-      }
-      (_b = this.positionNode) != null || (this.positionNode = positionLocal);
-    }
-    const ret = super.setupPosition(builder);
-    ret.z.add(ret.w.mul(0.000001));
-    this.positionNode = tempPositionNode;
-    return ret;
-  }
-  copy(source) {
-    var _a, _b, _c, _d, _e, _f, _g, _h, _i, _j, _k, _l, _m, _n, _o, _p, _q, _r, _s;
-    this.color.copy(source.color);
-    this.map = (_a = source.map) != null ? _a : null;
-    this.emissive.copy(source.emissive);
-    this.emissiveIntensity = source.emissiveIntensity;
-    this.emissiveMap = (_b = source.emissiveMap) != null ? _b : null;
-    this.normalMap = (_c = source.normalMap) != null ? _c : null;
-    this.normalScale.copy(source.normalScale);
-    this.shadeColorFactor.copy(source.shadeColorFactor);
-    this.shadeMultiplyTexture = (_d = source.shadeMultiplyTexture) != null ? _d : null;
-    this.shadingShiftFactor = source.shadingShiftFactor;
-    this.shadingShiftTexture = (_e = source.shadingShiftTexture) != null ? _e : null;
-    this.shadingShiftTextureScale = source.shadingShiftTextureScale;
-    this.shadingToonyFactor = source.shadingToonyFactor;
-    this.rimLightingMixFactor = source.rimLightingMixFactor;
-    this.rimMultiplyTexture = (_f = source.rimMultiplyTexture) != null ? _f : null;
-    this.matcapFactor.copy(source.matcapFactor);
-    this.matcapTexture = (_g = source.matcapTexture) != null ? _g : null;
-    this.parametricRimColorFactor.copy(source.parametricRimColorFactor);
-    this.parametricRimLiftFactor = source.parametricRimLiftFactor;
-    this.parametricRimFresnelPowerFactor = source.parametricRimFresnelPowerFactor;
-    this.outlineWidthMode = source.outlineWidthMode;
-    this.outlineWidthMultiplyTexture = (_h = source.outlineWidthMultiplyTexture) != null ? _h : null;
-    this.outlineWidthFactor = source.outlineWidthFactor;
-    this.outlineColorFactor.copy(source.outlineColorFactor);
-    this.outlineLightingMixFactor = source.outlineLightingMixFactor;
-    this.uvAnimationScrollXSpeedFactor = source.uvAnimationScrollXSpeedFactor;
-    this.uvAnimationScrollYSpeedFactor = source.uvAnimationScrollYSpeedFactor;
-    this.uvAnimationRotationSpeedFactor = source.uvAnimationRotationSpeedFactor;
-    this.uvAnimationMaskTexture = (_i = source.uvAnimationMaskTexture) != null ? _i : null;
-    this.shadeColorNode = (_j = source.shadeColorNode) != null ? _j : null;
-    this.shadingShiftNode = (_k = source.shadingShiftNode) != null ? _k : null;
-    this.shadingToonyNode = (_l = source.shadingToonyNode) != null ? _l : null;
-    this.rimLightingMixNode = (_m = source.rimLightingMixNode) != null ? _m : null;
-    this.rimMultiplyNode = (_n = source.rimMultiplyNode) != null ? _n : null;
-    this.matcapNode = (_o = source.matcapNode) != null ? _o : null;
-    this.parametricRimColorNode = (_p = source.parametricRimColorNode) != null ? _p : null;
-    this.parametricRimLiftNode = (_q = source.parametricRimLiftNode) != null ? _q : null;
-    this.parametricRimFresnelPowerNode = (_r = source.parametricRimFresnelPowerNode) != null ? _r : null;
-    this.isOutline = (_s = source.isOutline) != null ? _s : null;
-    return super.copy(source);
-  }
-  update(delta) {
-    this.uvAnimationScrollXOffset += delta * this.uvAnimationScrollXSpeedFactor;
-    this.uvAnimationScrollYOffset += delta * this.uvAnimationScrollYSpeedFactor;
-    this.uvAnimationRotationPhase += delta * this.uvAnimationRotationSpeedFactor;
-  }
-  _setupShadeColorNode() {
-    if (this.shadeColorNode != null) {
-      return this.shadeColorNode.rgb;
-    }
-    let shadeColorNode = refShadeColorFactor.rgb;
-    if (this.shadeMultiplyTexture && this.shadeMultiplyTexture.isTexture === true) {
-      const map = refShadeMultiplyTexture.context({ getUV: () => this._animatedUVNode });
-      shadeColorNode = shadeColorNode.mul(map.rgb);
-    }
-    return shadeColorNode;
-  }
-  _setupShadingShiftNode() {
-    if (this.shadingShiftNode != null) {
-      return float(this.shadingShiftNode);
-    }
-    let shadingShiftNode = refShadingShiftFactor;
-    if (this.shadingShiftTexture && this.shadingShiftTexture.isTexture === true) {
-      const map = refShadingShiftTexture.context({ getUV: () => this._animatedUVNode });
-      shadingShiftNode = shadingShiftNode.add(map.r.mul(refShadingShiftTextureScale));
-    }
-    return shadingShiftNode;
-  }
-  _setupShadingToonyNode() {
-    if (this.shadingToonyNode != null) {
-      return float(this.shadingToonyNode);
-    }
-    return refShadingToonyFactor;
-  }
-  _setupRimLightingMixNode() {
-    if (this.rimLightingMixNode != null) {
-      return float(this.rimLightingMixNode);
-    }
-    return refRimLightingMixFactor;
-  }
-  _setupRimMultiplyNode() {
-    if (this.rimMultiplyNode != null) {
-      return this.rimMultiplyNode.rgb;
-    }
-    if (this.rimMultiplyTexture && this.rimMultiplyTexture.isTexture === true) {
-      const map = refRimMultiplyTexture.context({ getUV: () => this._animatedUVNode });
-      return map.rgb;
-    }
-    return vec3(1);
-  }
-  _setupMatcapNode() {
-    if (this.matcapNode != null) {
-      return this.matcapNode.rgb;
-    }
-    if (this.matcapTexture && this.matcapTexture.isTexture === true) {
-      const map = refMatcapTexture.context({
-        getUV: () => matcapUV.mul(vec2(1, -1)).add(vec2(0, 1))
-      });
-      return map.rgb.mul(refMatcapFactor.rgb);
-    }
-    return vec3(0);
-  }
-  _setupParametricRimNode() {
-    const parametricRimColor = this.parametricRimColorNode != null ? this.parametricRimColorNode.rgb : refParametricRimColorFactor.rgb;
-    const parametricRimLift = this.parametricRimLiftNode != null ? float(this.parametricRimLiftNode) : refParametricRimLiftFactor;
-    const parametricRimFresnelPower = this.parametricRimFresnelPowerNode != null ? float(this.parametricRimFresnelPowerNode) : refParametricRimFresnelPowerFactor;
-    return mtoonParametricRim({
-      parametricRimLift,
-      parametricRimFresnelPower,
-      parametricRimColor
-    });
-  }
-};
-/*!
- * @pixiv/three-vrm-materials-mtoon v3.7.0
- * MToon (toon material) module for @pixiv/three-vrm
- *
- * Copyright (c) 2019-2026 pixiv Inc.
- * @pixiv/three-vrm-materials-mtoon is distributed under MIT License
  * https://github.com/pixiv/three-vrm/blob/release/LICENSE
  */
 
@@ -69934,43 +70365,7 @@ function addPrimitiveAttributes(geometry, primitiveDef, parser) {
   });
 }
 
-// plugins/companions/src/stage/clip-player.ts
-var FADE_SECONDS = 0.4;
-async function loadClips(paths, load) {
-  const loading = new Map;
-  const clipAt = (path) => {
-    const clip = loading.get(path) ?? load(path);
-    loading.set(path, clip);
-    return clip;
-  };
-  const [idle, listening, thinking, talking] = await Promise.all([
-    clipAt(paths.idle),
-    clipAt(paths.listening),
-    clipAt(paths.thinking),
-    clipAt(paths.talking)
-  ]);
-  return { idle, listening, thinking, talking };
-}
-function createClipPlayer(root, clips) {
-  const mixer = new AnimationMixer(root);
-  let playing = mixer.clipAction(clips.idle).play();
-  return {
-    setState: (state) => {
-      const next = mixer.clipAction(clips[state]);
-      if (next === playing)
-        return;
-      next.reset().play().crossFadeFrom(playing, FADE_SECONDS, false);
-      playing = next;
-    },
-    update: (delta) => {
-      mixer.update(delta);
-    }
-  };
-}
-
-// plugins/companions/src/stage/avatar.ts
-var SETTLE_SECONDS = 3;
-var SETTLE_STEP = 1 / 60;
+// plugins/companions/src/stage/vrm-files.ts
 function createLoader() {
   const loader = new GLTFLoader;
   loader.register((parser) => new VRMLoaderPlugin(parser, {
@@ -69999,6 +70394,10 @@ async function loadClip(loader, file, vrm) {
     throw new TypeError("A clip is not a VRM Animation file.");
   return createVRMAnimationClip(animation, vrm);
 }
+
+// plugins/companions/src/stage/avatar.ts
+var SETTLE_SECONDS = 3;
+var SETTLE_STEP = 1 / 60;
 function measure(vrm) {
   vrm.scene.updateWorldMatrix(true, true);
   const height = (bone) => vrm.humanoid.getRawBoneNode(bone)?.getWorldPosition(new Vector3).y ?? 0;
@@ -70011,12 +70410,14 @@ function measure(vrm) {
 async function loadAvatar(companion, loadFile) {
   const loader = createLoader();
   const vrm = await loadVrm(loader, await loadFile(companion.avatar));
-  const clips = await loadClips(companion.clips, async (path) => loadClip(loader, await loadFile(path), vrm));
+  const fitClip = clipFitter(vrm);
+  const clips = await loadClips(companion.clips, async (path) => fitClip(await loadClip(loader, await loadFile(path), vrm)));
   const body = measure(vrm);
   const player = createClipPlayer(vrm.scene, clips);
-  const update = (delta) => {
+  const vitals = createVitals(vrm);
+  const update = (delta, watcher) => {
     player.update(delta);
-    vrm.update(delta);
+    vitals.update(delta, watcher);
   };
   for (let time = 0;time < SETTLE_SECONDS; time += SETTLE_STEP)
     update(SETTLE_STEP);
@@ -71007,7 +71408,7 @@ function createStage(container, loadFile) {
   observer.observe(container);
   const draw = (time) => {
     timer.update(time);
-    shown?.update(Math.min(timer.getDelta(), LONGEST_STEP));
+    shown?.update(Math.min(timer.getDelta(), LONGEST_STEP), orbit.camera.position);
     orbit.update();
     renderer.render(scene, orbit.camera);
   };
