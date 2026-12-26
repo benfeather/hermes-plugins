@@ -126,9 +126,28 @@ The companion speaks with the text-to-speech provider that its profile's Hermes 
 
 ### Ask for spoken-style replies
 
-**Ask for spoken-style replies** adds a section to the companion's system prompt that asks for natural spoken English, without Markdown, lists or code. It is off by default. Hermes writes a session's system prompt once, so a change applies from the next conversation. Only sessions that the Companions page creates get the section: a normal chat, or a subagent, never does.
+**Ask for spoken-style replies** adds a part to the companion's section of the system prompt that asks for natural spoken English, without Markdown, lists or code. It is off by default. Hermes writes a session's system prompt once, so a change applies from the next conversation. Only sessions that the Companions page creates get the section: a normal chat, or a subagent, never does.
 
 The section is added by the profile that the session runs in, so enable `companions` in each profile whose companion should have it.
+
+### Emotions
+
+The avatar's face shows how a sentence is meant. The companion's section of the system prompt asks the model to mark a sentence with an emotion: `[face:happy]`, `[face:angry]`, `[face:sad]`, `[face:relaxed]` or `[face:surprised]`. The face holds it while that sentence is heard, then eases back to neutral. A model that ignores the instruction leaves the face neutral, and so does an avatar without that expression.
+
+The page takes the markers out of what it shows and says, and the plugin takes them out of the replies that Hermes stores. A marker can still show in the normal chat, never on the Companions page, in these cases:
+
+- **An interrupted reply** is stored as it was streamed. No Hermes hook sees it.
+- **A reply that is still arriving**, in a companion's session that is open in the normal chat. The stored reply replaces it.
+- **Text before a tool call** is stored with its markers when signed reasoning follows it, since the model's API refuses a changed conversation, and in a runtime that calls the model itself, such as the Codex app server.
+- **A draft** that Hermes has the model go on from, such as a reply cut off at its length limit.
+
+To see every emotion on a running dev stack, play the demo in a browser window. It also checks the face, the subtitles, the transcript and the stored replies:
+
+```sh
+AGENT_BROWSER_HEADED=1 plugins/companions/scripts/marker-check.sh
+```
+
+Without the variable it runs unseen. It takes about a minute, and needs the internet, for Edge's voices, and `agent-browser`, `bun`, `docker` and `jq`.
 
 ### Read a session's system prompt
 

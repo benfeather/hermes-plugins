@@ -15,9 +15,9 @@ import { fakeVoice } from './support/fake-voice.ts'
 import type { FakeVoice } from './support/fake-voice.ts'
 import { renderPage } from './support/render-page.tsx'
 
-// The text of each `message.delta` of a reply, as the gateway sent them
-function recorded(name: string): readonly string[] {
-  const file = path.join(import.meta.dirname, `fixtures/${name}.json`)
+// The text of each `message.delta` of a reply, as Hermes 1.1.1 sent them for scripts/slow-model.py
+function recorded(): readonly string[] {
+  const file = path.join(import.meta.dirname, 'fixtures/emotions.json')
   const pieces: unknown = JSON.parse(readFileSync(file, 'utf8'))
   if (!Array.isArray(pieces)) throw new TypeError('The recording is not a list of pieces.')
   return pieces.map(String)
@@ -75,13 +75,23 @@ const SENTENCES = [
   ['Sadly, the old server did not make it.', 'sad'],
   ['Someone unplugged it without asking!', 'angry'],
   ['Wait, it is running after all?', 'surprised'],
+  ['I knew it all along, of course.', undefined],
   ['Then we can all take the rest of the day off.', 'relaxed'],
 ]
 
-it.each(['emotions', 'emotions-split'])(
-  'shows each emotion of the %s reply while its sentence is heard, and no marker anywhere',
-  async (name) => {
-    const page = await answered(recorded(name))
+it.each([
+  ['with every marker split', recorded()],
+  [
+    'word by word',
+    recorded()
+      .join('')
+      .split(/(?<= )/u),
+  ],
+  ['whole', [recorded().join('')]],
+])(
+  'shows each emotion of a reply that arrives %s while its sentence is heard, and no marker anywhere',
+  async (_, pieces) => {
+    const page = await answered(pieces)
     expect(page.seen.filter((text) => /\[|face|\]/u.test(text))).toStrictEqual([])
     act(() => {
       page.gateway.finish()
