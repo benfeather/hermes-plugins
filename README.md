@@ -111,6 +111,51 @@ plugins/honcho-browser/scripts/speed-check.py
 
 Pass `--url`, `--user` and `--password` to check another Webapp.
 
+## companions
+
+`companions` adds a **Companions** page to the Hermes Webapp: each Hermes profile gets a 3D avatar that you talk to, and that says its replies aloud. The gear button opens the settings of the selected profile's companion.
+
+### Pick a voice
+
+The companion speaks with the text-to-speech provider that its profile's Hermes config names. **Voice** in the settings picks another of that provider's voices for the companion alone. The plugin never writes to Hermes' config. Leave the field empty to use the voice that Hermes is configured with. **Preview voice** says one sentence in the chosen voice, and sends nothing to the agent.
+
+- **Listed voices:** the field suggests the voices of Edge, of your ElevenLabs account, and of a provider plugin that lists its own. For any other provider, type the voice's ID.
+- **Per provider:** a voice belongs to the provider it was picked for. After you change the profile's provider, the field is empty until you pick a voice there.
+- **No choice:** NeuTTS copies a recording that Hermes' config names, and a command provider without `{voice}` in its command always speaks in one voice. The settings then say so in place of the field.
+- **After a Hermes update:** Hermes has no public way to pick a voice for one call, so the plugin uses private parts of it. When an update changes them, the companion speaks in the configured voice, and the settings say so.
+
+### Ask for spoken-style replies
+
+**Ask for spoken-style replies** adds a section to the companion's system prompt that asks for natural spoken English, without Markdown, lists or code. It is off by default. Hermes writes a session's system prompt once, so a change applies from the next conversation. Only sessions that the Companions page creates get the section: a normal chat, or a subagent, never does.
+
+The section is added by the profile that the session runs in, so enable `companions` in each profile whose companion should have it.
+
+### Read a session's system prompt
+
+To see whether a session has the section, export the session and print its prompt. For the current conversation of the `coder` profile's companion, take the newest ID that `hermes -p coder sessions list` prints:
+
+```sh
+hermes -p coder sessions export --session-id <id> - | jq --raw-output .system_prompt
+```
+
+The companions' part starts at the line `## Plugin Context: companions`. A session stores its prompt with its first message. On the dev stack, run the first command in the `hermes` container:
+
+```sh
+docker compose -f dev-stack/compose.yaml exec --user 10000 hermes \
+  hermes -p coder sessions export --session-id <id> - | jq --raw-output .system_prompt
+```
+
+### Check it
+
+Two scripts check this on a running dev stack, each in about half a minute:
+
+```sh
+plugins/companions/scripts/voice-check.sh
+plugins/companions/scripts/spoken-style-check.sh
+```
+
+`voice-check.sh` tells the voices apart by the median pitch of what the page plays. `spoken-style-check.sh` reads the system prompts of companion sessions and normal chats. Both need the internet, for Edge's voices, and `agent-browser`, `docker` and `jq`; `voice-check.sh` also needs `bun`.
+
 ## Development
 
 The repository is a Bun workspace. Each plugin lives in `plugins/<name>/`, and `packages/ui/` (`@hermes-plugins/ui`) holds what the plugins share: the declaration of the Webapp's plugin SDK (`@hermes-plugins/ui/sdk`) and its stand-in for tests (`@hermes-plugins/ui/testing`). The library ships as TypeScript source, and each plugin's bundle inlines what it uses.

@@ -107,7 +107,8 @@ class PromptSectionTest(unittest.TestCase):
     def test_a_normal_chat_never_has_it(self) -> None:
         start_companion("companion")
         for on in (False, True):
-            switch(on)
+            switch(on, "default")
+            switch(on, "coder")
             with self.subTest(on=on):
                 self.assertEqual(self.prompt(f"normal {on}"), "")
 
