@@ -2,7 +2,8 @@
 // test plays by hand, with Hermes' answers and its order of events.
 import type { GatewayEvent, host } from '@hermes/plugin-sdk'
 
-type Payload = NonNullable<GatewayEvent['payload']>
+/** The fields of an event, or of a stored message. */
+export type Payload = NonNullable<GatewayEvent['payload']>
 type Listener = (event: GatewayEvent) => void
 
 interface Session {

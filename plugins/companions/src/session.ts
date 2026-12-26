@@ -3,6 +3,7 @@ import type { GatewayEvent, host } from '@hermes/plugin-sdk'
 
 import type { CurrentSessions } from './current-sessions.ts'
 import { parseTranscript, stringOf } from './transcript.ts'
+import type { Row } from './transcript.ts'
 import { emptyView } from './turn.ts'
 import type { ConversationView } from './turn.ts'
 
@@ -32,21 +33,21 @@ function isNotFound(error: unknown): boolean {
   return error instanceof Error && 'code' in error && NOT_FOUND.has(error.code)
 }
 
-function record(value: unknown): Readonly<Record<string, unknown>> {
+function record(value: unknown): Row {
   if (typeof value !== 'object' || value === null) {
     throw new TypeError('Hermes sent a malformed session.')
   }
   return { ...value }
 }
 
-function idOf(session: Readonly<Record<string, unknown>>, key: string): string {
+function idOf(session: Row, key: string): string {
   const id = stringOf(session, key)
   if (id === '') throw new TypeError('Hermes sent a session without its ID.')
   return id
 }
 
 // A reply in hand is not among the messages. The rest of it is heard, and its end brings all of it
-function viewOf(resumed: Readonly<Record<string, unknown>>): ConversationView {
+function viewOf(resumed: Row): ConversationView {
   // The server built into the Webapp, which stands in for a gateway that is down, projects `messages`
   const entries = parseTranscript(resumed['display_messages'] ?? resumed['messages'])
   const view: ConversationView = { ...emptyView, entries }

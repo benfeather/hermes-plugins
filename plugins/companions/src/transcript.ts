@@ -16,7 +16,8 @@ export interface ToolCall {
 /** One entry of a conversation's transcript. */
 export type Entry = Said | ToolCall
 
-type Row = Readonly<Record<string, unknown>>
+/** An object from the gateway, its fields not yet read. */
+export type Row = Readonly<Record<string, unknown>>
 
 function isRow(value: unknown): value is Row {
   return typeof value === 'object' && value !== null

@@ -54,7 +54,7 @@ export function TranscriptPanel({ entries }: { readonly entries: readonly Entry[
       ) : (
         <ol>
           {entries.map((entry, index) => (
-            // eslint-disable-next-line react/no-array-index-key -- entries are only ever added at the end
+            // oxlint-disable-next-line react/no-array-index-key -- entries are only ever added at the end
             <EntryItem key={index} entry={entry} />
           ))}
         </ol>
