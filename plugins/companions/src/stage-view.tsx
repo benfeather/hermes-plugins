@@ -4,6 +4,7 @@ import type { ReactNode } from 'react'
 
 import { loadFile } from './backend.ts'
 import type { Companion, State } from './companion.ts'
+import type { Spectrum } from './speech/lip-sync.ts'
 import type { CreateStage, Stage } from './stage/stage.ts'
 
 /** The companion on the stage, what it is doing, and what draws it. */
@@ -11,6 +12,8 @@ export interface StageViewProps {
   readonly companion: Companion
   readonly state: State
   readonly createStage: CreateStage
+  /** Gives what is heard of the avatar's voice at this moment, for its mouth to follow. */
+  readonly heard: () => Spectrum | undefined
 }
 
 type Showing = 'loading' | 'shown' | { readonly error: string }
@@ -59,12 +62,15 @@ function useShowing(stage: Stage | undefined, companion: Companion): Showing {
  * @param props - The companion to show, its state, and what creates the stage.
  * @returns The stage.
  */
-export function StageView({ companion, state, createStage }: StageViewProps): ReactNode {
+export function StageView({ companion, state, createStage, heard }: StageViewProps): ReactNode {
   const { container, stage } = useStage(createStage)
   const showing = useShowing(stage, companion)
   useEffect(() => {
     stage?.setState(state)
   }, [stage, state])
+  useEffect(() => {
+    stage?.followVoice(heard)
+  }, [stage, heard])
   return (
     <>
       <div ref={container} className="companions-stage" />

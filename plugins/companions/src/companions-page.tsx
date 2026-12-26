@@ -10,6 +10,7 @@ import type { Gateway } from './session.ts'
 import { StageView } from './stage-view.tsx'
 import type { CreateStage } from './stage/stage.ts'
 import { useConversation } from './use-conversation.ts'
+import type { SpeechOutput } from './use-conversation.ts'
 
 /** What the page draws its stage with, where it reads the user's profiles, and how it talks to them. */
 export interface CompanionsPageProps {
@@ -18,6 +19,8 @@ export interface CompanionsPageProps {
   readonly createStage: CreateStage
   readonly gateway: Gateway
   readonly sessions: CurrentSessions
+  /** What the companion's replies are said aloud with. */
+  readonly output: SpeechOutput
 }
 
 type Profiles = { readonly names: readonly string[] } | { readonly error: string }
@@ -54,14 +57,20 @@ export function CompanionsPage({
   createStage,
   gateway,
   sessions,
+  output,
 }: CompanionsPageProps): ReactNode {
   const profiles = useProfiles(listProfiles)
   const [picked, setPicked] = useState<string>()
   const profile = picked ?? ('names' in profiles ? profiles.names[0] : undefined)
-  const { conversation, view } = useConversation(profile, gateway, sessions)
+  const { conversation, view } = useConversation(profile, gateway, sessions, output)
   return (
     <div className="companions" data-state={view.state}>
-      <StageView companion={defaultCompanion} createStage={createStage} state={view.state} />
+      <StageView
+        companion={defaultCompanion}
+        createStage={createStage}
+        state={view.state}
+        heard={output.speaker.heard}
+      />
       <div className="companions-picker">
         {'error' in profiles ? (
           <ErrorMessage>{profiles.error}</ErrorMessage>

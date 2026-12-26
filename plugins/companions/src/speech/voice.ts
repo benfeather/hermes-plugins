@@ -26,6 +26,13 @@ function utteranceOf(data: unknown): Utterance {
   throw new TypeError('The backend sent malformed speech.')
 }
 
+// Why the backend refused, without the response around it: `ctx.rest` throws an error with its `body`
+function reasonOf(error: unknown): unknown {
+  if (!(error instanceof Error && 'body' in error && typeof error.body === 'string')) return error
+  const detail = /^\{"detail":(?<text>"(?:[^"\\]|\\.)*")\}$/u.exec(error.body)?.groups?.['text']
+  return detail === undefined ? error : new Error(String(JSON.parse(detail)), { cause: error })
+}
+
 /**
  * Reaches Hermes' TTS through the plugin's backend.
  * @param rest - The plugin's `ctx.rest`.
@@ -34,6 +41,10 @@ function utteranceOf(data: unknown): Utterance {
 export function createVoice(rest: Rest): Voice {
   return async (profile, sentence) => {
     const body = { companion: profile, text: sentence }
-    return utteranceOf(await callBackend(rest, '/speech', { method: 'POST', body }))
+    try {
+      return utteranceOf(await callBackend(rest, '/speech', { method: 'POST', body }))
+    } catch (error) {
+      throw reasonOf(error)
+    }
   }
 }

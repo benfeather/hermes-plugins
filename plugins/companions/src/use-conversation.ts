@@ -8,6 +8,8 @@ import type { SpeechOutput } from './speech/spoken-view.ts'
 import { emptyView } from './turn.ts'
 import type { ConversationView } from './turn.ts'
 
+export type { SpeechOutput } from './speech/spoken-view.ts'
+
 const followNothing = (): (() => void) => () => {}
 const viewNothing = (): ConversationView => emptyView
 

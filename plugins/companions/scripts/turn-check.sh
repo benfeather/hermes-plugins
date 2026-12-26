@@ -35,7 +35,7 @@ check 'the states followed the turn' "$([[ $(page 'chatCheck.states()' | jq --co
 
 start_over
 send_message 'first'
-agent-browser wait --fn "$(state_is talking)" >/dev/null
+agent-browser wait --fn "$(last_is agent)" >/dev/null
 send_message 'second'
 check 'a message sent during a reply is answered in its own turn' \
   "$(holds "$(last_is agent) && document.querySelectorAll('.companions-transcript li').length === 4")"
