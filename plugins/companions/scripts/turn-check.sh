@@ -39,9 +39,10 @@ agent-browser wait --fn "$(state_is talking)" >/dev/null
 send_message 'second'
 check 'a message sent during a reply is answered in its own turn' \
   "$(holds "$(last_is agent) && document.querySelectorAll('.companions-transcript li').length === 4")"
-check 'the first reply was cut short' "$(holds "(([, first, , second]) =>
-  $(state_is idle) && first.textContent.length < second.textContent.length)(
-  [...document.querySelectorAll('.companions-transcript li')])")"
+check 'and that turn ends' "$(holds "$(state_is idle)")"
+# The page drops the rest of an interrupted reply, so only the stored one tells that it stopped
+check 'Hermes stored the first reply cut short' \
+  "$(agent-browser eval "chatCheck.answers('default').then(([first, second]) => first < second / 2)")"
 
 send_message 'third'
 agent-browser wait --fn "$(last_is agent) && $(state_is talking)" >/dev/null
