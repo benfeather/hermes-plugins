@@ -6,11 +6,11 @@ import type { Object3D } from 'three'
 import type { LoadFile } from '../backend.ts'
 import type { Companion, State } from '../companion.ts'
 import type { Spectrum } from '../speech/lip-sync.ts'
-import { clipFitter } from './arm-offset.ts'
+import { clipLoader } from './clip-files.ts'
 import { createClipPlayer, loadClips } from './clip-player.ts'
 import type { Body } from './framing.ts'
 import { createVitals } from './vitals.ts'
-import { createLoader, loadClip, loadVrm } from './vrm-files.ts'
+import { createLoader, loadVrm } from './vrm-files.ts'
 
 /** An avatar, ready to draw. */
 export interface Avatar {
@@ -18,6 +18,11 @@ export interface Avatar {
   /** Its body's heights, standing at rest. */
   readonly body: Body
   readonly setState: (state: State) => void
+  /**
+   * Loads the clip at a path and plays it once over the state's. A later call supersedes one still
+   * loading, whose gesture is then left out.
+   */
+  readonly playGesture: (path: string) => Promise<void>
   /**
    * Moves its clip, vitals and secondary motion on by some seconds. It looks towards a watcher, and
    * its mouth follows what is heard of its voice.
@@ -53,10 +58,8 @@ function measure(vrm: VRM): Body {
 export async function loadAvatar(companion: Companion, loadFile: LoadFile): Promise<Avatar> {
   const loader = createLoader()
   const vrm = await loadVrm(loader, await loadFile(companion.avatar))
-  const fitClip = clipFitter(vrm)
-  const clips = await loadClips(companion.clips, async (path) =>
-    fitClip(await loadClip(loader, await loadFile(path), vrm)),
-  )
+  const clipAt = clipLoader(vrm, loader, loadFile)
+  const clips = await loadClips(companion.clips, clipAt)
   const body = measure(vrm)
   const player = createClipPlayer(vrm.scene, clips)
   const vitals = createVitals(vrm)
@@ -65,10 +68,18 @@ export async function loadAvatar(companion: Companion, loadFile: LoadFile): Prom
     vitals.update(delta, watcher, heard)
   }
   for (let time = 0; time < SETTLE_SECONDS; time += SETTLE_STEP) update(SETTLE_STEP)
+  // Counts the gestures asked for
+  let turn = 0
   return {
     object: vrm.scene,
     body,
     setState: player.setState,
+    playGesture: async (path) => {
+      turn += 1
+      const mine = turn
+      const clip = await clipAt(path)
+      if (mine === turn) player.playGesture(clip)
+    },
     update,
     dispose: () => {
       VRMUtils.deepDispose(vrm.scene)

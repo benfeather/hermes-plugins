@@ -93,3 +93,24 @@ export async function uploadToBackend(rest: Rest, path: string, file: File): Pro
     throw refusal === undefined ? error : new Error(refusal, { cause: error })
   }
 }
+
+/**
+ * Calls a JSON route of the plugin's backend that may refuse, as the launch profile.
+ * @param rest - The plugin's `ctx.rest`.
+ * @param path - The route's path under the backend.
+ * @param options - The method and the body.
+ * @returns The response's parsed JSON.
+ * @throws {Error} With the backend's own message when it refuses.
+ */
+export async function askBackend(
+  rest: Rest,
+  path: string,
+  options: Parameters<Rest>[1],
+): Promise<unknown> {
+  try {
+    return await callBackend(rest, path, options)
+  } catch (error) {
+    const refusal = refusalOf(error)
+    throw refusal === undefined ? error : new Error(refusal, { cause: error })
+  }
+}

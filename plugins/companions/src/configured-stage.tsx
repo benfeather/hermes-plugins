@@ -1,10 +1,13 @@
+import { useState } from 'react'
 import type { ReactNode } from 'react'
 
 import type { CompanionStore } from './companion-store.ts'
 import { defaultCompanion } from './companion.ts'
+import { ClipsProvider } from './settings/clips-context.tsx'
 import { SettingsDrawer } from './settings/settings-drawer.tsx'
 import { SpeechProvider } from './settings/speech-context.tsx'
 import type { SpeechTools } from './settings/speech-context.tsx'
+import type { Stage } from './stage/stage.ts'
 import { StageView } from './stage-view.tsx'
 import type { StageViewProps } from './stage-view.tsx'
 import { useCompanion } from './use-companion.ts'
@@ -37,12 +40,14 @@ export function ConfiguredStage({
   ...stage
 }: ConfiguredStageProps): ReactNode {
   const configured = useCompanion(profile, companions)
+  const [made, setMade] = useState<Stage>()
   return (
     <>
       <StageView
         {...stage}
         companion={isWithoutProfile ? defaultCompanion : configured.companion}
         backdrop={configured.backdrop}
+        onStage={setMade}
       />
       {profile !== undefined && (
         <SpeechProvider
@@ -51,7 +56,9 @@ export function ConfiguredStage({
           output={output}
           isBusy={stage.state !== 'idle'}
         >
-          <SettingsDrawer key={profile} configured={configured} />
+          <ClipsProvider configured={configured} stage={made}>
+            <SettingsDrawer key={profile} configured={configured} />
+          </ClipsProvider>
         </SpeechProvider>
       )}
     </>

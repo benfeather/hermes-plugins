@@ -51,7 +51,7 @@ def use_refusals(use: ClipUse) -> Generator[None]:
     if use.gesture is not None and not is_gesture_name(use.gesture):
         raise HTTPException(
             422,
-            "A gesture's name can only have lowercase letters, digits and hyphens.",
+            "A gesture needs a name of lowercase letters, digits and hyphens alone.",
         )
     try:
         yield

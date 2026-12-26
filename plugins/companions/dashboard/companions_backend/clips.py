@@ -80,7 +80,7 @@ def clips_of(profile: str) -> list[Clip]:
         rows = cast(
             "list[tuple[str, State | None, str | None]]",
             db.execute(
-                "SELECT file, state, gesture FROM clip WHERE profile = ? ORDER BY gesture",
+                "SELECT file, state, gesture FROM clip WHERE profile = ? ORDER BY gesture, state",
                 (profile,),
             ).fetchall(),
         )

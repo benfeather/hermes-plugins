@@ -8,6 +8,8 @@ export interface FakeStage {
   readonly shown: readonly Companion[]
   /** The states the page set, in order. */
   readonly states: readonly State[]
+  /** The paths of the gestures the page played, in order. */
+  readonly gestures: readonly string[]
   readonly live: () => number
   /** What the mouth is given to follow at this moment. */
   readonly heard: () => Spectrum | undefined
@@ -22,12 +24,14 @@ export interface FakeStage {
 export function fakeStage(): FakeStage {
   const shown: Companion[] = []
   const states: State[] = []
+  const gestures: string[] = []
   let live = 0
   let voice: Parameters<Stage['followVoice']>[0] | undefined
   let finish: ((error?: Error) => void) | undefined
   return {
     shown,
     states,
+    gestures,
     live: () => live,
     heard: () => voice?.(),
     finish: (error) => {
@@ -47,6 +51,10 @@ export function fakeStage(): FakeStage {
         },
         setState: (state) => {
           states.push(state)
+        },
+        playGesture: (clip) => {
+          gestures.push(clip)
+          return Promise.resolve()
         },
         followVoice: (heard) => {
           voice = heard
