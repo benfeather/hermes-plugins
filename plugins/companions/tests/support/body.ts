@@ -103,7 +103,9 @@ export function standingBody(version: '0' | '1'): Body {
   const humanoid = new VRMHumanoid(bones)
   scene.add(humanoid.normalizedHumanBonesRoot)
   const expressionManager = new VRMExpressionManager()
-  expressionManager.registerExpression(new VRMExpression('blink'))
+  for (const name of ['blink', 'aa', 'ih', 'ou', 'ee', 'oh']) {
+    expressionManager.registerExpression(new VRMExpression(name))
+  }
   const range = new VRMLookAtRangeMap(90, 10)
   const eyes = new VRMLookAtBoneApplier(humanoid, range, range, range, range)
   const lookAt = new VRMLookAt(humanoid, eyes)

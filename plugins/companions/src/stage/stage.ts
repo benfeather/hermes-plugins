@@ -3,9 +3,11 @@ import { WebGPURenderer } from 'three/webgpu'
 
 import type { LoadFile } from '../backend.ts'
 import type { Companion, State } from '../companion.ts'
+import type { Spectrum } from '../speech/lip-sync.ts'
 import { loadAvatar } from './avatar.ts'
 import type { Avatar } from './avatar.ts'
 import { createOrbitCamera } from './orbit-camera.ts'
+import type { OrbitCamera } from './orbit-camera.ts'
 
 /** The 3D view and everything drawn in it. */
 export interface Stage {
@@ -16,6 +18,11 @@ export interface Stage {
   readonly show: (companion: Companion) => Promise<void>
   /** Sets what the avatar is doing. It applies to the avatars shown later, too. */
   readonly setState: (state: State) => void
+  /**
+   * Has the avatar's mouth follow a voice: `heard` is asked each frame what sounds at that moment, and
+   * the mouth closes while it answers undefined. It applies to the avatars shown later, too.
+   */
+  readonly followVoice: (heard: () => Spectrum | undefined) => void
   /** Stops drawing and frees everything the stage holds. */
   readonly dispose: () => void
 }
@@ -30,6 +37,21 @@ function createLight(): DirectionalLight {
   const light = new DirectionalLight(0xff_ff_ff, Math.PI)
   light.position.set(1, 1, 1)
   return light
+}
+
+function keepFilled(
+  container: HTMLElement,
+  renderer: WebGPURenderer,
+  orbit: OrbitCamera,
+): ResizeObserver {
+  const observer = new ResizeObserver(() => {
+    const { clientWidth, clientHeight } = container
+    if (clientWidth === 0 || clientHeight === 0) return
+    renderer.setSize(clientWidth, clientHeight)
+    orbit.setAspect(clientWidth / clientHeight)
+  })
+  observer.observe(container)
+  return observer
 }
 
 /**
@@ -48,20 +70,15 @@ export function createStage(container: HTMLElement, loadFile: LoadFile): Stage {
   timer.connect(document)
   let shown: Avatar | undefined
   let state: State = 'idle'
+  let voice: (() => Spectrum | undefined) | undefined
   // Counts the calls that supersede a load in hand
   let turn = 0
 
-  const observer = new ResizeObserver(() => {
-    const { clientWidth, clientHeight } = container
-    if (clientWidth === 0 || clientHeight === 0) return
-    renderer.setSize(clientWidth, clientHeight)
-    orbit.setAspect(clientWidth / clientHeight)
-  })
-  observer.observe(container)
+  const observer = keepFilled(container, renderer, orbit)
 
   const draw = (time: number): void => {
     timer.update(time)
-    shown?.update(Math.min(timer.getDelta(), LONGEST_STEP), orbit.camera.position)
+    shown?.update(Math.min(timer.getDelta(), LONGEST_STEP), orbit.camera.position, voice?.())
     orbit.update()
     renderer.render(scene, orbit.camera)
   }
@@ -90,6 +107,9 @@ export function createStage(container: HTMLElement, loadFile: LoadFile): Stage {
     setState: (next) => {
       state = next
       shown?.setState(next)
+    },
+    followVoice: (heard) => {
+      voice = heard
     },
     dispose: () => {
       turn += 1

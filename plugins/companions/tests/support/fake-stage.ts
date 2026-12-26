@@ -1,5 +1,6 @@
 import type { Companion, State } from '../../src/companion.ts'
-import type { CreateStage } from '../../src/stage/stage.ts'
+import type { Spectrum } from '../../src/speech/lip-sync.ts'
+import type { CreateStage, Stage } from '../../src/stage/stage.ts'
 
 /** A stage that draws nothing, and records what the page asked of it. */
 export interface FakeStage {
@@ -8,6 +9,8 @@ export interface FakeStage {
   /** The states the page set, in order. */
   readonly states: readonly State[]
   readonly live: () => number
+  /** What the mouth is given to follow at this moment. */
+  readonly heard: () => Spectrum | undefined
   /** Ends the load in hand, with an error if it failed. */
   readonly finish: (error?: Error) => void
 }
@@ -20,11 +23,13 @@ export function fakeStage(): FakeStage {
   const shown: Companion[] = []
   const states: State[] = []
   let live = 0
+  let voice: Parameters<Stage['followVoice']>[0] | undefined
   let finish: ((error?: Error) => void) | undefined
   return {
     shown,
     states,
     live: () => live,
+    heard: () => voice?.(),
     finish: (error) => {
       finish?.(error)
     },
@@ -42,6 +47,9 @@ export function fakeStage(): FakeStage {
         },
         setState: (state) => {
           states.push(state)
+        },
+        followVoice: (heard) => {
+          voice = heard
         },
         dispose: () => {
           live -= 1

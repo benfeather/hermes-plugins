@@ -44,6 +44,13 @@ interface Line {
 // no more than these
 const AHEAD = 2
 
+async function make(line: Line, say: SpeechParts['say'], speaker: Speaker): Promise<Made> {
+  const { spoken, audio } = await say(line.text)
+  const play = audio.byteLength === 0 ? undefined : await speaker.load(audio)
+  line.ready = true
+  return { spoken, play }
+}
+
 /** The sentences still to be said, the first of which may be sounding. */
 interface Queue extends Pick<Speech, 'sentence' | 'failure' | 'stop'> {
   readonly add: (sentences: readonly string[]) => void
@@ -55,16 +62,13 @@ function createQueue({ say, speaker, onChange }: SpeechParts): Queue {
   let sentence: string | undefined
   let failure: Error | undefined
 
-  const make = async (line: Line): Promise<Made> => {
-    const { spoken, audio } = await say(line.text)
-    const play = audio.byteLength === 0 ? undefined : await speaker.load(audio)
-    line.ready = true
-    return { spoken, play }
-  }
   const makeAhead = (): void => {
-    for (const line of lines.slice(0, AHEAD)) line.made ??= make(line)
-    // Each is awaited in its turn, which is when its failure counts
-    void Promise.allSettled(lines.map((line) => line.made))
+    for (const line of lines.slice(0, AHEAD)) {
+      if (line.made !== undefined) continue
+      line.made = make(line, say, speaker)
+      // It is awaited in its turn, which is when its failure counts
+      void Promise.allSettled([line.made])
+    }
   }
   // `lines` is replaced when the speech stops, which leaves the calls in hand nothing to go on with
   const sayNext = async (mine: Line[]): Promise<void> => {

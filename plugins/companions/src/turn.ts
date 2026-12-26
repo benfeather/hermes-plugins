@@ -9,7 +9,10 @@ import type { Entry } from './transcript.ts'
 export interface ConversationView {
   readonly entries: readonly Entry[]
   readonly state: State
-  /** The latest piece of the reply since the user last sent something, or an empty string. */
+  /**
+   * What the line over the stage shows of the reply since the user last sent something: here its
+   * latest piece, all of it so far, or an empty string.
+   */
   readonly reply: string
   readonly error: string | undefined
   /** `awaited` from a send until its turn starts: what the turn before it still says is dropped. */
@@ -46,7 +49,7 @@ function withText(view: ConversationView, text: string): ConversationView {
 const hearText: Step = (view, payload) => {
   const text = (view.open ? view.reply : '') + stringOf(payload, 'text')
   // A reply may open with blank lines, which are nothing to say yet
-  return text.trim() === '' ? view : { ...withText(view, text), state: 'talking' }
+  return text.trim() === '' ? view : withText(view, text)
 }
 
 // Text beside a tool call, which ends its entry. Hermes streams it first, unless it says otherwise

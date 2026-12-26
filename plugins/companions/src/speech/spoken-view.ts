@@ -1,0 +1,118 @@
+import type { GatewayEvent } from '@hermes/plugin-sdk'
+
+import { emptyView, hear } from '../turn.ts'
+import type { ConversationView } from '../turn.ts'
+import type { Speaker } from './speaker.ts'
+import { createSpeech } from './speech.ts'
+import type { Voice } from './voice.ts'
+
+/** What replies are said aloud with. */
+export interface SpeechOutput {
+  readonly voice: Voice
+  readonly speaker: Speaker
+}
+
+/** What a conversation shows, whose replies are said aloud as they arrive. */
+export interface SpokenView {
+  /** The conversation as its text tells it. */
+  readonly written: () => ConversationView
+  /**
+   * The conversation as the user meets it: the avatar talks while the reply is heard, and the line over
+   * the stage is the sentence that sounds. A failed voice is an error, and leaves the line to follow
+   * the text.
+   */
+  readonly shown: () => ConversationView
+  readonly show: (written: ConversationView) => void
+  /** Moves on by an event of the conversation's session, and says what it added to the reply. */
+  readonly hear: (event: GatewayEvent) => void
+  /** Stops the sound at once, and says nothing more before the next turn starts. */
+  readonly silence: () => void
+}
+
+const segmenter = new Intl.Segmenter(undefined, { granularity: 'sentence' })
+
+function lastSentence(text: string): string {
+  return [...segmenter.segment(text.trimEnd())].at(-1)?.segment.trim() ?? ''
+}
+
+// The text an event added to, in full, and whether it is complete. Undefined when it added none
+function textAdded(
+  before: ConversationView,
+  after: ConversationView,
+): readonly [text: string, ended: boolean] | undefined {
+  if (after.open) return [after.reply, false]
+  // Its end may bring the text as a plugin rewrote it, but what was heard is what streamed
+  if (before.open) return [before.reply, true]
+  // Text that did not stream arrives whole, as an entry of its own
+  const added =
+    after.entries.length > before.entries.length && after.entries.at(-1)?.role === 'agent'
+  return added ? [after.reply, true] : undefined
+}
+
+/**
+ * Creates the view of a conversation with nothing said.
+ * @param profile - The profile whose voice says the replies.
+ * @param output - The voice and the speaker.
+ * @param onChange - Runs at each change of what is shown.
+ * @returns The view.
+ */
+export function createSpokenView(
+  profile: string,
+  { voice, speaker }: SpeechOutput,
+  onChange: () => void,
+): SpokenView {
+  let written = emptyView
+  let shown = emptyView
+  let silenced = false
+
+  const refresh = (): void => {
+    const sentence = speech.sentence()
+    const failure = speech.failure()
+    const unheard = speech.pending() && written.state === 'idle' ? 'thinking' : written.state
+    shown = {
+      ...written,
+      state: sentence === undefined ? unheard : 'talking',
+      reply: failure === undefined ? (sentence ?? '') : lastSentence(written.reply),
+      error: written.error ?? failure?.message,
+    }
+    onChange()
+  }
+  const speech = createSpeech({
+    say: (sentence) => voice(profile, sentence),
+    speaker,
+    onChange: refresh,
+  })
+  const sayAdded = (event: GatewayEvent, before: ConversationView): void => {
+    if (event.type === 'message.start') {
+      silenced = false
+      // A voice that failed is given another try
+      if (speech.failure() !== undefined) speech.stop()
+    }
+    // The normal chat can interrupt the turn too
+    if (event.payload?.['status'] === 'interrupted') speech.stop()
+    else if (!silenced) {
+      const added = textAdded(before, written)
+      if (added !== undefined) speech.read(...added)
+    }
+  }
+
+  return {
+    written: () => written,
+    shown: () => shown,
+    show: (next) => {
+      written = next
+      refresh()
+    },
+    hear: (event) => {
+      const before = written
+      written = hear(before, event)
+      sayAdded(event, before)
+      refresh()
+    },
+    silence: () => {
+      silenced = true
+      speech.stop()
+      refresh()
+    },
+  }
+}

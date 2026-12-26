@@ -2,20 +2,25 @@ import type { VRM } from '@pixiv/three-vrm'
 import { MToonNodeMaterial } from '@pixiv/three-vrm/nodes'
 import type { Vector3 } from 'three'
 
-import { createBlink } from './blink.ts'
+import type { Spectrum } from '../speech/lip-sync.ts'
 import { breathe } from './breathing.ts'
+import { createFace } from './face.ts'
 import { createGaze } from './gaze.ts'
 import { createOverlay } from './overlay.ts'
 import { createSecondaryMotion } from './secondary-motion.ts'
 import { sway } from './sway.ts'
 
-/** What a body does by itself over any clip: it breathes, sways, blinks and looks at the watcher. */
+/**
+ * What a body does over any clip: by itself it breathes, sways, blinks and looks at the watcher, and
+ * its mouth follows its voice.
+ */
 export interface Vitals {
   /**
    * Moves them on by some seconds over the pose its clip has just set, then the secondary motion that
-   * follows the body. It takes the place of `VRM.update`. With no watcher, the head and eyes rest.
+   * follows the body. It takes the place of `VRM.update`. With no watcher, the head and eyes rest,
+   * and with nothing heard of its voice, the mouth closes.
    */
-  readonly update: (delta: number, watcher?: Vector3) => void
+  readonly update: (delta: number, watcher?: Vector3, heard?: Spectrum) => void
 }
 
 /**
@@ -25,14 +30,14 @@ export interface Vitals {
  * @returns The vitals.
  */
 export function createVitals(vrm: VRM, random: () => number = Math.random): Vitals {
-  const { expressionManager, humanoid, lookAt, materials, nodeConstraintManager } = vrm
+  const { humanoid, lookAt, materials, nodeConstraintManager } = vrm
   const overlay = createOverlay(vrm)
   const gaze = createGaze(vrm, overlay)
-  const blink = createBlink(random)
+  const face = createFace(vrm, random)
   const secondaryMotion = createSecondaryMotion(vrm)
   let time = 0
   return {
-    update: (delta, watcher) => {
+    update: (delta, watcher, heard) => {
       time += delta
       sway(vrm, overlay, time)
       breathe(overlay, time)
@@ -41,8 +46,7 @@ export function createVitals(vrm: VRM, random: () => number = Math.random): Vita
       overlay.clear()
       gaze.aimEyes()
       lookAt?.update(delta)
-      expressionManager?.setValue('blink', blink(delta))
-      expressionManager?.update()
+      face(delta, heard)
       nodeConstraintManager?.update()
       for (const material of materials ?? []) {
         if (material instanceof MToonNodeMaterial) material.update(delta)

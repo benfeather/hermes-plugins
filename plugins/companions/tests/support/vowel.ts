@@ -12,13 +12,16 @@ function analysed(samples: Float32Array): Spectrum {
   const levels = new Float32Array(WINDOW / 2).fill(-200)
   // No voice cue lies above 4 kHz, and a plain transform of the rest would be slow
   for (let bin = 0; bin < (4000 * WINDOW) / SAMPLE_RATE; bin += 1) {
-    let [real, imaginary] = [0, 0]
-    for (const [n, sample] of windowed.entries()) {
-      const turn = (2 * Math.PI * bin * n) / WINDOW
-      real += sample * Math.cos(turn)
-      imaginary += sample * Math.sin(turn)
+    // Goertzel's algorithm, which finds one frequency's part with a multiplication a sample
+    const turn = 2 * Math.cos((2 * Math.PI * bin) / WINDOW)
+    let [last, beforeLast] = [0, 0]
+    for (const sample of windowed) {
+      const next = sample + turn * last - beforeLast
+      beforeLast = last
+      last = next
     }
-    levels[bin] = 20 * Math.log10(Math.max(Math.hypot(real, imaginary) / WINDOW, 1e-10))
+    const power = last ** 2 + beforeLast ** 2 - turn * last * beforeLast
+    levels[bin] = 10 * Math.log10(Math.max(power / WINDOW ** 2, 1e-20))
   }
   return { samples, levels, sampleRate: SAMPLE_RATE }
 }

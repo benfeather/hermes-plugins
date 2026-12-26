@@ -5,6 +5,7 @@ import type { Object3D } from 'three'
 
 import type { LoadFile } from '../backend.ts'
 import type { Companion, State } from '../companion.ts'
+import type { Spectrum } from '../speech/lip-sync.ts'
 import { clipFitter } from './arm-offset.ts'
 import { createClipPlayer, loadClips } from './clip-player.ts'
 import type { Body } from './framing.ts'
@@ -17,8 +18,11 @@ export interface Avatar {
   /** Its body's heights, standing at rest. */
   readonly body: Body
   readonly setState: (state: State) => void
-  /** Moves its clip, vitals and secondary motion on by some seconds. It looks towards a watcher. */
-  readonly update: (delta: number, watcher?: Vector3) => void
+  /**
+   * Moves its clip, vitals and secondary motion on by some seconds. It looks towards a watcher, and
+   * its mouth follows what is heard of its voice.
+   */
+  readonly update: (delta: number, watcher?: Vector3, heard?: Spectrum) => void
   /** Frees its GPU memory. */
   readonly dispose: () => void
 }
@@ -56,9 +60,9 @@ export async function loadAvatar(companion: Companion, loadFile: LoadFile): Prom
   const body = measure(vrm)
   const player = createClipPlayer(vrm.scene, clips)
   const vitals = createVitals(vrm)
-  const update = (delta: number, watcher?: Vector3): void => {
+  const update = (delta: number, watcher?: Vector3, heard?: Spectrum): void => {
     player.update(delta)
-    vitals.update(delta, watcher)
+    vitals.update(delta, watcher, heard)
   }
   for (let time = 0; time < SETTLE_SECONDS; time += SETTLE_STEP) update(SETTLE_STEP)
   return {
