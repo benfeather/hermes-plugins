@@ -11,12 +11,13 @@ source "$here/webapp.sh"
 # shellcheck source-path=SCRIPTDIR source=speech-settings.sh
 source "$here/speech-settings.sh"
 
-# Whether the prompt of a session of `default` has the spoken-style part, once its first turn has stored one
+# Whether the prompt of a session of `default` has a text, which is that of the spoken-style part unless
+# another is given, once its first turn has stored one
 has_section() {
-  local answer=
+  local answer= text=${2:-read aloud by a text-to-speech voice}
   for _ in {1..10}; do
     answer=$(docker exec --user 10000 "$hermes" hermes sessions export --session-id "$1" - |
-      jq '.system_prompt // empty | contains("read aloud by a text-to-speech voice")')
+      jq --arg text "$text" '.system_prompt // empty | contains($text)')
     if [[ -n $answer ]]; then break; fi
     sleep 0.5
   done
@@ -77,10 +78,12 @@ talk 'in a new session'
 new=$(current)
 normal_chat 'a normal chat with the switch on'
 
+any_part='## Plugin Context: companions'
+check 'a companion session is told of its face' "$(is "$(has_section "$old" '[face:happy]')" true)"
 check 'the new conversation is another session' "$([[ $new != "$old" ]] && echo true)"
 check 'and has the section' "$(is "$(has_section "$new")" true)"
 check 'the one from before still has none' "$(is "$(has_section "$old")" false)"
-check 'a normal chat has none with the switch on' "$(is "$(has_section "$chat")" false)"
-check 'nor with it off' "$(is "$(has_section "$normal_off")" false)"
+check 'a normal chat has none with the switch on' "$(is "$(has_section "$chat" "$any_part")" false)"
+check 'nor with it off' "$(is "$(has_section "$normal_off" "$any_part")" false)"
 check 'no config or soul was written' "$(is "$(hermes_files)" "$files")"
 finish
