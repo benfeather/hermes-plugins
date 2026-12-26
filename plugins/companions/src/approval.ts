@@ -10,7 +10,7 @@ export interface Fact {
 }
 
 /** A scheduled job that a request asks to save. */
-interface Job {
+export interface Job {
   readonly index: number
   readonly name: string
   readonly summary: string
