@@ -3376,6 +3376,9 @@ function shortened(text, longest) {
   const space = head.lastIndexOf(" ");
   return space > 0 ? space + 1 : longest;
 }
+function closingLength(rest, complete) {
+  return (complete ? CLOSING : CLOSING_SO_FAR).exec(rest)?.[0].length ?? 0;
+}
 function sentenceLength(line, complete, longest) {
   let length = 0;
   const segments = [...segmenter.segment(line)];
@@ -3383,7 +3386,7 @@ function sentenceLength(line, complete, longest) {
     if (index === segments.length - 1 && !complete)
       break;
     length += segment.length;
-    length += (complete ? CLOSING : CLOSING_SO_FAR).exec(line.slice(length))?.[0].length ?? 0;
+    length += closingLength(line.slice(length), complete);
     if (length > longest)
       break;
     if (length === line.length || length >= SHORTEST && isWhole(line.slice(0, length)))
