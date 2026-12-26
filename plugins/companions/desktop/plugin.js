@@ -2726,6 +2726,15 @@ function useShowing(stage, companion) {
   }, [stage, companion]);
   return showing;
 }
+function useReply(stage, { heard, emotion, ...gestures }) {
+  useEffect10(() => {
+    stage?.followVoice(heard);
+  }, [stage, heard]);
+  useEffect10(() => {
+    stage?.followEmotion(emotion);
+  }, [stage, emotion]);
+  useGestures(stage, gestures);
+}
 function StageView({
   companion,
   backdrop,
@@ -2739,16 +2748,10 @@ function StageView({
 }) {
   const { container, stage } = useStage(createStage);
   const showing = useShowing(stage, companion);
-  useGestures(stage, { followGestures, clips });
+  useReply(stage, { heard, emotion, followGestures, clips });
   useEffect10(() => {
     stage?.setState(state);
   }, [stage, state]);
-  useEffect10(() => {
-    stage?.followVoice(heard);
-  }, [stage, heard]);
-  useEffect10(() => {
-    stage?.followEmotion(emotion);
-  }, [stage, emotion]);
   useEffect10(() => {
     onStage?.(stage);
   }, [stage, onStage]);

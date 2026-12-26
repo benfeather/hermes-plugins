@@ -68,6 +68,20 @@ function useShowing(stage: Stage | undefined, companion: Companion | undefined):
   return showing
 }
 
+// Has the avatar's mouth, face and body follow the reply as it is heard
+function useReply(
+  stage: Stage | undefined,
+  { heard, emotion, ...gestures }: Pick<StageViewProps, 'heard' | 'emotion'> & GestureSource,
+): void {
+  useEffect(() => {
+    stage?.followVoice(heard)
+  }, [stage, heard])
+  useEffect(() => {
+    stage?.followEmotion(emotion)
+  }, [stage, emotion])
+  useGestures(stage, gestures)
+}
+
 /**
  * The stage, filling the page, with a status over it until its avatar shows.
  * @param props - The companion to show, its backdrop, its state, and what creates the stage.
@@ -86,16 +100,10 @@ export function StageView({
 }: StageViewProps): ReactNode {
   const { container, stage } = useStage(createStage)
   const showing = useShowing(stage, companion)
-  useGestures(stage, { followGestures, clips })
+  useReply(stage, { heard, emotion, followGestures, clips })
   useEffect(() => {
     stage?.setState(state)
   }, [stage, state])
-  useEffect(() => {
-    stage?.followVoice(heard)
-  }, [stage, heard])
-  useEffect(() => {
-    stage?.followEmotion(emotion)
-  }, [stage, emotion])
   useEffect(() => {
     onStage?.(stage)
   }, [stage, onStage])
