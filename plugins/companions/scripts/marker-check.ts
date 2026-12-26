@@ -19,16 +19,16 @@ Object.assign(window, { __THREE_DEVTOOLS__: devtools })
 
 // Where the default avatar's file keeps the shape of each emotion
 const SHAPES = { relaxed: 0, sad: 1, angry: 2, happy: 3, surprised: 4 }
-const faceNow = (): Weights => {
-  const weights: Record<string, number> = {}
+const influences = (): readonly number[] => {
+  let found: readonly number[] = []
   scene?.traverse((object) => {
-    if (!isMesh(object)) return
-    for (const [name, index] of Object.entries(SHAPES)) {
-      const weight = object.morphTargetInfluences?.[index] ?? 0
-      weights[name] = Math.max(weights[name] ?? 0, Number(weight.toFixed(3)))
-    }
+    if (isMesh(object)) found = object.morphTargetInfluences ?? found
   })
-  return weights
+  return found
+}
+const faceNow = (): Weights => {
+  const all = influences()
+  return Object.fromEntries(Object.entries(SHAPES).map(([name, index]) => [name, all[index] ?? 0]))
 }
 // The emotion the face shows, or `neutral`. Two at once are both named
 const shownIn = (weights: Weights): string => {
@@ -38,39 +38,34 @@ const shownIn = (weights: Weights): string => {
 
 const textOf = (selector: string): string => document.querySelector(selector)?.textContent ?? ''
 
-// Each sentence that was heard, with the face at its end, once the last sentence's emotion has gone
+// Each sentence that was heard, with the face at its end, when the emotion before it has gone
 const sentences: { line: string; face: Weights }[] = []
 const leaks = new Set<string>()
+const noteLeak = (text: string): void => {
+  if (/\[f|face:/u.test(text)) leaks.add(text.slice(-80))
+}
+const noteFace = (line: string): void => {
+  if (sentences.at(-1)?.line === line) sentences.pop()
+  sentences.push({ line, face: faceNow() })
+}
 const watch = (): void => {
   requestAnimationFrame(watch)
   const line = textOf('.companions-subtitle')
-  for (const text of [line, textOf('.companions-transcript')]) {
-    if (/\[f|face:/u.test(text)) leaks.add(text.slice(-80))
-  }
-  const last = sentences.at(-1)
-  if (line === '') return
-  if (last?.line === line) last.face = faceNow()
-  else sentences.push({ line, face: faceNow() })
+  noteLeak(line)
+  noteLeak(textOf('.companions-transcript'))
+  if (line !== '') noteFace(line)
 }
 requestAnimationFrame(watch)
 
-// The gateway's socket is open already, so its messages are seen as the Webapp reads them
-const pieces: string[] = []
-const noted = new WeakSet<MessageEvent>()
-const pieceOf = (message: unknown): unknown => {
-  const params = isJson(message) ? message['params'] : undefined
-  if (!isJson(params) || params['type'] !== 'message.delta') return undefined
-  return isJson(params['payload']) ? params['payload']['text'] : undefined
-}
+// The gateway's socket is open already, so its messages are seen as the Webapp reads them,
+// which may be more than once each
+const received = new Set<string>()
 const data = Object.getOwnPropertyDescriptor(MessageEvent.prototype, 'data')
 Object.defineProperty(MessageEvent.prototype, 'data', {
   ...data,
   get(this: MessageEvent): unknown {
     const value: unknown = data?.get?.call(this)
-    if (noted.has(this) || !String(value).includes('"message.delta"')) return value
-    noted.add(this)
-    const piece = pieceOf(JSON.parse(String(value)))
-    if (typeof piece === 'string') pieces.push(piece)
+    if (String(value).includes('"message.delta"')) received.add(String(value))
     return value
   },
 })
@@ -82,17 +77,14 @@ const getJson = async (path: string): Promise<Json> => {
 }
 
 const markerCheck = {
-  reset: (): void => {
-    sentences.length = 0
-    pieces.length = 0
-  },
   faces: () => sentences.map(({ line, face }) => [line, shownIn(face)]),
   weights: () => sentences,
   now: () => shownIn(faceNow()),
   // What was on the page with a marker, or a part of one, in it
   leaks: () => [...leaks],
   // The reply as it came from the gateway
-  pieces: () => pieces,
+  pieces: () =>
+    [...received].map((message) => /"text": ?"(?<text>[^"]*)"/u.exec(message)?.groups?.['text']),
   // What the agent said in the current session of a profile, as Hermes stored it
   stored: async (profile: string): Promise<readonly unknown[]> => {
     const current = await getJson(`/api/plugins/companions/current-sessions/${profile}`)

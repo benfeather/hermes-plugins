@@ -14,7 +14,7 @@ source "$here/speech-settings.sh"
 # Whether the prompt of a session of `default` has a text, which is that of the spoken-style part unless
 # another is given, once its first turn has stored one
 has_section() {
-  local answer= text=${2:-read aloud by a text-to-speech voice}
+  local answer="" text=${2:-read aloud by a text-to-speech voice}
   for _ in {1..10}; do
     answer=$(docker exec --user 10000 "$hermes" hermes sessions export --session-id "$1" - |
       jq --arg text "$text" '.system_prompt // empty | contains($text)')

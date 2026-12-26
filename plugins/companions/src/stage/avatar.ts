@@ -13,8 +13,6 @@ import type { Body } from './framing.ts'
 import { createVitals } from './vitals.ts'
 import { createLoader, loadVrm } from './vrm-files.ts'
 
-type Update = (delta: number, watcher?: Vector3, speaking?: Speaking) => void
-
 /** An avatar, ready to draw. */
 export interface Avatar {
   readonly object: Object3D
@@ -30,7 +28,7 @@ export interface Avatar {
    * Moves its clip, vitals and secondary motion on by some seconds. It looks towards a watcher, and
    * its face follows its voice.
    */
-  readonly update: Update
+  readonly update: (delta: number, watcher?: Vector3, speaking?: Speaking) => void
   /** Frees its GPU memory. */
   readonly dispose: () => void
 }
@@ -67,7 +65,7 @@ export async function loadAvatar(companion: Companion, loadFile: LoadFile): Prom
   const player = createClipPlayer(vrm.scene, clips)
   const vitals = createVitals(vrm)
   const emotions = createEmotions(vrm)
-  const update: Update = (delta, watcher, speaking) => {
+  const update: Avatar['update'] = (delta, watcher, speaking) => {
     player.update(delta)
     emotions(delta, speaking?.emotion)
     vitals.update(delta, watcher, speaking?.heard)
