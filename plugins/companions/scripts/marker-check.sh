@@ -1,7 +1,10 @@
 #!/usr/bin/env bash
 # marker-check.sh: plays a reply with a marker for each emotion through the Companions page of a running
-# dev stack, and checks that the avatar's face shows each one on its sentence, and that no marker is in
-# the subtitle, the transcript or the stored session, nor in the text before a tool call. Run it with
+# dev stack, and checks that the avatar's face shows each one on its sentence. It plays another with
+# gesture markers, and checks that the avatar nods on the one sentence and shakes its head on the next.
+# No marker may be in the subtitle, the transcript or the stored session, nor in the text before a tool
+# call. It also adds a gesture `wave` to the `default` profile, in place of one it has, checks that the
+# next conversation's system prompt lists it, and deletes it. Run it with
 # AGENT_BROWSER_HEADED=1 to watch and hear it. It gives the stack that COMPOSE_PROJECT_NAME names the
 # model of slow-model.sh while it runs, and the mock one after. It needs `agent-browser`, `bun`, `docker`
 # and `jq`, and finds the stack through HERMES_PORT.
@@ -12,6 +15,24 @@ here=$(cd "$(dirname "$0")" && pwd)
 source "$here/webapp.sh"
 
 page() { agent-browser eval "Promise.resolve($1).then(JSON.stringify)" | jq --compact-output "fromjson | $2"; }
+delete_wave() {
+  page "fetch('/api/plugins/companions/clips/default').then((r) => r.json()).then((clips) => Promise.all(
+    clips.filter(({gesture}) => gesture === 'wave').map(({id}) =>
+      fetch('/api/plugins/companions/clips/default/' + id, {method: 'DELETE'}))))" length >/dev/null
+}
+# The gestures that the system prompt of the current session of `default` lists, once it is stored
+offered() {
+  local session prompt=
+  session=$(page "fetch('/api/plugins/companions/current-sessions/default').then((r) => r.json())" .session_id |
+    jq --raw-output .)
+  for _ in {1..10}; do
+    prompt=$(docker compose --file "$here/../../../dev-stack/compose.yaml" exec -T --user 10000 hermes \
+      hermes sessions export --session-id "$session" - | jq --raw-output '.system_prompt // empty')
+    if [[ -n $prompt ]]; then break; fi
+    sleep 0.5
+  done
+  grep --only-matching '\[gesture:[a-z0-9-]*\]' <<<"$prompt" | sort --unique | tr '\n' ' '
+}
 over() { holds "document.querySelector('.companions').dataset.state === 'idle' &&
   document.querySelector('.companions-transcript li:last-child')?.dataset.role === 'agent'" 60; }
 
@@ -20,6 +41,7 @@ trap 'agent-browser close >/dev/null 2>&1 || true; "$here/slow-model.sh" --stop'
 open_webapp
 agent-browser eval "$(bun build --no-bundle "$here/marker-check.ts"); undefined" >/dev/null
 open_companions
+delete_wave
 pick_profile default
 button 'New conversation'
 
@@ -50,6 +72,39 @@ check 'a tool call follows a reply with markers' \
 stored=$(page "markerCheck.stored('default')" .)
 check 'the text before the tool call is stored without them' \
   "$(jq 'length >= 1 and (.[0] | contains("green again") and (contains("[face") | not))' <<<"$stored")"
+
+button 'New conversation'
+agent-browser eval 'performance.setResourceTimingBufferSize(5000); performance.clearResourceTimings()' >/dev/null
+send_message 'make gestures'
+check 'the reply with gestures ends once it was heard' "$(over)"
+heads=$(page 'markerCheck.heads()' '[.[] | select(.line | test("^(Let me tell|Yes, the|No, the old|We can all)"))]')
+echo "$heads" | jq --compact-output '.[]'
+check 'the avatar nods on the marked sentence' \
+  "$(jq 'length == 4 and .[1].nod > 2 * .[0].nod and .[1].nod > 2 * .[1].shake' <<<"$heads")"
+check 'and shakes its head on the next' \
+  "$(jq '.[2].shake > 2 * .[0].shake and .[2].shake > 2 * .[1].shake' <<<"$heads")"
+check 'without a jump' "$(jq 'all(.[]; .step < 0.1)' <<<"$heads")"
+check 'each gesture plays once' \
+  "$(page "[markerCheck.plays('yes'), markerCheck.plays('no')]" '. == [1, 1]')"
+stored=$(page "markerCheck.stored('default')" .)
+check "the stored reply has no gesture marker: $stored" \
+  "$(jq 'length == 1 and all(.[]; contains("very early") and (contains("[") | not))' <<<"$stored")"
+before=$(offered)
+check "the prompt lists the default gestures: $before" "$([[ $before == '[gesture:nod] [gesture:shake-head] ' ]] && echo true)"
+
+button 'Companion settings'
+agent-browser wait '.companions-new-clip input[type=file]' >/dev/null
+agent-browser fill '.companions-new-clip input:not([type=file])' wave >/dev/null
+agent-browser upload 'input[aria-label="Upload clip"]' \
+  "$(realpath "$here/../dashboard/defaults/clips/talking.vrma")" >/dev/null
+check 'the settings list a new gesture' "$(holds "document.querySelector('.companions-settings li[aria-label=wave]')")"
+button 'New conversation'
+send_message 'hello'
+check 'the next conversation is answered' "$(over)"
+after=$(offered)
+check "and its prompt lists it: $after" "$([[ $after == "${before}[gesture:wave] " ]] && echo true)"
+delete_wave
+
 leaks=$(page 'markerCheck.leaks()' .)
 check "no marker was ever in the subtitle or the transcript: $leaks" "$([[ $leaks == '[]' ]] && echo true)"
 finish

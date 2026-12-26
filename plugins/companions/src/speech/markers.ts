@@ -18,10 +18,20 @@ export type Emotion = (typeof EMOTIONS)[number]
 /** What a marker says, and where the text it stood before starts. */
 export interface Mark {
   readonly at: number
-  readonly emotion: Emotion
+  readonly emotion?: Emotion
+  /** A gesture's name, which the companion may not have. */
+  readonly gesture?: string
 }
 
-/** A text without its markers, and those of them whose names are known. */
+/** How a sentence is said: what its markers ask of the avatar while it is heard. */
+export interface Manner {
+  /** What the face shows, or undefined for neutral. */
+  readonly emotion: Emotion | undefined
+  /** The names of the gestures marked in it, in order. */
+  readonly gestures: readonly string[]
+}
+
+/** A text without its markers, and those of them that say something. */
 export interface MarkedText {
   readonly text: string
   readonly marks: readonly Mark[]
@@ -33,6 +43,8 @@ const KINDS: Readonly<Record<string, (name: string) => Omit<Mark, 'at'> | undefi
     const emotion = EMOTIONS.find((known) => known === name)
     return emotion && { emotion }
   },
+  // Only the stage's companion tells which names it has, and that may change while the reply is heard
+  gesture: (gesture) => ({ gesture }),
 }
 
 const MARKER = new RegExp(

@@ -8,9 +8,11 @@ import type { Companion, State } from './companion.ts'
 import type { Spectrum } from './speech/lip-sync.ts'
 import type { Emotion } from './speech/markers.ts'
 import type { CreateStage, Stage } from './stage/stage.ts'
+import { useGestures } from './use-gestures.ts'
+import type { GestureSource } from './use-gestures.ts'
 
 /** The companion on the stage, what is behind it, what it is doing, and what draws it. */
-export interface StageViewProps {
+export interface StageViewProps extends GestureSource {
   /** Undefined until it is known, which leaves the last one on the stage. */
   readonly companion: Companion | undefined
   /** The backdrop's path under the plugin's backend, or undefined for none. */
@@ -78,10 +80,13 @@ export function StageView({
   createStage,
   heard,
   emotion,
+  followGestures,
+  clips,
   onStage,
 }: StageViewProps): ReactNode {
   const { container, stage } = useStage(createStage)
   const showing = useShowing(stage, companion)
+  useGestures(stage, { followGestures, clips })
   useEffect(() => {
     stage?.setState(state)
   }, [stage, state])

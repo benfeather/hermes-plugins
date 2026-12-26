@@ -68,6 +68,11 @@ class ReplyHooksTest(unittest.TestCase):
     def test_a_companions_final_reply_is_stored_without_markers(self) -> None:
         self.assertEqual(strip_final_reply(MARKED, "companion"), CLEAN)
 
+    def test_gesture_markers_are_not_stored_whatever_they_name(self) -> None:
+        marked = "[gesture:nod] Yes. [face:sad] [gesture:no-such-one] It broke."
+        self.assertEqual(strip_final_reply(marked, "companion"), "Yes. It broke.")
+        self.assertIsNone(strip_final_reply(marked, "normal"))
+
     def test_a_reply_without_markers_is_left_to_other_plugins(self) -> None:
         self.assertIsNone(strip_final_reply(CLEAN, "companion"))
 

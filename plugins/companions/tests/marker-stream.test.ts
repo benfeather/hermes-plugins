@@ -70,3 +70,15 @@ it('takes the markers out of what the agent said alone', () => {
   expect(entries).toStrictEqual([user, plain, { role: 'agent', text: 'Yes.' }])
   expect(entries[1]).toBe(plain)
 })
+
+it('holds back a gesture marker that is split across events, whatever it names', () => {
+  expect(
+    heard([delta('Hi. [ges'), delta('ture:sha'), delta('ke-head'), delta('] '), delta('No [')]),
+  ).toStrictEqual({
+    events: [
+      ['message.delta', 'Hi. '],
+      ['message.delta', 'No '],
+    ],
+    marks: [{ at: 4, gesture: 'shake-head' }],
+  })
+})

@@ -1,15 +1,23 @@
 import importlib.util
+import re
 import shutil
 import sys
 import tempfile
 import unittest
 from collections.abc import Callable, Generator, Mapping
 from contextlib import contextmanager
+from io import BytesIO
 from pathlib import Path
 from typing import cast, override
 from unittest import mock
 
-from companions_backend.prompt_section import SPOKEN_STYLE, section_text
+from companions_backend.clips import clips_of, remove_clip, store_clip
+from companions_backend.markers import without_markers
+from companions_backend.prompt_section import (
+    SPOKEN_STYLE,
+    gesture_text,
+    section_text,
+)
 from companions_backend.routes import CurrentSession, write_current_session
 from companions_backend.speech_settings_routes import (
     SpokenStyle,
@@ -32,6 +40,14 @@ def start_companion(session_id: str, profile: str = "coder") -> None:
 
 def switch(on: bool, profile: str = "coder") -> None:
     _ = write_spoken_style(profile, SpokenStyle(on=on))
+
+
+def add_clip(name: str, profile: str = "coder") -> None:
+    store_clip(profile, BytesIO(b"a clip"), None, name)
+
+
+def gestures_in(section: str) -> set[str]:
+    return set(re.findall(r"\[gesture:([^\]]*)\]", section))
 
 
 def nothing(_: object) -> str:
@@ -105,6 +121,25 @@ class PromptSectionTest(unittest.TestCase):
         start_companion("companion")
         self.assertIn(SPOKEN_STYLE, self.prompt("companion"))
 
+    def test_it_lists_the_companions_own_gestures_beside_the_default_ones(self) -> None:
+        start_companion("before")
+        defaults = gestures_in(self.prompt("before"))
+        self.assertEqual(defaults, {"nod", "shake-head"})
+        add_clip("wave")
+        add_clip("bow", "default")
+        store_clip("coder", BytesIO(b"a clip"), "idle", None)
+        start_companion("after")
+        self.assertEqual(gestures_in(self.prompt("after")), defaults | {"wave"})
+        self.assertEqual(gestures_in(self.prompt("before")), defaults)
+
+    def test_a_gesture_that_is_deleted_is_offered_no_more(self) -> None:
+        add_clip("wave")
+        add_clip("nod")
+        for clip in clips_of("coder"):
+            remove_clip("coder", clip.file)
+        start_companion("companion")
+        self.assertEqual(gestures_in(self.prompt("companion")), {"nod", "shake-head"})
+
     def test_none_has_it_with_the_switch_off(self) -> None:
         self.assertFalse(read_spoken_style("coder").on)
         start_companion("never on")
@@ -175,3 +210,15 @@ class SectionTextTest(unittest.TestCase):
         self.assertEqual(section_text("coder", parts), "Hello, coder.\n\nGoodbye.")
         self.assertEqual(section_text("default", parts), "Goodbye.")
         self.assertEqual(section_text("default", [greeting]), "")
+
+
+class GestureTextTest(unittest.TestCase):
+    def test_there_is_none_without_gestures(self) -> None:
+        self.assertIsNone(gesture_text([]))
+
+    def test_every_name_it_offers_is_one_the_page_takes_out(self) -> None:
+        self.assertIsNone(gesture_text(["a" * 100]))
+        text = gesture_text(["nod", "a" * 100])
+        assert text is not None
+        self.assertEqual(gestures_in(text), {"nod"})
+        self.assertNotIn("[gesture:", without_markers(text))

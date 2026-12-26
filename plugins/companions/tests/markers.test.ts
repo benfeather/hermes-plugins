@@ -4,9 +4,9 @@ import { readMarkers } from '../src/speech/markers.ts'
 import cases from './fixtures/markers.json' with { type: 'json' }
 
 // The words each marker of a complete text stands before
-function marked(raw: string): readonly (readonly [emotion: string, before: string])[] {
+function marked(raw: string): readonly (readonly [name: string | undefined, before: string])[] {
   const { text, marks } = readMarkers(raw, true)
-  return marks.map(({ at, emotion }) => [emotion, text.slice(at)])
+  return marks.map(({ at, emotion, gesture }) => [emotion ?? gesture, text.slice(at)])
 }
 
 it('takes the markers out, and knows where each one stood', () => {
@@ -26,6 +26,13 @@ it('keeps the space between two sentences when the marker has only one beside it
 
 it('reads a marker written a little differently', () => {
   expect(marked('[Face: Happy] It works.')).toStrictEqual([['happy', 'It works.']])
+})
+
+it('knows where a gesture marker stood, whatever it names', () => {
+  expect(marked('[Gesture: Nod] Yes. [gesture:no-such-one] No.')).toStrictEqual([
+    ['nod', 'Yes. No.'],
+    ['no-such-one', 'No.'],
+  ])
 })
 
 it('takes out a marker with an unknown name, and ignores it', () => {

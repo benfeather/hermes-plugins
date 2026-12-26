@@ -62,6 +62,25 @@ it('gives what is heard while a sound plays, and nothing once it stops', async (
   await expect(ended).resolves.toBeUndefined()
 })
 
+it('tells of the gestures of a sentence once it sounds, to those that still listen', async () => {
+  const speaker = createSpeaker()
+  const heard: (readonly string[])[] = []
+  const leave = speaker.followGestures((gestures) => {
+    heard.push(gestures)
+  })
+  const play = await speaker.load(FILE)
+  const manner = { emotion: undefined, gestures: ['nod'] }
+  await expect(play(manner)).rejects.toThrow(/click or type/u)
+  expect(heard).toStrictEqual([])
+  speaker.unlock()
+  void play(manner)
+  void play({ emotion: 'happy', gestures: [] })
+  expect(heard).toStrictEqual([['nod']])
+  leave()
+  void play(manner)
+  expect(heard).toHaveLength(1)
+})
+
 it('still hears a sound that started before the one it replaced had ended', async () => {
   const speaker = createSpeaker()
   speaker.unlock()

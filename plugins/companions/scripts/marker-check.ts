@@ -1,5 +1,5 @@
-// The page's half of marker-check.sh: notes how strongly the avatar's face shows each emotion while a
-// sentence is heard, what of the reply is ever on the page, and what Hermes sent and stored of it.
+// The page's half of marker-check.sh: notes how strongly the avatar's face shows each emotion and how its
+// head turns while a sentence is heard, what of the reply is ever on the page, and what Hermes sent and stored of it.
 import type { Mesh, Object3D, Scene } from 'three'
 
 type Json = Readonly<Record<string, unknown>>
@@ -36,13 +36,32 @@ const shownIn = (weights: Weights): string => {
   return shown.length === 0 ? 'neutral' : shown.join('+')
 }
 
+// How far the default avatar's head is turned from its rest pose, in radians. Between frames its bones hold
+// the clips' pose alone, without what the vitals add. For turns this small, twice the quaternion's x and y
+// are its pitch and its yaw.
+interface Turn {
+  readonly pitch: number
+  readonly yaw: number
+}
+const turnNow = (): Turn => {
+  const neck = scene?.getObjectByName('Normalized_J_Bip_C_Neck')
+  const head = scene?.getObjectByName('Normalized_J_Bip_C_Head')
+  if (neck === undefined || head === undefined) return { pitch: 0, yaw: 0 }
+  const { x, y } = neck.quaternion.clone().multiply(head.quaternion)
+  return { pitch: 2 * x, yaw: 2 * y }
+}
+const rangeOf = (values: readonly number[]): number => Math.max(...values) - Math.min(...values)
+const mostStep = (values: readonly number[]): number =>
+  Math.max(0, ...values.slice(1).map((value, i) => Math.abs(value - (values[i] ?? value))))
+
 const textOf = (selector: string): string => document.querySelector(selector)?.textContent ?? ''
 
 // Each sentence that was heard, with the face at its end, when the emotion before it has gone
 const sentences: { line: string; face: Weights }[] = []
+const turns = new Map<string, Turn[]>()
 const leaks = new Set<string>()
 const noteLeak = (text: string): void => {
-  if (/\[f|face:/u.test(text)) leaks.add(text.slice(-80))
+  if (/\[[fg]|face:|gesture:/u.test(text)) leaks.add(text.slice(-80))
 }
 const noteFace = (line: string): void => {
   if (sentences.at(-1)?.line === line) sentences.pop()
@@ -53,7 +72,9 @@ const watch = (): void => {
   const line = textOf('.companions-subtitle')
   noteLeak(line)
   noteLeak(textOf('.companions-transcript'))
-  if (line !== '') noteFace(line)
+  if (line === '') return
+  noteFace(line)
+  turns.set(line, [...(turns.get(line) ?? []), turnNow()])
 }
 requestAnimationFrame(watch)
 
@@ -80,6 +101,18 @@ const markerCheck = {
   faces: () => sentences.map(({ line, face }) => [line, shownIn(face)]),
   weights: () => sentences,
   now: () => shownIn(faceNow()),
+  // How far the head nodded and shook during each sentence, and the most it did either in one frame
+  heads: () =>
+    [...turns].map(([line, poses]) => {
+      const pitches = poses.map(({ pitch }) => pitch)
+      const yaws = poses.map(({ yaw }) => yaw)
+      const step = Math.max(mostStep(pitches), mostStep(yaws))
+      return { line, nod: rangeOf(pitches), shake: rangeOf(yaws), step }
+    }),
+  // How often the page fetched the clip of a default gesture
+  plays: (clip: string) =>
+    performance.getEntriesByType('resource').filter(({ name }) => name.endsWith(`/clips/${clip}`))
+      .length,
   // What was on the page with a marker, or a part of one, in it
   leaks: () => [...leaks],
   // The reply as it came from the gateway

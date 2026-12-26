@@ -4,13 +4,16 @@ same markers from the stream, and says why they are written as they are."""
 import re
 from typing import cast
 
-KINDS = ("face",)
+KINDS = ("face", "gesture")
 """What a marker can be about. Another kind goes here, and in the page's reader."""
 
 EMOTIONS = ("happy", "angry", "sad", "relaxed", "surprised")
 
+LONGEST_NAME = 32
+"""A longer name makes no marker, here or in the page's reader."""
+
 _MARKER = re.compile(
-    rf"(?<![\w`])\[(?:{'|'.join(KINDS)}): ?[\w-]{{1,32}}\](?![(`])(?P<space>\s*)",
+    rf"(?<![\w`])\[(?:{'|'.join(KINDS)}): ?[\w-]{{1,{LONGEST_NAME}}}\](?![(`])(?P<space>\s*)",
     re.IGNORECASE,
 )
 

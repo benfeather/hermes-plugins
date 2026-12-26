@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """slow-model.py: an OpenAI-compatible model for the dev stack that streams slowly enough to watch. It
 calls the `terminal` tool for a message with "use a tool", and with a command that Hermes asks the
-user's approval for in one with "ask me first". It answers one with "use markdown" in Markdown and
-one with "show emotions" with a marker for each emotion, and fails for one with "fail now"."""
+user's approval for in one with "ask me first". It answers one with "use markdown" in Markdown, one
+with "show emotions" with a marker for each emotion and one with "make gestures" with a marker for each
+default gesture, and fails for one with "fail now"."""
 
 import json
 import time
@@ -33,6 +34,11 @@ EMOTIONS = (
     "[face:sad] Sadly, the old server did not make it. [face:angry] Someone unplugged it without "
     "asking! [face:surprised] Wait, it is running after all? [face:smug] I knew it all along, of "
     "course. [face:relaxed] Then we can all take the rest of the day off."
+)
+GESTURES = (
+    "Let me tell you how the whole day has gone so far. [gesture:nod] Yes, the build has been green "
+    "since very early this morning. [face:sad] [gesture:shake-head] No, the old server did not come "
+    "back after the storm. [gesture:backflip] We can all do without it for another day or two."
 )
 # Pieces this short split every marker between two events
 PIECE = 5
@@ -74,9 +80,11 @@ class Handler(BaseHTTPRequestHandler):
         else:
             asks = ASKED_COMMAND if "ask me first" in asked else None
             command = COMMAND if "use a tool" in asked else asks
-            if "show emotions" in asked:
+            marked = EMOTIONS if "show emotions" in asked else None
+            marked = GESTURES if "make gestures" in asked else marked
+            if marked:
                 pieces = [
-                    EMOTIONS[at : at + PIECE] for at in range(0, len(EMOTIONS), PIECE)
+                    marked[at : at + PIECE] for at in range(0, len(marked), PIECE)
                 ]
             else:
                 reply = MARKDOWN if "use markdown" in asked else REPLY

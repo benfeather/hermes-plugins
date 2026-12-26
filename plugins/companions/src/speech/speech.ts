@@ -1,4 +1,4 @@
-import type { Emotion, MarkedText } from './markers.ts'
+import type { MarkedText } from './markers.ts'
 import { createSentenceReader } from './sentences.ts'
 import type { Sentence } from './sentences.ts'
 import type { Sound, Speaker } from './speaker.ts'
@@ -8,7 +8,7 @@ import type { Utterance } from './voice.ts'
 export interface Speech {
   /**
    * Reads on in a text that grows from call to call, and says each new sentence after those before
-   * it, with the emotion its marker names. The call after one with `ended` starts another text.
+   * it, in the manner its markers ask for. The call after one with `ended` starts another text.
    */
   readonly read: (written: MarkedText, ended: boolean) => void
   /** Stops the sound at once, and drops what is still to be said, and the last failure with it. */
@@ -35,9 +35,7 @@ interface Made {
   readonly play: Sound | undefined
 }
 
-interface Line {
-  readonly text: string
-  readonly emotion: Emotion | undefined
+interface Line extends Sentence {
   /** Set once the voice was asked for it. */
   made?: Promise<Made>
   ready: boolean
@@ -79,7 +77,7 @@ function createQueue({ say, speaker, onChange }: SpeechParts): Queue {
     const made = await line?.made
     if (made === undefined || mine !== lines) return
     if (made.play !== undefined) {
-      const ended = made.play(line?.emotion)
+      const ended = made.play(line)
       sentence = made.spoken
       onChange()
       await ended

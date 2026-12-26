@@ -78,6 +78,7 @@ export function CompanionsPage({
         state={view.state}
         heard={output.speaker.heard}
         emotion={output.speaker.emotion}
+        followGestures={output.speaker.followGestures}
         speechSettings={speechSettings}
         output={output}
       />

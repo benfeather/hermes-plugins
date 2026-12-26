@@ -141,13 +141,23 @@ The page takes the markers out of what it shows and says, and the plugin takes t
 - **Text before a tool call** is stored with its markers when signed reasoning follows it, since the model's API refuses a changed conversation, and in a runtime that calls the model itself, such as the Codex app server.
 - **A draft** that Hermes has the model go on from, such as a reply cut off at its length limit.
 
-To see every emotion on a running dev stack, play the demo in a browser window. It also checks the face, the subtitles, the transcript and the stored replies:
+To see every emotion and the default gestures on a running dev stack, play the demo in a browser window. It also checks the face, the head, the subtitles, the transcript, the stored replies and the system prompt:
 
 ```sh
 AGENT_BROWSER_HEADED=1 plugins/companions/scripts/marker-check.sh
 ```
 
-Without the variable it runs unseen. It takes about a minute, and needs the internet, for Edge's voices, and `agent-browser`, `bun`, `docker` and `jq`.
+Without the variable it runs unseen. It takes about two minutes, and needs the internet, for Edge's voices, and `agent-browser`, `bun`, `docker` and `jq`. It replaces, then deletes, a gesture named `wave` of the `default` profile.
+
+### Gestures
+
+The avatar can nod, shake its head, or make any other gesture while it speaks. The companion's section of the system prompt lists the gestures that the companion has, and asks the model to mark a sentence with one now and then: `[gesture:nod]`. The avatar plays it once, as that sentence starts to be heard. A name that the companion does not have is ignored.
+
+- **Default gestures:** every companion has `nod` and `shake-head`. Upload a gesture of the same name to replace one.
+- **Your own:** under **Clips** in the settings, upload a `.vrma` file as a gesture and name it. The model picks a gesture by its name alone, so name it after what it shows, in up to 32 characters: a longer name is not offered.
+- **From the next conversation:** Hermes writes a session's system prompt once, so the model learns of a new gesture when you start a new conversation. A deleted one is not played from then on.
+
+Gesture markers are taken out like those of emotions, and can still show in the normal chat in the same cases.
 
 ### Read a session's system prompt
 

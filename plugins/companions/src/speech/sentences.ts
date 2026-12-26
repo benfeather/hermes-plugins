@@ -1,13 +1,11 @@
 // Cuts a reply into the sentences to speak while it is still being written. Hermes cleans each one of
 // its Markdown before it speaks, but it sees one at a time: a mark and its closing half must reach it
 // together, and a code block or a table must not reach it at all.
-import type { Emotion, Mark, MarkedText } from './markers.ts'
+import type { Emotion, Manner, Mark, MarkedText } from './markers.ts'
 
-/** A sentence to say. */
-export interface Sentence {
+/** A sentence to say, and how. */
+export interface Sentence extends Manner {
   readonly text: string
-  /** What its marker has the face show while it is heard, or undefined for neutral. */
-  readonly emotion: Emotion | undefined
 }
 
 /** What to say next from a text, and how much of the text that takes up. */
@@ -133,7 +131,15 @@ function nextMarked({ text, marks }: MarkedText, from: number): number | undefin
 
 // What the first marker in a part of a text names
 function emotionIn(marks: readonly Mark[], start: number, end: number): Emotion | undefined {
-  return marks.find(({ at }) => at >= start && at < end)?.emotion
+  return marks.find(({ at, emotion }) => emotion !== undefined && at >= start && at < end)?.emotion
+}
+
+// The gestures marked in a part of a text. One after the last sentence belongs to that sentence
+function gesturesIn({ text, marks }: MarkedText, start: number, end: number): readonly string[] {
+  return marks.flatMap(({ at, gesture }) => {
+    const isIn = at >= start && (at < end || (at === end && end === text.length))
+    return isIn && gesture !== undefined ? [gesture] : []
+  })
 }
 
 /** Finds the sentences to say in a text that grows from call to call. */
@@ -174,7 +180,9 @@ export function createSentenceReader(): SentenceReader {
         at += next.length
         const emotion = held ?? emotionIn(written.marks, start, at)
         held = next.goesOn ? emotion : undefined
-        if (next.sentence !== '') sentences.push({ text: next.sentence, emotion })
+        // Unlike the emotion, which every piece of a long sentence keeps, a gesture plays once
+        const gestures = gesturesIn(written, start, at)
+        if (next.sentence !== '') sentences.push({ text: next.sentence, emotion, gestures })
       }
       if (ended) reset()
       return sentences

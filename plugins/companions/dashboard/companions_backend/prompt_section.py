@@ -1,9 +1,10 @@
 """The section the companions add to the system prompts of the sessions that their page creates."""
 
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from typing import cast
 
-from .markers import EMOTIONS
+from .clips import clips_of
+from .markers import EMOTIONS, LONGEST_NAME
 from .sessions import record_companion_session
 from .speech_settings import wants_spoken_style
 from .storage import database
@@ -28,15 +29,42 @@ FACE = (
 )
 
 
+DEFAULT_GESTURES = ("nod", "shake-head")
+"""The bundled gestures, which every companion has. The page's `src/use-gestures.ts` gives their clips."""
+
+
+def gesture_text(names: Iterable[str]) -> str | None:
+    """The paragraph that offers the gestures of those names, or None when there are none to offer. It
+    leaves out a name that is too long for a marker."""
+    offered = sorted({name for name in names if len(name) <= LONGEST_NAME})
+    if not offered:
+        return None
+    return (
+        "In this conversation you also have a body that can make gestures. To make one while a "
+        "sentence is spoken, put its marker at the start of that sentence. These are all the gestures "
+        f"you have: {', '.join(f'[gesture:{name}]' for name in offered)}. For example: "
+        f'"[gesture:{offered[0]}] That is what I think too." A sentence can have a gesture and an '
+        "emotion, one marker after the other, but only one gesture. Stay calm: make a gesture now and "
+        "then, where a person would, and not in every sentence. The user never sees or hears these "
+        "markers either, so do not mention them. They too are taken out of your earlier replies: keep "
+        "using them, though you see none there."
+    )
+
+
 def _face(_: str) -> str:
     return FACE
+
+
+def _gestures(profile: str) -> str | None:
+    own = [clip.gesture for clip in clips_of(profile) if clip.gesture]
+    return gesture_text([*DEFAULT_GESTURES, *own])
 
 
 def _spoken_style(profile: str) -> str | None:
     return SPOKEN_STYLE if wants_spoken_style(profile) else None
 
 
-PARTS: Sequence[Part] = (_face, _spoken_style)
+PARTS: Sequence[Part] = (_face, _gestures, _spoken_style)
 
 
 def section_text(profile: str, parts: Sequence[Part] = PARTS) -> str:

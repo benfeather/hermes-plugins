@@ -167,8 +167,8 @@ it('gives a marker inside a sentence to that sentence, without cutting it', () =
   expect(
     sentencesOf('**The garden is full. [face:sad] It is late.** Goodbye for now.', 100),
   ).toStrictEqual([
-    { text: '**The garden is full. It is late.**', emotion: 'sad' },
-    { text: 'Goodbye for now.', emotion: undefined },
+    { text: '**The garden is full. It is late.**', emotion: 'sad', gestures: [] },
+    { text: 'Goodbye for now.', emotion: undefined, gestures: [] },
   ])
 })
 
@@ -180,5 +180,46 @@ it('holds the emotion through every piece of a sentence that is cut for its leng
   expect(sentences.at(-1)).toStrictEqual({
     text: 'Something else follows it.',
     emotion: undefined,
+    gestures: [],
   })
+})
+
+// Each sentence with its gestures, however the reply is cut as it arrives
+function gestured(reply: string): readonly (readonly [text: string, gestures: string])[] {
+  const [whole, ...pieces] = [reply.length, 1, 3, 7].map((size) =>
+    sentencesOf(reply, size).map(({ text, gestures }) => [text, gestures.join(' ')] as const),
+  )
+  for (const cut of pieces) expect(cut).toStrictEqual(whole)
+  return whole!
+}
+
+it('gives each of two sentences its own gesture, however short, and the next one none', () => {
+  expect(
+    gestured('[gesture:nod] Yes. [gesture:shake-head] No. [face:sad] It was never here at all.'),
+  ).toStrictEqual([
+    ['Yes.', 'nod'],
+    ['No.', 'shake-head'],
+    ['It was never here at all.', ''],
+  ])
+})
+
+it('gives a sentence both its emotion and its gesture, in either order', () => {
+  const both = { text: 'It works.', emotion: 'happy', gestures: ['nod'] }
+  expect(sentencesOf('[face:happy] [gesture:nod] It works.')).toStrictEqual([both])
+  expect(sentencesOf('[gesture:nod] [face:happy] It works.')).toStrictEqual([both])
+})
+
+it('gives a gesture marked after the last sentence to that sentence', () => {
+  expect(gestured('It is very late today. That is quite right. [gesture:nod]')).toStrictEqual([
+    ['It is very late today.', ''],
+    ['That is quite right.', 'nod'],
+  ])
+})
+
+it('gives a gesture to one piece of a sentence that is cut for its length', () => {
+  const long = `${'and on it goes, '.repeat(30)}until the end.`
+  const sentences = sentencesOf(`[gesture:nod] ${long}`)
+  expect(sentences.length).toBeGreaterThan(1)
+  expect(sentences.flatMap(({ gestures }) => gestures)).toStrictEqual(['nod'])
+  expect(sentences[0]!.gestures).toStrictEqual(['nod'])
 })
