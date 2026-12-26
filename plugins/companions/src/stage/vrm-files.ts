@@ -8,8 +8,10 @@ import { MToonNodeMaterial } from '@pixiv/three-vrm/nodes'
 import type { AnimationClip } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 
+import { isFbx, loadMixamoClip } from './mixamo/mixamo-clip.ts'
+
 /**
- * Creates the loader that reads both of a companion's file kinds: avatars and clips.
+ * Creates the loader that reads avatars and VRM Animations.
  * @returns The loader.
  */
 export function createLoader(): GLTFLoader {
@@ -46,18 +48,19 @@ export async function loadVrm(loader: GLTFLoader, file: ArrayBuffer): Promise<VR
 }
 
 /**
- * Reads a clip from a VRM Animation file's bytes, fitted to one avatar's bones.
+ * Reads a clip from the bytes of a VRM Animation or a Mixamo FBX, fitted to one avatar's bones.
  * @param loader - The loader.
  * @param file - The file's bytes.
  * @param vrm - The avatar that will play it.
  * @returns The clip.
- * @throws {TypeError} When the file is not a VRM Animation.
+ * @throws {TypeError} When the file is neither.
  */
 export async function loadClip(
   loader: GLTFLoader,
   file: ArrayBuffer,
   vrm: VRM,
 ): Promise<AnimationClip> {
+  if (isFbx(file)) return loadMixamoClip(file, vrm)
   const animations: unknown = (await loader.parseAsync(file, '')).userData['vrmAnimations']
   const animation: unknown = Array.isArray(animations) ? animations[0] : undefined
   if (!(animation instanceof VRMAnimation))

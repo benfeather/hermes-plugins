@@ -2,7 +2,7 @@
 
 import json
 import struct
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from io import BytesIO
 
 SIDED = ("UpperLeg", "LowerLeg", "Foot", "UpperArm", "LowerArm", "Hand")
@@ -58,3 +58,49 @@ def vrma(
             "animations": [{"channels": [{"target": target}]}] * animations,
         }
     )
+
+
+# The objects of a Mixamo download that tell it from any other FBX
+MIXAMO = (
+    ("Model", "mixamorig:Hips"),
+    ("AnimationStack", "mixamo.com"),
+    ("AnimationCurve", ""),
+)
+
+
+def fbx_node(
+    name: bytes, properties: bytes, children: Sequence[bytes], start: int, wide: bool
+) -> bytes:
+    """A node of a binary FBX file, whose children were made to follow it from `start` on."""
+    record = struct.Struct("<QQQB" if wide else "<IIIB")
+    inner = b"".join(children) + (bytes(record.size) if children else b"")
+    end = start + record.size + len(name) + len(properties) + len(inner)
+    head = record.pack(end, 2 if properties else 0, len(properties), len(name))
+    return head + name + properties + inner
+
+
+def fbx(objects: Sequence[tuple[str, str]] = MIXAMO, version: int = 7700) -> BytesIO:
+    """A binary FBX file that holds objects of those kinds and names."""
+    wide = version >= 7500
+    start = 27
+    at = start + (25 if wide else 13) + len(b"Objects")
+    children: list[bytes] = []
+    for number, (kind, title) in enumerate(objects):
+        label = f"{title}\0\1{kind}".encode()
+        properties = struct.pack("<cqcI", b"L", number, b"S", len(label)) + label
+        child = fbx_node(kind.encode(), properties, [], at, wide)
+        children.append(child)
+        at += len(child)
+    whole = fbx_node(b"Objects", b"", children, start, wide)
+    header = b"Kaydara FBX Binary  \0\x1a\0" + struct.pack("<I", version)
+    return BytesIO(header + whole + bytes(25 + 160))
+
+
+def ascii_fbx(objects: Sequence[tuple[str, str]] = MIXAMO) -> BytesIO:
+    """An FBX file as text that holds objects of those kinds and names."""
+    lines = [
+        f'\t{kind}: {number}, "{kind}::{title}", "" {{\n\t}}'
+        for number, (kind, title) in enumerate(objects)
+    ]
+    body = "\n".join(["; FBX 7.7.0 project file", "Objects:  {", *lines, "}"])
+    return BytesIO(body.encode())

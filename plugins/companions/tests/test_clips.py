@@ -16,7 +16,7 @@ from companions_backend.clip_routes import (
 from fastapi import HTTPException
 from fastapi.routing import APIRoute
 from hermes_modules import HermesHomes, hermes_homes
-from made_up_files import vrma
+from made_up_files import fbx, vrma
 
 
 class ClipsTest(unittest.TestCase):
@@ -135,6 +135,18 @@ class ClipsTest(unittest.TestCase):
             _ = upload_clip("default", BytesIO(b"text"), state="idle")
         self.assertEqual(read_clips("default"), clips)
         self.assertEqual(self.on_disk(), [vrma().getvalue()])
+
+    def test_a_mixamo_animation_is_a_clip_like_any_other(self) -> None:
+        file = fbx()
+        [idle] = upload_clip("default", file, state="idle")
+        self.assertEqual(self.served(idle), file.getvalue())
+        _ = upload_clip("default", fbx(), gesture="wave")
+        self.assertCountEqual(self.uses("default"), ["idle", "wave"])
+
+    def test_an_fbx_from_elsewhere_is_refused_and_changes_nothing(self) -> None:
+        with self.refused(422, "Mixamo"):
+            _ = upload_clip("default", fbx([("Model", "Bip001")]), gesture="wave")
+        self.assertEqual(self.on_disk(), [])
 
     def test_no_route_takes_the_name_hermes_reads_its_own_profile_from(self) -> None:
         for route in router.routes:

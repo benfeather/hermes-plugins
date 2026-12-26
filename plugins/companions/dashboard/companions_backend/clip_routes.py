@@ -21,6 +21,7 @@ from .clips import (
     stored_clip,
 )
 from .companion_routes import refusals
+from .mixamo_file import check_mixamo, is_fbx
 from .uploads import upload_within
 from .vrma_file import check_vrma
 
@@ -83,9 +84,12 @@ def upload_clip(
     state: State | None = None,
     gesture: str | None = None,
 ) -> list[UploadedClip]:
-    """Make an uploaded VRM animation a state's clip, in place of its last one, or a new gesture."""
+    """Make an uploaded VRM animation or Mixamo FBX a state's clip, in place of its last one, or a new gesture."""
     with refusals():
-        check_vrma(file)
+        if is_fbx(file):
+            check_mixamo(file)
+        else:
+            check_vrma(file)
     with use_refusals(ClipUse(state=state, gesture=gesture)):
         store_clip(companion, file, state, gesture)
     return read_clips(companion)
@@ -115,6 +119,6 @@ def read_clip_file(name: str) -> FileResponse:
     # Another upload gets another name, so what a name holds never changes
     return FileResponse(
         path,
-        media_type="model/gltf-binary",
+        media_type="application/octet-stream",
         headers={"Cache-Control": "private, max-age=31536000, immutable"},
     )
