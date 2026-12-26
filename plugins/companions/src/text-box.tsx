@@ -2,18 +2,21 @@ import { IconButton } from '@hermes-plugins/ui'
 import { useState } from 'react'
 import type { KeyboardEvent, ReactNode } from 'react'
 
-/** What the text box does with a message. */
+import { ThinkingIndicator } from './thinking-indicator.tsx'
+
+/** What the text box does with a message, and whether it shows the agent thinking. */
 export interface TextBoxProps {
   /** Sends a message, and resolves to whether it was taken: the box gives back one that was not. */
   readonly onSend: (text: string) => Promise<boolean>
+  readonly thinking: boolean
 }
 
 /**
  * The box the user types a message in: Enter sends it, and Shift+Enter starts a line.
- * @param props - What sending does.
+ * @param props - What sending does, and whether the agent is thinking.
  * @returns The text box.
  */
-export function TextBox({ onSend }: TextBoxProps): ReactNode {
+export function TextBox({ onSend, thinking }: TextBoxProps): ReactNode {
   const [text, setText] = useState('')
   const send = async (): Promise<void> => {
     if (text.trim() === '') return
@@ -39,6 +42,7 @@ export function TextBox({ onSend }: TextBoxProps): ReactNode {
         }}
         onKeyDown={onKeyDown}
       />
+      <ThinkingIndicator thinking={thinking} />
       <IconButton
         icon="send"
         label="Send"

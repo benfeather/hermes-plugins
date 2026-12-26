@@ -28,7 +28,7 @@ function open(
 it('shows the default companion, and says it is loading until it shows', async () => {
   const stage = fakeStage()
   open(stage)
-  expect(await screen.findByRole('status')).toHaveProperty('textContent', 'Loading the avatar…')
+  expect((await screen.findByText('Loading the avatar…')).getAttribute('role')).toBe('status')
   await waitFor(() => {
     expect(stage.shown).toStrictEqual([defaultCompanion])
   })
@@ -36,7 +36,7 @@ it('shows the default companion, and says it is loading until it shows', async (
     stage.finish()
     await Promise.resolve()
   })
-  expect(screen.queryByRole('status')).toBeNull()
+  expect(screen.queryByText('Loading the avatar…')).toBeNull()
 })
 
 it('lists the profiles, and keeps the avatar on the stage when another one is picked', async () => {

@@ -74,8 +74,39 @@ const chatRules: readonly StyleRule[] = [
   ['.companions-nothing-said', `margin:auto;color:${theme.tertiaryText}`],
 ]
 
+// The dots take their room whether or not they show, so the text never moves as they come and go
+const thinkingRules: readonly StyleRule[] = [
+  [
+    '.companions-thinking',
+    'flex:none;align-self:center;display:flex;justify-content:center;width:2rem',
+  ],
+  ['.companions-thinking-dots', 'display:flex;gap:.2rem'],
+  [
+    '.companions-thinking-dots i',
+    `width:.375rem;height:.375rem;border-radius:50%;background:${theme.brandText}`,
+  ],
+  // Read out, and not drawn
+  [
+    '.companions-unseen',
+    'position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)',
+  ],
+]
+
+const thinkingMotionRules: readonly StyleRule[] = [
+  ['.companions-thinking-dots i', 'animation:companions-thinking 1.2s ease-in-out infinite'],
+  ['.companions-thinking-dots i:nth-child(2)', 'animation-delay:.2s'],
+  ['.companions-thinking-dots i:nth-child(3)', 'animation-delay:.4s'],
+]
+
+// Its steps are no selectors to scope under the root
+const thinkingKeyframes =
+  '@keyframes companions-thinking{0%,60%,100%{opacity:.35;transform:none}30%{opacity:1;transform:translateY(-.25rem)}}'
+
 /** The page's stylesheet: the library's, then the page's own rules, all scoped under its root. */
 export const companionsStyles = [
   uiStyles(ROOT),
   scopeRules(ROOT, [...pageRules, ...chatRules, ...settingsRules]),
+  scopeRules(ROOT, thinkingRules),
+  scopeRules(ROOT, thinkingMotionRules, '@media (prefers-reduced-motion:no-preference)'),
+  thinkingKeyframes,
 ].join('\n')
