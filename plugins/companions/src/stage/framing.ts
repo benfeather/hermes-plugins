@@ -2,7 +2,8 @@
 export interface Body {
   /** The top of the head, with its hair. */
   readonly top: number
-  readonly chest: number
+  /** Where the bust ends: the base of the spine. */
+  readonly waist: number
   /** The middle of the thighs. */
   readonly thighs: number
 }
@@ -37,7 +38,7 @@ function distanceToShow(top: number, bottom: number, footroom = 0): number {
  */
 export function distancesFor(body: Body): Distances {
   return {
-    nearest: distanceToShow(body.top, body.chest),
+    nearest: distanceToShow(body.top, body.waist),
     opening: distanceToShow(body.top, body.thighs),
     farthest: distanceToShow(body.top, 0, FOOTROOM),
   }

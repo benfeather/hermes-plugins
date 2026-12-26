@@ -70,7 +70,7 @@ function measure(vrm: VRM): Body {
     vrm.humanoid.getRawBoneNode(bone)?.getWorldPosition(new Vector3()).y ?? 0
   return {
     top: new Box3().setFromObject(vrm.scene).max.y,
-    chest: height('spine'),
+    waist: height('spine'),
     thighs: (height('leftUpperLeg') + height('leftLowerLeg')) / 2,
   }
 }

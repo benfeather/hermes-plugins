@@ -69431,7 +69431,7 @@ function measure(vrm) {
   const height = (bone) => vrm.humanoid.getRawBoneNode(bone)?.getWorldPosition(new Vector3).y ?? 0;
   return {
     top: new Box3().setFromObject(vrm.scene).max.y,
-    chest: height("spine"),
+    waist: height("spine"),
     thighs: (height("leftUpperLeg") + height("leftLowerLeg")) / 2
   };
 }
@@ -70352,7 +70352,7 @@ function distanceToShow(top, bottom, footroom = 0) {
 }
 function distancesFor(body) {
   return {
-    nearest: distanceToShow(body.top, body.chest),
+    nearest: distanceToShow(body.top, body.waist),
     opening: distanceToShow(body.top, body.thighs),
     farthest: distanceToShow(body.top, 0, FOOTROOM)
   };

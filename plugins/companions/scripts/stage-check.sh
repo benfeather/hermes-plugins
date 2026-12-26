@@ -9,7 +9,16 @@ export AGENT_BROWSER_SESSION=companions-stage-check
 url=http://localhost:${HERMES_PORT:-19120}
 trap 'agent-browser close >/dev/null 2>&1 || true' EXIT
 
-button() { agent-browser find role button click --name "$1" >/dev/null; }
+# Hermes greets a new user with a dialog, which can cover the page at any time after sign-in
+button() {
+  for _ in {1..5}; do
+    if agent-browser find role button click --name "$1" >/dev/null 2>&1; then return; fi
+    agent-browser find role button click --name 'get to work' >/dev/null 2>&1 || true
+    sleep 0.5
+  done
+  echo "stage-check: could not press: $1" >&2
+  exit 1
+}
 shows() { agent-browser snapshot -i | grep --quiet --ignore-case -- "$1"; }
 value() { agent-browser eval "$1.then(JSON.stringify)" | jq --raw-output "fromjson | $2"; }
 
@@ -40,14 +49,6 @@ agent-browser fill 'input[name=username]' dev >/dev/null
 agent-browser fill 'input[name=password]' dev >/dev/null
 agent-browser press Enter >/dev/null
 until_shows 'button "Hermes Market"'
-# A new browser is greeted by a dialog, some time after the page it covers
-for _ in {1..6}; do
-  if shows 'get to work'; then
-    button 'get to work'
-    break
-  fi
-  sleep 0.5
-done
 
 if ! shows 'button "Companions"'; then
   button 'Hermes Market'

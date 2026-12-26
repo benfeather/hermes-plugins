@@ -3,6 +3,7 @@ const WIDTH = 160
 const HEIGHT = 100
 const canvas = Object.assign(document.createElement('canvas'), { width: WIDTH, height: HEIGHT })
 const context = canvas.getContext('2d', { willReadFrequently: true })
+if (!context) throw new Error('This browser has no 2D canvas.')
 const nextFrame = window.requestAnimationFrame.bind(window)
 let afterDraw: (() => void) | undefined
 // A WebGPU canvas is readable only in the frame that drew it, so read it straight after each draw
@@ -28,7 +29,7 @@ const read = (): Promise<Uint8Array> =>
     }, 1000)
     afterDraw = () => {
       const drawn = stage()?.querySelector('canvas')
-      if (!context || !drawn || drawn.width === 0) return
+      if (!drawn) return
       context.clearRect(0, 0, WIDTH, HEIGHT)
       context.drawImage(drawn, 0, 0, WIDTH, HEIGHT)
       const { data } = context.getImageData(0, 0, WIDTH, HEIGHT)
