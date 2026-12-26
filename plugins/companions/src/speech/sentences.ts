@@ -30,8 +30,8 @@ const FENCE = /^[ \t]*(?<mark>`{3,}|~{3,})/u
 const TABLE_ROW = /^[ \t]*\|/u
 const PAUSES = /[,;:—]["')\]]*\s/gu
 const SENTENCE_END = /(?:[.!?…]|\n)["'”’)\]*_~\s]*$/u
-// What closes a quote or a mark after a sentence. At the end of a line still being written, the other
-// half of a mark may follow
+// What closes a quote or a mark after a sentence, and belongs to it. At the end of a line still being
+// written, the other half of a mark may follow
 const CLOSING = /^(?:[*_~`"'”’)\]]+(?=\s|$)\s*)?/u
 const CLOSING_SO_FAR = /^(?:[*_~`"'”’)\]]+(?=\s)\s*)?/u
 const segmenter = new Intl.Segmenter(undefined, { granularity: 'sentence' })
@@ -81,6 +81,11 @@ function shortened(text: string, longest: number): number {
   return space > 0 ? space + 1 : longest
 }
 
+// How much of what follows a sentence closes it
+function closingLength(rest: string, complete: boolean): number {
+  return (complete ? CLOSING : CLOSING_SO_FAR).exec(rest)?.[0].length ?? 0
+}
+
 // How much of a paragraph's line is its next sentence, or undefined while that is unknown
 function sentenceLength(
   line: string,
@@ -93,8 +98,7 @@ function sentenceLength(
     // The one being written may go on
     if (index === segments.length - 1 && !complete) break
     length += segment.length
-    // It belongs to the sentence before it
-    length += (complete ? CLOSING : CLOSING_SO_FAR).exec(line.slice(length))?.[0].length ?? 0
+    length += closingLength(line.slice(length), complete)
     if (length > longest) break
     if (length === line.length || (length >= SHORTEST && isWhole(line.slice(0, length))))
       return { length, goesOn: false }
