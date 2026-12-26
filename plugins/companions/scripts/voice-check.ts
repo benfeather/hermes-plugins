@@ -27,45 +27,41 @@ const [LOWEST, HIGHEST] = [70, 450]
 const VOICED = 0.8
 const WINDOW_SECONDS = 0.04
 
+const product = (one: Float32Array, other: Float32Array): number =>
+  one.reduce((sum, sample, at) => sum + sample * (other[at] ?? 0), 0)
+
 const likeness = (samples: Float32Array, lag: number): number => {
-  let [product, before, after] = [0, 0, 0]
-  for (let at = 0; at + lag < samples.length; at += 1) {
-    const here = samples[at] ?? 0
-    const there = samples[at + lag] ?? 0
-    product += here * there
-    before += here * here
-    after += there * there
-  }
-  return product / Math.sqrt(before * after || 1)
+  const [before, after] = [samples.subarray(0, -lag), samples.subarray(lag)]
+  return product(before, after) / (Math.hypot(...before) * Math.hypot(...after) || 1)
 }
 
-// The pitch of one window, by the shortest shift that lays it over itself. Undefined in silence and
-// in sounds with no pitch, such as an S
-const pitchOf = (samples: Float32Array, rate: number): number | undefined => {
-  if (Math.hypot(...samples) / Math.sqrt(samples.length) < 0.02) return undefined
-  const lags = Array.from(
-    { length: Math.floor(rate / LOWEST) - Math.ceil(rate / HIGHEST) },
-    (_, index) => Math.ceil(rate / HIGHEST) + index,
+const isLoud = (samples: Float32Array): boolean =>
+  Math.hypot(...samples) / Math.sqrt(samples.length) > 0.02
+
+// The pitch of one window, by the shortest shift that lays it over itself. None in silence and in
+// sounds with no pitch, such as an S
+const pitchesOf = (samples: Float32Array, rate: number): readonly number[] => {
+  const shortest = Math.ceil(rate / HIGHEST)
+  const scores = Array.from({ length: Math.floor(rate / LOWEST) - shortest }, (_, index) =>
+    likeness(samples, shortest + index),
   )
-  const scores = lags.map((lag) => likeness(samples, lag))
   const best = Math.max(...scores)
-  if (best < VOICED) return undefined
-  const lag = lags.at(scores.findIndex((score) => score > 0.95 * best))
-  return lag === undefined ? undefined : rate / lag
+  if (best < VOICED) return []
+  return [rate / (shortest + scores.findIndex((score) => score > 0.95 * best))]
 }
 
-const medianPitch = (sound: AudioBuffer): number | null => {
+const medianPitch = (sound: AudioBuffer): number => {
   // Every fourth sample keeps a voice's pitch, and is quick to compare
   const samples = sound.getChannelData(0).filter((_, index) => index % 4 === 0)
   const rate = sound.sampleRate / 4
   const size = Math.round(rate * WINDOW_SECONDS)
-  const pitches: number[] = []
-  for (let from = 0; from + size <= samples.length; from += size) {
-    const pitch = pitchOf(samples.subarray(from, from + size), rate)
-    if (pitch !== undefined) pitches.push(pitch)
-  }
-  const middle = pitches.toSorted((one, other) => one - other).at(Math.floor(pitches.length / 2))
-  return middle === undefined ? null : Math.round(middle)
+  const pitches = Array.from({ length: Math.floor(samples.length / size) }, (_, index) =>
+    samples.subarray(index * size, (index + 1) * size),
+  )
+    .filter((window) => isLoud(window))
+    .flatMap((window) => pitchesOf(window, rate))
+    .toSorted((one, other) => one - other)
+  return Math.round(pitches.at(Math.floor(pitches.length / 2)) ?? 0)
 }
 
 const voiceCheck = {
