@@ -36,6 +36,14 @@ _Avoid_: Mood, expression
 An inline token in the agent's reply that names an **Emotion** or a **Gesture**.
 _Avoid_: Tag, cue
 
+**Current session**:
+The ordinary Hermes session a profile's **Companion** resumes. A profile has one at most, and a new conversation replaces it.
+_Avoid_: Active session, chat, thread
+
+**Transcript**:
+What the user and the agent said in the **Current session**, with the tools the agent called.
+_Avoid_: History, log
+
 **Stage**:
 The 3D view and everything drawn in it.
 _Avoid_: Scene, viewport

@@ -54,7 +54,7 @@ const chatRules: readonly StyleRule[] = [
     // Laid out from the end, so it opens on the latest entry and stays with it as a reply grows
     '.companions-transcript',
     'grid-area:side;width:20rem;overflow-y:auto;display:flex;flex-direction:column-reverse;' +
-      `justify-content:flex-end;padding:.75rem;font-size:${theme.bodySize}`,
+      `padding:.75rem;font-size:${theme.bodySize}`,
   ],
   [
     '.companions-transcript ol',

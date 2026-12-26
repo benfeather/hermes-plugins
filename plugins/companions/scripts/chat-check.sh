@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # chat-check.sh: checks on a running dev stack that a message sent from the Companions page is stored in
-# a session of the picked profile and listed for it, that each profile keeps its own, and that a new
+# a session of the picked profile and listed for it, that each profile keeps its own, that the normal
+# chat can continue it, and that a new
 # conversation leaves the old one listed. It needs `agent-browser`, `bun` and `jq`, and finds the stack
 # through HERMES_PORT.
 set -euo pipefail
@@ -45,6 +46,16 @@ pick_profile default
 check 'default shows its own conversation again' \
   "$(holds "chatCheck.said().includes('hello default $run') && !chatCheck.said().includes('hello coder $run')")"
 first=$(value "chatCheck.current('default')" .)
+
+agent-browser eval "location.hash = '#/$first?profile=default'" >/dev/null
+until_shows 'textbox "Message Hermes"'
+check "the normal chat shows the session's messages" "$(holds "document.body.innerText.includes('hello default $run')")"
+agent-browser find role textbox fill "from the chat $run" --name 'Message Hermes' >/dev/null
+agent-browser press Enter >/dev/null
+agent-browser wait --text "from the chat $run" >/dev/null
+open_companions
+check 'a message from the normal chat shows in the transcript' \
+  "$(holds "chatCheck.said().includes('from the chat $run')")"
 
 agent-browser reload >/dev/null
 until_shows 'button "Companions"'

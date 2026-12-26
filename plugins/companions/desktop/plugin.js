@@ -71093,7 +71093,7 @@ var chatRules = [
   [".companions-text-box:focus-within", `border-color:${theme.brandText}`],
   [
     ".companions-transcript",
-    "grid-area:side;width:20rem;overflow-y:auto;display:flex;flex-direction:column-reverse;" + `justify-content:flex-end;padding:.75rem;font-size:${theme.bodySize}`
+    "grid-area:side;width:20rem;overflow-y:auto;display:flex;flex-direction:column-reverse;" + `padding:.75rem;font-size:${theme.bodySize}`
   ],
   [
     ".companions-transcript ol",
