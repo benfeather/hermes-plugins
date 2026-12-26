@@ -1194,7 +1194,7 @@ function uiStyles(rootClass) {
 `);
 }
 // plugins/companions/src/companions-page.tsx
-import { useEffect as useEffect11, useState as useState17 } from "react";
+import { useEffect as useEffect12, useState as useState17 } from "react";
 
 // plugins/companions/src/approval-popup.tsx
 import {
@@ -2558,7 +2558,7 @@ function SettingsDrawer({ configured }) {
 }
 
 // plugins/companions/src/stage-view.tsx
-import { useEffect as useEffect9, useRef as useRef7, useState as useState14 } from "react";
+import { useEffect as useEffect10, useRef as useRef7, useState as useState14 } from "react";
 
 // plugins/companions/src/backend.ts
 function webappGlobal(name) {
@@ -2665,12 +2665,34 @@ function Backdrop({ path }) {
   });
 }
 
+// plugins/companions/src/use-gestures.ts
+import { useEffect as useEffect9 } from "react";
+var DEFAULT_GESTURES = new Map([
+  ["nod", "/defaults/clips/yes"],
+  ["shake-head", "/defaults/clips/no"]
+]);
+function pathOf(clips, name) {
+  const own = clips.find(({ use }) => ("gesture" in use) && use.gesture === name);
+  return own?.path ?? DEFAULT_GESTURES.get(name);
+}
+function useGestures(stage, { followGestures, clips }) {
+  useEffect9(() => {
+    if (stage === undefined)
+      return;
+    return followGestures((names) => {
+      const path = names.map((name) => pathOf(clips, name)).find((found) => found !== undefined);
+      if (path !== undefined)
+        Promise.allSettled([stage.playGesture(path)]);
+    });
+  }, [stage, clips, followGestures]);
+}
+
 // plugins/companions/src/stage-view.tsx
 import { jsx as jsx25, jsxs as jsxs19, Fragment as Fragment13 } from "react/jsx-runtime";
 function useStage(createStage) {
   const container = useRef7(null);
   const [stage, setStage] = useState14();
-  useEffect9(() => {
+  useEffect10(() => {
     if (container.current === null)
       return;
     const created = createStage(container.current, loadFile);
@@ -2683,7 +2705,7 @@ function useStage(createStage) {
 }
 function useShowing(stage, companion) {
   const [showing, setShowing] = useState14("loading");
-  useEffect9(() => {
+  useEffect10(() => {
     let current = true;
     const show = async (on, next) => {
       setShowing("loading");
@@ -2711,20 +2733,23 @@ function StageView({
   createStage,
   heard,
   emotion,
+  followGestures,
+  clips,
   onStage
 }) {
   const { container, stage } = useStage(createStage);
   const showing = useShowing(stage, companion);
-  useEffect9(() => {
+  useGestures(stage, { followGestures, clips });
+  useEffect10(() => {
     stage?.setState(state);
   }, [stage, state]);
-  useEffect9(() => {
+  useEffect10(() => {
     stage?.followVoice(heard);
   }, [stage, heard]);
-  useEffect9(() => {
+  useEffect10(() => {
     stage?.followEmotion(emotion);
   }, [stage, emotion]);
-  useEffect9(() => {
+  useEffect10(() => {
     onStage?.(stage);
   }, [stage, onStage]);
   return /* @__PURE__ */ jsxs19(Fragment13, {
@@ -2752,7 +2777,7 @@ function StageView({
 }
 
 // plugins/companions/src/use-companion.ts
-import { useCallback, useEffect as useEffect10, useMemo as useMemo3, useRef as useRef8, useState as useState15 } from "react";
+import { useCallback, useEffect as useEffect11, useMemo as useMemo3, useRef as useRef8, useState as useState15 } from "react";
 
 // plugins/companions/src/clip-store.ts
 function malformed() {
@@ -2781,19 +2806,19 @@ function clipsOf(data) {
     throw malformed();
   return data.map((clip) => clipOf(clip));
 }
-function pathOf(profile, id) {
+function pathOf2(profile, id) {
   const path = `/clips/${encodeURIComponent(profile)}`;
   return id === undefined ? path : `${path}/${encodeURIComponent(id)}`;
 }
 function createClipStore(rest) {
   return {
-    readClips: async (profile) => clipsOf(await callBackend(rest, pathOf(profile))),
+    readClips: async (profile) => clipsOf(await callBackend(rest, pathOf2(profile))),
     addClip: async (profile, use, file) => {
       const query = new URLSearchParams({ ...use }).toString();
-      return clipsOf(await uploadToBackend(rest, `${pathOf(profile)}?${query}`, file));
+      return clipsOf(await uploadToBackend(rest, `${pathOf2(profile)}?${query}`, file));
     },
-    changeClip: async (profile, id, use) => clipsOf(await askBackend(rest, pathOf(profile, id), { method: "PUT", body: use })),
-    deleteClip: async (profile, id) => clipsOf(await askBackend(rest, pathOf(profile, id), { method: "DELETE" }))
+    changeClip: async (profile, id, use) => clipsOf(await askBackend(rest, pathOf2(profile, id), { method: "PUT", body: use })),
+    deleteClip: async (profile, id) => clipsOf(await askBackend(rest, pathOf2(profile, id), { method: "DELETE" }))
   };
 }
 function clipFor(clips, state) {
@@ -2823,7 +2848,7 @@ function useShown(known) {
 function useCompanion(profile, store) {
   const [known, setKnown] = useState15();
   const shown = useRef8(profile);
-  useEffect10(() => {
+  useEffect11(() => {
     shown.current = profile;
     let current = true;
     const read = async (from) => {
@@ -2881,6 +2906,7 @@ function ConfiguredStage({
         ...stage,
         companion: isWithoutProfile ? defaultCompanion : configured.companion,
         backdrop: configured.backdrop,
+        clips: configured.clips,
         onStage: setMade
       }),
       profile !== undefined && /* @__PURE__ */ jsx26(SpeechProvider, {
@@ -3238,7 +3264,8 @@ var KINDS = {
   face: (name) => {
     const emotion = EMOTIONS.find((known) => known === name);
     return emotion && { emotion };
-  }
+  },
+  gesture: (gesture) => ({ gesture })
 };
 var MARKER = new RegExp(String.raw`(?<![\p{L}\p{N}_\x60])\[(?<kind>${Object.keys(KINDS).join("|")}): ?(?<name>[\w\-]{1,32})\](?![\(\x60])(?<space>\s*)`, "giu");
 var UNFINISHED = /\[[a-z]{0,8}(?:: ?[\w-]{0,32}(?:\]\s*)?)?$/iu;
@@ -3421,7 +3448,13 @@ function nextMarked({ text, marks }, from) {
   return marks.find((mark) => mark.at > from && startsOne(mark))?.at;
 }
 function emotionIn(marks, start, end) {
-  return marks.find(({ at }) => at >= start && at < end)?.emotion;
+  return marks.find(({ at, emotion }) => emotion !== undefined && at >= start && at < end)?.emotion;
+}
+function gesturesIn({ text, marks }, start, end) {
+  return marks.flatMap(({ at, gesture }) => {
+    const isIn = at >= start && (at < end || at === end && end === text.length);
+    return isIn && gesture !== undefined ? [gesture] : [];
+  });
 }
 function createSentenceReader() {
   let at = 0;
@@ -3443,8 +3476,9 @@ function createSentenceReader() {
         at += next.length;
         const emotion = held ?? emotionIn(written.marks, start, at);
         held = next.goesOn ? emotion : undefined;
+        const gestures = gesturesIn(written, start, at);
         if (next.sentence !== "")
-          sentences.push({ text: next.sentence, emotion });
+          sentences.push({ text: next.sentence, emotion, gestures });
       }
       if (ended)
         reset();
@@ -3480,7 +3514,7 @@ function createQueue({ say, speaker, onChange }) {
     if (made === undefined || mine !== lines)
       return;
     if (made.play !== undefined) {
-      const ended = made.play(line?.emotion);
+      const ended = made.play(line);
       sentence = made.spoken;
       onChange();
       await ended;
@@ -3757,7 +3791,7 @@ function useConversation(profile, gateway, sessions, output) {
 import { jsx as jsx27, jsxs as jsxs21 } from "react/jsx-runtime";
 function useProfiles(listProfiles) {
   const [profiles, setProfiles] = useState17({ names: [] });
-  useEffect11(() => {
+  useEffect12(() => {
     let current = true;
     const read = async () => {
       let result;
@@ -3801,6 +3835,7 @@ function CompanionsPage({
         state: view.state,
         heard: output.speaker.heard,
         emotion: output.speaker.emotion,
+        followGestures: output.speaker.followGestures,
         speechSettings,
         output
       }),
@@ -3858,15 +3893,15 @@ function settingsOf(data) {
     backdrop: backdrop === null ? undefined : { path: textOf(recordOf(backdrop)["path"]) }
   };
 }
-function pathOf2(profile) {
+function pathOf3(profile) {
   return `/companions/${encodeURIComponent(profile)}`;
 }
 function createCompanionStore(rest) {
   return {
     ...createClipStore(rest),
-    read: async (profile) => settingsOf(await callBackend(rest, pathOf2(profile))),
+    read: async (profile) => settingsOf(await callBackend(rest, pathOf3(profile))),
     setFile: async (profile, kind, file) => {
-      const path = `${pathOf2(profile)}/${kind}`;
+      const path = `${pathOf3(profile)}/${kind}`;
       return settingsOf(file === undefined ? await callBackend(rest, path, { method: "DELETE" }) : await uploadToBackend(rest, path, file));
     }
   };
@@ -3883,15 +3918,15 @@ function sessionId(data) {
   }
   throw new TypeError("The backend sent a malformed current session.");
 }
-function pathOf3(profile) {
+function pathOf4(profile) {
   return `/current-sessions/${encodeURIComponent(profile)}`;
 }
 function createCurrentSessions(rest) {
   return {
-    read: async (profile) => sessionId(await callBackend(rest, pathOf3(profile))),
+    read: async (profile) => sessionId(await callBackend(rest, pathOf4(profile))),
     write: async (profile, storedId) => {
       const body = { session_id: storedId ?? null };
-      await callBackend(rest, pathOf3(profile), { method: "PUT", body });
+      await callBackend(rest, pathOf4(profile), { method: "PUT", body });
     }
   };
 }
@@ -3932,26 +3967,26 @@ function isOn(data) {
   }
   throw malformed3();
 }
-function pathOf4(profile, setting) {
+function pathOf5(profile, setting) {
   return `/speech-settings/${encodeURIComponent(profile)}/${setting}`;
 }
 function createSpeechSettings(rest) {
   return {
-    readVoice: async (profile) => voiceOf(await callBackend(rest, pathOf4(profile, "voice"))),
+    readVoice: async (profile) => voiceOf(await callBackend(rest, pathOf5(profile, "voice"))),
     chooseVoice: async (profile, provider, voice) => {
       const body = { provider, voice };
-      await callBackend(rest, pathOf4(profile, "voice"), { method: "PUT", body });
+      await callBackend(rest, pathOf5(profile, "voice"), { method: "PUT", body });
     },
     listVoices: async (profile) => {
-      const voices = await callBackend(rest, pathOf4(profile, "voices"));
+      const voices = await callBackend(rest, pathOf5(profile, "voices"));
       if (!Array.isArray(voices))
         throw malformed3();
       return voices.map((voice) => listedVoiceOf(voice));
     },
-    readSpokenStyle: async (profile) => isOn(await callBackend(rest, pathOf4(profile, "spoken-style"))),
+    readSpokenStyle: async (profile) => isOn(await callBackend(rest, pathOf5(profile, "spoken-style"))),
     setSpokenStyle: async (profile, on) => {
       const body = { on };
-      await callBackend(rest, pathOf4(profile, "spoken-style"), { method: "PUT", body });
+      await callBackend(rest, pathOf5(profile, "spoken-style"), { method: "PUT", body });
     }
   };
 }
@@ -3972,13 +4007,14 @@ function createSpeaker() {
   let opened;
   let playing;
   let felt;
+  const listeners = new Set;
   const samples = new Float32Array(WINDOW);
   const levels = new Float32Array(WINDOW / 2);
   const graph = () => {
     opened ??= createGraph();
     return opened;
   };
-  const play = async (buffer, emotion) => {
+  const play = async (buffer, manner) => {
     const { context, delay } = graph();
     if (context.state !== "running") {
       throw new Error("The browser blocks sound until you click or type in the page.");
@@ -3988,7 +4024,7 @@ function createSpeaker() {
     source.connect(context.destination);
     source.connect(delay);
     playing = source;
-    felt = emotion;
+    felt = manner?.emotion;
     const { promise, resolve } = Promise.withResolvers();
     source.addEventListener("ended", () => {
       if (playing === source)
@@ -3996,6 +4032,9 @@ function createSpeaker() {
       resolve();
     });
     source.start();
+    if (manner !== undefined && manner.gestures.length > 0)
+      for (const listener of listeners)
+        listener(manner.gestures);
     await promise;
   };
   return {
@@ -4004,7 +4043,7 @@ function createSpeaker() {
     },
     load: async (file) => {
       const buffer = await graph().context.decodeAudioData(file);
-      return (emotion) => play(buffer, emotion);
+      return (manner) => play(buffer, manner);
     },
     stop: () => {
       playing?.stop();
@@ -4017,7 +4056,13 @@ function createSpeaker() {
       opened.analyser.getFloatFrequencyData(levels);
       return { samples, levels, sampleRate: opened.context.sampleRate };
     },
-    emotion: () => playing === undefined ? undefined : felt
+    emotion: () => playing === undefined ? undefined : felt,
+    followGestures: (listener) => {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    }
   };
 }
 

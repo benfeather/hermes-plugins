@@ -16,7 +16,10 @@ import { useCompanion } from './use-companion.ts'
  * The profile whose companion is on the stage, and where its settings are kept. Every other prop is the
  * stage's own.
  */
-export interface ConfiguredStageProps extends Omit<StageViewProps, 'companion' | 'backdrop'> {
+export interface ConfiguredStageProps extends Omit<
+  StageViewProps,
+  'companion' | 'backdrop' | 'clips'
+> {
   /** Undefined until one is known. */
   readonly profile: string | undefined
   /** Whether none will be known, which leaves the default companion on the stage. */
@@ -47,6 +50,7 @@ export function ConfiguredStage({
         {...stage}
         companion={isWithoutProfile ? defaultCompanion : configured.companion}
         backdrop={configured.backdrop}
+        clips={configured.clips}
         onStage={setMade}
       />
       {profile !== undefined && (
