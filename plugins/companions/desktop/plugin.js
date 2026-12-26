@@ -1194,7 +1194,7 @@ function uiStyles(rootClass) {
 `);
 }
 // plugins/companions/src/companions-page.tsx
-import { useEffect as useEffect2, useState as useState4 } from "react";
+import { useEffect as useEffect4, useState as useState8 } from "react";
 
 // plugins/companions/src/subtitle.tsx
 import { jsx as jsx5 } from "react/jsx-runtime";
@@ -1372,25 +1372,248 @@ var defaultCompanion = {
     talking: "/defaults/clips/talking"
   }
 };
-
-// plugins/companions/src/profiles.ts
-function profileName(entry) {
-  if (typeof entry === "object" && entry !== null && "name" in entry) {
-    const { name } = entry;
-    if (typeof name === "string")
-      return name;
-  }
-  throw new TypeError("Hermes sent a malformed profile.");
+function companionWith(avatar) {
+  return avatar === undefined ? defaultCompanion : { ...defaultCompanion, avatar };
 }
-function parseProfiles(data) {
-  const list = typeof data === "object" && data !== null && "profiles" in data ? data.profiles : undefined;
-  if (!Array.isArray(list))
-    throw new TypeError("Hermes sent no list of profiles.");
-  return list.map((entry) => profileName(entry));
+
+// plugins/companions/src/settings/settings-drawer.tsx
+import { useId as useId4, useState as useState4 } from "react";
+
+// plugins/companions/src/settings/file-control.tsx
+import { Button as Button4 } from "@hermes/plugin-sdk";
+import { useRef as useRef2, useState as useState3 } from "react";
+import { jsx as jsx9, jsxs as jsxs7, Fragment as Fragment2 } from "react/jsx-runtime";
+function FileControl({ what, accept, isOwn, onChange }) {
+  const input = useRef2(null);
+  const [busy, setBusy] = useState3();
+  const [error, setError] = useState3();
+  const change = async (file) => {
+    setBusy(file === undefined ? "Resetting…" : `Uploading ${file.name}…`);
+    setError(undefined);
+    try {
+      await onChange(file);
+    } catch (error_) {
+      setError(error_ instanceof Error ? error_.message : String(error_));
+    }
+    setBusy(undefined);
+  };
+  const isBusy = busy !== undefined;
+  return /* @__PURE__ */ jsxs7(Fragment2, {
+    children: [
+      /* @__PURE__ */ jsxs7("div", {
+        className: "companions-file-control",
+        children: [
+          /* @__PURE__ */ jsx9("input", {
+            ref: input,
+            type: "file",
+            "aria-label": `Upload ${what}`,
+            accept,
+            hidden: true,
+            onChange: ({ currentTarget }) => {
+              const [file] = currentTarget.files ?? [];
+              currentTarget.value = "";
+              if (file !== undefined)
+                change(file);
+            }
+          }),
+          /* @__PURE__ */ jsx9(Button4, {
+            variant: "outline",
+            size: "sm",
+            disabled: isBusy,
+            onClick: () => {
+              input.current?.click();
+            },
+            children: `Upload ${what}`
+          }),
+          isOwn && /* @__PURE__ */ jsx9(Button4, {
+            variant: "ghost",
+            size: "sm",
+            disabled: isBusy,
+            onClick: () => {
+              change(undefined);
+            },
+            children: `Reset ${what}`
+          })
+        ]
+      }),
+      isBusy && /* @__PURE__ */ jsx9(StatusMessage, {
+        children: busy
+      }),
+      error !== undefined && /* @__PURE__ */ jsx9(ErrorMessage, {
+        children: error
+      })
+    ]
+  });
+}
+
+// plugins/companions/src/settings/licence-terms.ts
+var LABELS = new Map([
+  ["avatarPermission", "Who may use it"],
+  ["allowRedistribution", "Redistribution"],
+  ["commercialUsage", "Commercial use"],
+  ["modification", "Changes to it"],
+  ["creditNotation", "Credit"],
+  ["allowExcessivelyViolentUsage", "Violent use"],
+  ["allowExcessivelySexualUsage", "Sexual use"],
+  ["allowPoliticalOrReligiousUsage", "Political or religious use"],
+  ["allowAntisocialOrHateUsage", "Antisocial or hateful use"],
+  ["copyrightInformation", "Copyright"],
+  ["licenseUrl", "Licence"],
+  ["allowedUserName", "Who may use it"],
+  ["licenseName", "Licence"],
+  ["commercialUssageName", "Commercial use"],
+  ["violentUssageName", "Violent use"],
+  ["sexualUssageName", "Sexual use"],
+  ["otherPermissionUrl", "Other permissions"],
+  ["otherLicenseUrl", "Other licence"]
+]);
+var VALUES = new Map([
+  [true, "Allowed"],
+  [false, "Not allowed"],
+  ["Allow", "Allowed"],
+  ["Disallow", "Not allowed"],
+  ["onlyAuthor", "Only its author"],
+  ["OnlyAuthor", "Only its author"],
+  ["onlySeparatelyLicensedPerson", "Only people with a separate licence"],
+  ["ExplicitlyLicensedPerson", "Only people with a separate licence"],
+  ["everyone", "Everyone"],
+  ["personalNonProfit", "Personal, without profit"],
+  ["personalProfit", "Personal, for profit too"],
+  ["corporation", "Companies too"],
+  ["prohibited", "Not allowed"],
+  ["allowModification", "Allowed"],
+  ["allowModificationRedistribution", "Allowed, and may be redistributed"],
+  ["required", "Required"],
+  ["unnecessary", "Not required"],
+  ["Redistribution_Prohibited", "Redistribution not allowed"]
+]);
+function licenceTerms(licence) {
+  return [...LABELS].flatMap(([key, label]) => {
+    const value = licence[key];
+    return value === undefined ? [] : [{ label, value: VALUES.get(value) ?? String(value) }];
+  });
+}
+
+// plugins/companions/src/settings/avatar-section.tsx
+import { jsx as jsx10, jsxs as jsxs8, Fragment as Fragment3 } from "react/jsx-runtime";
+function Details({ details }) {
+  const terms = [
+    { label: "Name", value: details.name || "Not stated" },
+    { label: "Author", value: details.authors.join(", ") || "Not stated" },
+    ...licenceTerms(details.licence)
+  ];
+  return /* @__PURE__ */ jsx10("dl", {
+    children: terms.map(({ label, value }) => /* @__PURE__ */ jsxs8("div", {
+      children: [
+        /* @__PURE__ */ jsx10("dt", {
+          children: label
+        }),
+        /* @__PURE__ */ jsx10("dd", {
+          children: value
+        })
+      ]
+    }, label))
+  });
+}
+function AvatarBody({ settings, setFile }) {
+  const { avatar } = settings;
+  return /* @__PURE__ */ jsxs8(Fragment3, {
+    children: [
+      avatar === undefined ? /* @__PURE__ */ jsx10("p", {
+        children: "The default avatar. Upload a VRM 0.x or 1.0 file to use your own."
+      }) : /* @__PURE__ */ jsx10(Details, {
+        details: avatar.details
+      }),
+      /* @__PURE__ */ jsx10(FileControl, {
+        what: "avatar",
+        accept: ".vrm",
+        isOwn: avatar !== undefined,
+        onChange: (file) => setFile("avatar", file)
+      })
+    ]
+  });
+}
+var avatarSection = { title: "Avatar", Body: AvatarBody };
+
+// plugins/companions/src/settings/backdrop-section.tsx
+import { jsx as jsx11, jsxs as jsxs9, Fragment as Fragment4 } from "react/jsx-runtime";
+function BackdropBody({ settings, setFile }) {
+  const isOwn = settings.backdrop !== undefined;
+  return /* @__PURE__ */ jsxs9(Fragment4, {
+    children: [
+      /* @__PURE__ */ jsx11("p", {
+        children: isOwn ? "Your own image." : "None. Upload a PNG, JPEG or WebP image."
+      }),
+      /* @__PURE__ */ jsx11(FileControl, {
+        what: "backdrop",
+        accept: "image/png,image/jpeg,image/webp",
+        isOwn,
+        onChange: (file) => setFile("backdrop", file)
+      })
+    ]
+  });
+}
+var backdropSection = { title: "Backdrop", Body: BackdropBody };
+
+// plugins/companions/src/settings/settings-drawer.tsx
+import { jsx as jsx12, jsxs as jsxs10 } from "react/jsx-runtime";
+var sections = [avatarSection, backdropSection];
+function SettingsPanel({
+  id,
+  configured
+}) {
+  const { settings, setFile } = configured;
+  return /* @__PURE__ */ jsx12("section", {
+    id,
+    "aria-label": "Companion settings",
+    className: "companions-settings companions-surface",
+    children: settings === undefined ? /* @__PURE__ */ jsx12(StatusMessage, {
+      children: "Loading the settings…"
+    }) : sections.map(({ title, Body }) => /* @__PURE__ */ jsxs10("section", {
+      "aria-label": title,
+      children: [
+        /* @__PURE__ */ jsx12("h2", {
+          children: title
+        }),
+        /* @__PURE__ */ jsx12(Body, {
+          settings,
+          setFile
+        })
+      ]
+    }, title))
+  });
+}
+function SettingsDrawer({ configured }) {
+  const [open, setOpen] = useState4(false);
+  const id = useId4();
+  return /* @__PURE__ */ jsxs10("div", {
+    className: "companions-configure",
+    children: [
+      /* @__PURE__ */ jsx12(IconButton, {
+        icon: "settings-gear",
+        label: "Companion settings",
+        expanded: open,
+        controls: id,
+        onClick: () => {
+          setOpen(!open);
+        }
+      }),
+      configured.error !== undefined && /* @__PURE__ */ jsx12("div", {
+        className: "companions-settings companions-surface",
+        children: /* @__PURE__ */ jsx12(ErrorMessage, {
+          children: configured.error
+        })
+      }),
+      open && configured.error === undefined && /* @__PURE__ */ jsx12(SettingsPanel, {
+        id,
+        configured
+      })
+    ]
+  });
 }
 
 // plugins/companions/src/stage-view.tsx
-import { useEffect, useRef as useRef2, useState as useState3 } from "react";
+import { useEffect as useEffect2, useRef as useRef3, useState as useState6 } from "react";
 
 // plugins/companions/src/backend.ts
 function webappGlobal(name) {
@@ -1416,13 +1639,85 @@ async function loadFile(path) {
 function callBackend(rest, path, options) {
   return rest(`${path}${path.includes("?") ? "&" : "?"}profile=`, options);
 }
+var UPLOAD_TIMEOUT_MS = 10 * 60 * 1000;
+function refusalOf(error) {
+  if (!(error instanceof Error && ("body" in error) && typeof error.body === "string"))
+    return;
+  try {
+    const body = JSON.parse(error.body);
+    if (typeof body !== "object" || body === null || !("detail" in body))
+      return;
+    return typeof body.detail === "string" ? body.detail : undefined;
+  } catch {
+    return;
+  }
+}
+async function uploadToBackend(rest, path, file) {
+  const upload = { filename: file.name, bytes: await file.arrayBuffer() };
+  try {
+    return await callBackend(rest, path, { method: "POST", upload, timeoutMs: UPLOAD_TIMEOUT_MS });
+  } catch (error) {
+    const refusal = refusalOf(error);
+    throw refusal === undefined ? error : new Error(refusal, { cause: error });
+  }
+}
+
+// plugins/companions/src/backdrop.tsx
+import { useEffect, useState as useState5 } from "react";
+import { jsx as jsx13 } from "react/jsx-runtime";
+function useImage(path) {
+  const [loaded, setLoaded] = useState5();
+  useEffect(() => {
+    let current = true;
+    let url;
+    const load = async (from) => {
+      try {
+        const bytes = await loadFile(from);
+        if (!current)
+          return;
+        url = URL.createObjectURL(new Blob([bytes]));
+        setLoaded({ path: from, url });
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        if (current)
+          setLoaded({ path: from, error: message });
+      }
+    };
+    if (path !== undefined)
+      load(path);
+    return () => {
+      current = false;
+      if (url !== undefined)
+        URL.revokeObjectURL(url);
+    };
+  }, [path]);
+  return loaded?.path === path ? loaded : undefined;
+}
+function Backdrop({ path }) {
+  const image = useImage(path);
+  if (image === undefined)
+    return;
+  if ("error" in image) {
+    return /* @__PURE__ */ jsx13("div", {
+      className: "companions-status",
+      children: /* @__PURE__ */ jsx13(ErrorMessage, {
+        children: image.error
+      })
+    });
+  }
+  return /* @__PURE__ */ jsx13("img", {
+    className: "companions-backdrop",
+    src: image.url,
+    alt: ""
+  });
+}
 
 // plugins/companions/src/stage-view.tsx
-import { jsx as jsx9, jsxs as jsxs7, Fragment as Fragment2 } from "react/jsx-runtime";
+import { jsx as jsx14, jsxs as jsxs11, Fragment as Fragment5 } from "react/jsx-runtime";
 function useStage(createStage) {
-  const container = useRef2(null);
-  const [stage, setStage] = useState3();
-  useEffect(() => {
+  const container = useRef3(null);
+  const [stage, setStage] = useState6();
+  useEffect2(() => {
     if (container.current === null)
       return;
     const created = createStage(container.current, loadFile);
@@ -1434,47 +1729,50 @@ function useStage(createStage) {
   return { container, stage };
 }
 function useShowing(stage, companion) {
-  const [showing, setShowing] = useState3("loading");
-  useEffect(() => {
+  const [showing, setShowing] = useState6("loading");
+  useEffect2(() => {
     let current = true;
-    const show = async (on) => {
+    const show = async (on, next) => {
       setShowing("loading");
       let result = "shown";
       try {
-        await on.show(companion);
+        await on.show(next);
       } catch (error) {
         result = { error: error instanceof Error ? error.message : String(error) };
       }
       if (current)
         setShowing(result);
     };
-    if (stage !== undefined)
-      show(stage);
+    if (stage !== undefined && companion !== undefined)
+      show(stage, companion);
     return () => {
       current = false;
     };
   }, [stage, companion]);
   return showing;
 }
-function StageView({ companion, state, createStage }) {
+function StageView({ companion, backdrop, state, createStage }) {
   const { container, stage } = useStage(createStage);
   const showing = useShowing(stage, companion);
-  useEffect(() => {
+  useEffect2(() => {
     stage?.setState(state);
   }, [stage, state]);
-  return /* @__PURE__ */ jsxs7(Fragment2, {
+  return /* @__PURE__ */ jsxs11(Fragment5, {
     children: [
-      /* @__PURE__ */ jsx9("div", {
+      /* @__PURE__ */ jsx14(Backdrop, {
+        path: backdrop
+      }),
+      /* @__PURE__ */ jsx14("div", {
         ref: container,
         className: "companions-stage"
       }),
-      /* @__PURE__ */ jsxs7("div", {
+      /* @__PURE__ */ jsxs11("div", {
         className: "companions-status",
         children: [
-          showing === "loading" && /* @__PURE__ */ jsx9(StatusMessage, {
+          showing === "loading" && /* @__PURE__ */ jsx14(StatusMessage, {
             children: "Loading the avatar…"
           }),
-          typeof showing === "object" && /* @__PURE__ */ jsx9(ErrorMessage, {
+          typeof showing === "object" && /* @__PURE__ */ jsx14(ErrorMessage, {
             children: showing.error
           })
         ]
@@ -1483,8 +1781,91 @@ function StageView({ companion, state, createStage }) {
   });
 }
 
+// plugins/companions/src/use-companion.ts
+import { useCallback, useEffect as useEffect3, useMemo, useRef as useRef4, useState as useState7 } from "react";
+function useCompanion(profile, store) {
+  const [known, setKnown] = useState7();
+  const shown = useRef4(profile);
+  useEffect3(() => {
+    shown.current = profile;
+    let current = true;
+    const read = async (from) => {
+      let result;
+      try {
+        result = { profile: from, settings: await store.read(from) };
+      } catch (error) {
+        result = { profile: from, error: error instanceof Error ? error.message : String(error) };
+      }
+      if (current)
+        setKnown(result);
+    };
+    if (profile !== undefined)
+      read(profile);
+    return () => {
+      current = false;
+    };
+  }, [profile, store]);
+  const setFile = useCallback(async (kind, file) => {
+    if (profile === undefined)
+      return;
+    const settings = await store.setFile(profile, kind, file);
+    if (shown.current === profile)
+      setKnown({ profile, settings });
+  }, [profile, store]);
+  const avatar = known?.settings?.avatar?.path;
+  const isKnown = known !== undefined;
+  const companion = useMemo(() => isKnown ? companionWith(avatar) : undefined, [isKnown, avatar]);
+  const own = known?.profile === profile ? known : undefined;
+  return {
+    companion,
+    backdrop: known?.settings?.backdrop?.path,
+    settings: own?.settings,
+    error: own?.error,
+    setFile
+  };
+}
+
+// plugins/companions/src/configured-stage.tsx
+import { jsx as jsx15, jsxs as jsxs12, Fragment as Fragment6 } from "react/jsx-runtime";
+function ConfiguredStage({
+  profile,
+  isWithoutProfile,
+  companions,
+  ...stage
+}) {
+  const configured = useCompanion(profile, companions);
+  return /* @__PURE__ */ jsxs12(Fragment6, {
+    children: [
+      /* @__PURE__ */ jsx15(StageView, {
+        ...stage,
+        companion: isWithoutProfile ? defaultCompanion : configured.companion,
+        backdrop: configured.backdrop
+      }),
+      profile !== undefined && /* @__PURE__ */ jsx15(SettingsDrawer, {
+        configured
+      }, profile)
+    ]
+  });
+}
+
+// plugins/companions/src/profiles.ts
+function profileName(entry) {
+  if (typeof entry === "object" && entry !== null && "name" in entry) {
+    const { name } = entry;
+    if (typeof name === "string")
+      return name;
+  }
+  throw new TypeError("Hermes sent a malformed profile.");
+}
+function parseProfiles(data) {
+  const list = typeof data === "object" && data !== null && "profiles" in data ? data.profiles : undefined;
+  if (!Array.isArray(list))
+    throw new TypeError("Hermes sent no list of profiles.");
+  return list.map((entry) => profileName(entry));
+}
+
 // plugins/companions/src/use-conversation.ts
-import { useMemo, useSyncExternalStore } from "react";
+import { useMemo as useMemo2, useSyncExternalStore } from "react";
 
 // plugins/companions/src/transcript.ts
 function isRow(value) {
@@ -1742,16 +2123,16 @@ function createConversation(profile, gateway, sessions) {
 var followNothing = () => () => {};
 var viewNothing = () => emptyView;
 function useConversation(profile, gateway, sessions) {
-  const conversation = useMemo(() => profile === undefined ? undefined : createConversation(profile, gateway, sessions), [profile, gateway, sessions]);
+  const conversation = useMemo2(() => profile === undefined ? undefined : createConversation(profile, gateway, sessions), [profile, gateway, sessions]);
   const view = useSyncExternalStore(conversation?.follow ?? followNothing, conversation?.view ?? viewNothing);
   return { conversation, view };
 }
 
 // plugins/companions/src/companions-page.tsx
-import { jsx as jsx10, jsxs as jsxs8 } from "react/jsx-runtime";
+import { jsx as jsx16, jsxs as jsxs13 } from "react/jsx-runtime";
 function useProfiles(listProfiles) {
-  const [profiles, setProfiles] = useState4({ names: [] });
-  useEffect2(() => {
+  const [profiles, setProfiles] = useState8({ names: [] });
+  useEffect4(() => {
     let current = true;
     const read = async () => {
       let result;
@@ -1774,38 +2155,89 @@ function CompanionsPage({
   listProfiles,
   createStage,
   gateway,
-  sessions
+  sessions,
+  companions
 }) {
   const profiles = useProfiles(listProfiles);
-  const [picked, setPicked] = useState4();
+  const [picked, setPicked] = useState8();
   const profile = picked ?? ("names" in profiles ? profiles.names[0] : undefined);
   const { conversation, view } = useConversation(profile, gateway, sessions);
-  return /* @__PURE__ */ jsxs8("div", {
+  return /* @__PURE__ */ jsxs13("div", {
     className: "companions",
     "data-state": view.state,
     children: [
-      /* @__PURE__ */ jsx10(StageView, {
-        companion: defaultCompanion,
+      /* @__PURE__ */ jsx16(ConfiguredStage, {
+        profile,
+        isWithoutProfile: "error" in profiles,
+        companions,
         createStage,
         state: view.state
       }),
-      /* @__PURE__ */ jsx10("div", {
+      /* @__PURE__ */ jsx16("div", {
         className: "companions-picker",
-        children: "error" in profiles ? /* @__PURE__ */ jsx10(ErrorMessage, {
+        children: "error" in profiles ? /* @__PURE__ */ jsx16(ErrorMessage, {
           children: profiles.error
-        }) : /* @__PURE__ */ jsx10(Picker, {
+        }) : /* @__PURE__ */ jsx16(Picker, {
           label: "Profile",
           value: profile,
           choices: profiles.names.map((name) => ({ value: name, label: name })),
           onChange: setPicked
         })
       }),
-      conversation !== undefined && /* @__PURE__ */ jsx10(ChatControls, {
+      conversation !== undefined && /* @__PURE__ */ jsx16(ChatControls, {
         conversation,
         view
       })
     ]
   });
+}
+
+// plugins/companions/src/companion-store.ts
+function malformed() {
+  return new TypeError("The backend sent a malformed companion.");
+}
+function recordOf(value) {
+  if (typeof value !== "object" || value === null)
+    throw malformed();
+  return { ...value };
+}
+function textOf(value) {
+  if (typeof value !== "string")
+    throw malformed();
+  return value;
+}
+function detailsOf(value) {
+  const { name, authors, licence } = recordOf(value);
+  if (!Array.isArray(authors))
+    throw malformed();
+  const terms = Object.entries(recordOf(licence)).map(([key, term]) => [key, typeof term === "boolean" ? term : textOf(term)]);
+  return {
+    name: textOf(name),
+    authors: authors.map((author) => textOf(author)),
+    licence: Object.fromEntries(terms)
+  };
+}
+function settingsOf(data) {
+  const { avatar, backdrop } = recordOf(data);
+  if (avatar === undefined || backdrop === undefined)
+    throw malformed();
+  const own = avatar === null ? undefined : recordOf(avatar);
+  return {
+    avatar: own && { path: textOf(own["path"]), details: detailsOf(own["details"]) },
+    backdrop: backdrop === null ? undefined : { path: textOf(recordOf(backdrop)["path"]) }
+  };
+}
+function pathOf(profile) {
+  return `/companions/${encodeURIComponent(profile)}`;
+}
+function createCompanionStore(rest) {
+  return {
+    read: async (profile) => settingsOf(await callBackend(rest, pathOf(profile))),
+    setFile: async (profile, kind, file) => {
+      const path = `${pathOf(profile)}/${kind}`;
+      return settingsOf(file === undefined ? await callBackend(rest, path, { method: "DELETE" }) : await uploadToBackend(rest, path, file));
+    }
+  };
 }
 
 // plugins/companions/src/current-sessions.ts
@@ -1819,15 +2251,15 @@ function sessionId(data) {
   }
   throw new TypeError("The backend sent a malformed current session.");
 }
-function pathOf(profile) {
+function pathOf2(profile) {
   return `/current-sessions/${encodeURIComponent(profile)}`;
 }
 function createCurrentSessions(rest) {
   return {
-    read: async (profile) => sessionId(await callBackend(rest, pathOf(profile))),
+    read: async (profile) => sessionId(await callBackend(rest, pathOf2(profile))),
     write: async (profile, storedId) => {
       const body = { session_id: storedId ?? null };
-      await callBackend(rest, pathOf(profile), { method: "PUT", body });
+      await callBackend(rest, pathOf2(profile), { method: "PUT", body });
     }
   };
 }
@@ -71449,6 +71881,41 @@ function createStage(container, loadFile) {
   };
 }
 
+// plugins/companions/src/settings/settings-rules.ts
+var settingsRules = [
+  [
+    ".companions-backdrop",
+    "position:absolute;inset:0;width:100%;height:100%;max-width:none;object-fit:cover"
+  ],
+  [
+    ".companions-configure",
+    "position:absolute;top:3.25rem;bottom:5rem;left:.75rem;z-index:1;width:min(20rem,100% - 1.5rem);" + "pointer-events:none;display:flex;flex-direction:column;align-items:flex-start;gap:.5rem"
+  ],
+  [".companions-configure>*", "pointer-events:auto"],
+  [
+    ".companions-settings",
+    "width:100%;min-height:0;overflow-y:auto;padding:.75rem;display:flex;" + `flex-direction:column;gap:1rem;font-size:${theme.bodySize}`
+  ],
+  [
+    ".companions-settings section",
+    "display:flex;flex-direction:column;gap:.5rem;min-width:0;overflow-wrap:anywhere"
+  ],
+  [
+    ".companions-settings h2",
+    `margin:0;font-size:${theme.bodySize};font-weight:${theme.semiboldWeight}`
+  ],
+  [".companions-settings p", `margin:0;color:${theme.secondaryText}`],
+  [".companions-settings .ui-status[data-tone=danger]", `color:${theme.dangerText}`],
+  [".companions-settings dl", "margin:0;display:grid;gap:.25rem"],
+  [
+    ".companions-settings dl>div",
+    "display:grid;grid-template-columns:8rem minmax(0,1fr);gap:.5rem"
+  ],
+  [".companions-settings dt", `color:${theme.tertiaryText}`],
+  [".companions-settings dd", "margin:0"],
+  [".companions-file-control", "display:flex;flex-wrap:wrap;gap:.25rem"]
+];
+
 // plugins/companions/src/styles.ts
 var ROOT = ".companions";
 var pageRules = [
@@ -71513,12 +71980,12 @@ var chatRules = [
 ];
 var companionsStyles = [
   uiStyles(ROOT),
-  scopeRules(ROOT, [...pageRules, ...chatRules])
+  scopeRules(ROOT, [...pageRules, ...chatRules, ...settingsRules])
 ].join(`
 `);
 
 // plugins/companions/src/plugin.tsx
-import { jsx as jsx11 } from "react/jsx-runtime";
+import { jsx as jsx17 } from "react/jsx-runtime";
 var COMPANIONS_PATH = "/companions";
 var plugin = {
   id: "companions",
@@ -71532,16 +71999,18 @@ var plugin = {
       style.remove();
     });
     const sessions = createCurrentSessions(ctx.rest);
+    const companions = createCompanionStore(ctx.rest);
     ctx.registerMany([
       {
         id: "page",
         area: ROUTES_AREA,
         data: { path: COMPANIONS_PATH },
-        render: () => /* @__PURE__ */ jsx11(CompanionsPage, {
+        render: () => /* @__PURE__ */ jsx17(CompanionsPage, {
           listProfiles: host.profiles.list,
           createStage,
           gateway: host,
-          sessions
+          sessions,
+          companions
         })
       },
       {

@@ -2,6 +2,7 @@ import { host, ROUTES_AREA, SIDEBAR_NAV_AREA } from '@hermes/plugin-sdk'
 import type { DesktopPlugin } from '@hermes/plugin-sdk'
 
 import { CompanionsPage } from './companions-page.tsx'
+import { createCompanionStore } from './companion-store.ts'
 import { createCurrentSessions } from './current-sessions.ts'
 import { createStage } from './stage/stage.ts'
 import { companionsStyles } from './styles.ts'
@@ -21,6 +22,7 @@ const plugin: DesktopPlugin = {
       style.remove()
     })
     const sessions = createCurrentSessions(ctx.rest)
+    const companions = createCompanionStore(ctx.rest)
     ctx.registerMany([
       {
         id: 'page',
@@ -32,6 +34,7 @@ const plugin: DesktopPlugin = {
             createStage={createStage}
             gateway={host}
             sessions={sessions}
+            companions={companions}
           />
         ),
       },
