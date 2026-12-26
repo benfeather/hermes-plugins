@@ -61,7 +61,7 @@ fi
 
 agent-browser eval "$(bun build --no-bundle "$here/stage-check.ts"); undefined" >/dev/null
 button Companions
-until_shows 'combobox "Profile"'
+agent-browser wait '.companions-picker button:not([disabled])' >/dev/null
 for profile in default coder; do
   agent-browser find role combobox click --name Profile >/dev/null
   until_shows "option \"$profile\""

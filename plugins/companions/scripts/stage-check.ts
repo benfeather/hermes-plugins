@@ -18,12 +18,14 @@ const wait = (ms: number): Promise<void> =>
   })
 
 const read = (): Promise<Uint8Array> =>
-  new Promise((resolve) => {
+  new Promise((resolve, reject) => {
     const give = (alpha: Uint8Array): void => {
       afterDraw = undefined
       resolve(alpha)
     }
-    setTimeout(give, 1000, new Uint8Array(WIDTH * HEIGHT))
+    setTimeout(() => {
+      reject(new Error('The stage drew nothing for a second.'))
+    }, 1000)
     afterDraw = () => {
       const drawn = stage()?.querySelector('canvas')
       if (!context || !drawn || drawn.width === 0) return
