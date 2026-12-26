@@ -154,7 +154,7 @@ Without the variable it runs unseen. It takes just over a minute, and needs the 
 The avatar can nod, shake its head, or make any other gesture while it speaks. The companion's section of the system prompt lists the gestures that the companion has, and asks the model to mark a sentence with one now and then: `[gesture:nod]`. The avatar plays it once, as that sentence starts to be heard. A name that the companion does not have is ignored.
 
 - **Default gestures:** every companion has `nod` and `shake-head`. Upload a gesture of the same name to replace one.
-- **Your own:** under **Clips** in the settings, upload a `.vrma` file as a gesture and name it. The model picks a gesture by its name alone, so name it after what it shows, in up to 32 characters: a longer name is not offered.
+- **Your own:** under **Clips** in the settings, upload a `.vrma` file, or a Mixamo `.fbx`, as a gesture and name it. The model picks a gesture by its name alone, so name it after what it shows, in up to 32 characters: a longer name is not offered.
 - **From the next conversation:** Hermes writes a session's system prompt once, so the model learns of a new gesture when you start a new conversation. A deleted one is not played from then on.
 
 Gesture markers are taken out like those of emotions, and can still show in the normal chat in the same cases.
