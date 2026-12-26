@@ -67,6 +67,35 @@ declare module '@hermes/plugin-sdk' {
   export const host: {
     /** Opens a path of the Webapp's hash router, as `/memory?tab=sessions`. */
     readonly navigate: (path: string) => void
+    /** Calls a gateway JSON-RPC method. */
+    readonly request: (
+      method: string,
+      params?: Record<string, unknown>,
+      timeoutMs?: number,
+    ) => Promise<unknown>
+    /** Hears gateway events of a type, or every one for `*`. */
+    readonly onEvent: (type: string, listener: (event: GatewayEvent) => void) => () => void
+    readonly state: { readonly profile: { readonly get: () => string } }
+  }
+
+  /** One event of the gateway's stream. */
+  export interface GatewayEvent {
+    readonly type: string
+    readonly session_id?: string
+    readonly payload?: Readonly<Record<string, unknown>>
+  }
+
+  /** The composer's push-to-talk recorder and transcription, for a plugin's own text field. */
+  export function useSurfaceDictation(options: {
+    readonly focusInput: () => void
+    readonly onTranscript: (text: string) => void
+    readonly onTranscriptAndSend?: (text: string) => void
+    readonly owner: { readonly connectionId: string | null; readonly profile: string | null }
+  }): {
+    readonly dictate: () => void
+    readonly cancel: () => void
+    readonly stopAndSend: () => void
+    readonly status: string
   }
 
   /** An entry a plugin adds to one of the Webapp's areas. */
@@ -80,7 +109,25 @@ declare module '@hermes/plugin-sdk' {
   /** What the Webapp hands a plugin as it registers. */
   export interface PluginContext {
     /** Fetches a path under the plugin's own backend, resolving to its parsed JSON. */
-    readonly rest: (path: string) => Promise<unknown>
+    readonly rest: (
+      path: string,
+      options?: {
+        readonly method?: string
+        readonly body?: unknown
+        readonly timeoutMs?: number
+        readonly upload?: {
+          readonly filename: string
+          readonly contentType?: string
+          readonly bytes: ArrayBuffer
+        }
+      },
+    ) => Promise<unknown>
+    /** Opens a WebSocket to the plugin's own backend: JSON frames in, nothing out. */
+    readonly socket: (path: string, onMessage: (data: unknown) => void) => () => void
+    readonly storage: {
+      readonly get: (key: string, fallback: unknown) => unknown
+      readonly set: (key: string, value: unknown) => void
+    }
     readonly onDispose: (dispose: () => void) => void
     readonly registerMany: (entries: readonly PluginEntry[]) => void
   }

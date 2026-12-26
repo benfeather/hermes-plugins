@@ -1,0 +1,6 @@
+{
+  "name": "companions",
+  "label": "Companions spike",
+  "description": "Throwaway transport spike.",
+  "api": "plugin_api.py"
+}
