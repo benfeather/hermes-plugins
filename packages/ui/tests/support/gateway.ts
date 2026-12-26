@@ -114,7 +114,8 @@ const methods: Readonly<Record<string, (state: State, params: Payload) => unknow
     if (session === undefined) throw refusal('not_found', 4001)
     return {
       session_id: goLive(state, session),
-      messages: [...session.messages],
+      // As stored, where only the display projection has a `text`
+      messages: session.messages.map(({ text, ...row }) => ({ ...row, content: text })),
       display_messages: params['display_projection'] === true ? [...session.messages] : undefined,
       running: session.said !== undefined,
     }
