@@ -4,6 +4,7 @@ from fastapi import APIRouter, HTTPException
 from fastapi.responses import FileResponse
 from pydantic import BaseModel
 
+from .companion_routes import router as companion_router
 from .defaults import AVATAR, clip_file
 from .sessions import current_session, set_current_session
 
@@ -11,6 +12,7 @@ from .sessions import current_session, set_current_session
 # dependency with a parameter of that name, which it runs the call as: for any but the launch profile,
 # that is a 404.
 router = APIRouter()
+router.include_router(companion_router)
 
 
 class CurrentSession(BaseModel):
