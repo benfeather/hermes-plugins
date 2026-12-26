@@ -62,7 +62,8 @@ const { values, positionals } = parseArgs({
   allowPositionals: true,
 })
 const [folder] = positionals
-if (folder === undefined || folder === '') throw new Error('Name the folder that holds the VRM files.')
+if (folder === undefined || folder === '')
+  throw new Error('Name the folder that holds the VRM files.')
 const models = readdirSync(folder)
   .filter((file) => file.endsWith('.vrm'))
   .toSorted()
