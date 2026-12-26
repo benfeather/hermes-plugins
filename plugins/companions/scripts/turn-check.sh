@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # turn-check.sh: checks on a running dev stack how the Companions page follows a turn: its states, a tool
-# call's name, the text box's thinking indicator, an interrupted reply, a failed one, and one still running as the page opens. It gives the
-# stack that COMPOSE_PROJECT_NAME names the model of slow-model.sh while it runs, and the mock one after.
-# It needs `agent-browser`, `bun`, `docker` and `jq`, and finds the stack through HERMES_PORT.
+# call's name, the text box's thinking indicator, an interrupted reply, a failed one, and one still
+# running as the page opens. It gives the stack that COMPOSE_PROJECT_NAME names the model of
+# slow-model.sh while it runs, and the mock one after. It needs `agent-browser`, `bun`, `docker` and
+# `jq`, and finds the stack through HERMES_PORT.
 set -euo pipefail
 
 here=$(cd "$(dirname "$0")" && pwd)
