@@ -18,3 +18,12 @@ export const defaultCompanion: Companion = {
     talking: '/defaults/clips/talking',
   },
 }
+
+/**
+ * The companion with the user's own avatar, moving as the default one does.
+ * @param avatar - The avatar's path under the plugin's backend, or undefined for the default avatar.
+ * @returns The companion.
+ */
+export function companionWith(avatar: string | undefined): Companion {
+  return avatar === undefined ? defaultCompanion : { ...defaultCompanion, avatar }
+}

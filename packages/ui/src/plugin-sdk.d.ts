@@ -98,7 +98,14 @@ declare module '@hermes/plugin-sdk' {
     /** Fetches a path under the plugin's own backend, resolving to its parsed JSON. */
     readonly rest: (
       path: string,
-      options?: { readonly method?: string; readonly body?: unknown },
+      options?: {
+        readonly method?: string
+        readonly body?: unknown
+        /** One file, sent as the field `file` of a multipart form in place of `body`. */
+        readonly upload?: { readonly filename: string; readonly bytes: ArrayBuffer }
+        /** How long to wait for the answer: 30 seconds unless set. */
+        readonly timeoutMs?: number
+      },
     ) => Promise<unknown>
     readonly onDispose: (dispose: () => void) => void
     readonly registerMany: (entries: readonly PluginEntry[]) => void

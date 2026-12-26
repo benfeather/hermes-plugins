@@ -1,6 +1,8 @@
 import { scopeRules, theme, uiStyles } from '@hermes-plugins/ui'
 import type { StyleRule } from '@hermes-plugins/ui'
 
+import { settingsRules } from './settings/settings-rules.ts'
+
 const ROOT = '.companions'
 
 const pageRules: readonly StyleRule[] = [
@@ -75,5 +77,5 @@ const chatRules: readonly StyleRule[] = [
 /** The page's stylesheet: the library's, then the page's own rules, all scoped under its root. */
 export const companionsStyles = [
   uiStyles(ROOT),
-  scopeRules(ROOT, [...pageRules, ...chatRules]),
+  scopeRules(ROOT, [...pageRules, ...chatRules, ...settingsRules]),
 ].join('\n')

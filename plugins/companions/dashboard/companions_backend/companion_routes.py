@@ -15,7 +15,7 @@ from .vrm_file import AvatarDetails, read_vrm
 
 router = APIRouter()
 
-AvatarUpload = Annotated[BinaryIO, Depends(upload_within(100, "A model"))]
+AvatarUpload = Annotated[BinaryIO, Depends(upload_within(100, "An avatar"))]
 BackdropUpload = Annotated[BinaryIO, Depends(upload_within(20, "A backdrop"))]
 
 

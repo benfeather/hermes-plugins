@@ -1,12 +1,13 @@
 // @vitest-environment happy-dom
 import { fakeGateway } from '@hermes-plugins/ui/testing/gateway'
-import { act, render, screen, within } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import type { RenderResult } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 import { beforeEach, expect, it } from 'vitest'
 
 import { CompanionsPage } from '../src/companions-page.tsx'
 import { defaultCompanion } from '../src/companion.ts'
+import { fakeCompanions } from './support/fake-companions.ts'
 import { fakeSessions } from './support/fake-sessions.ts'
 import { fakeStage } from './support/fake-stage.ts'
 import type { FakeStage } from './support/fake-stage.ts'
@@ -25,6 +26,7 @@ function open(stage: FakeStage, list = listProfiles, gateway = fakeGateway()): R
       createStage={stage.createStage}
       gateway={gateway}
       sessions={fakeSessions()}
+      companions={fakeCompanions()}
     />,
   )
 }
@@ -33,7 +35,9 @@ it('shows the default companion, and says it is loading until it shows', async (
   const stage = fakeStage()
   open(stage)
   expect(await screen.findByRole('status')).toHaveProperty('textContent', 'Loading the avatar…')
-  expect(stage.shown).toStrictEqual([defaultCompanion])
+  await waitFor(() => {
+    expect(stage.shown).toStrictEqual([defaultCompanion])
+  })
   await act(async () => {
     stage.finish()
     await Promise.resolve()
@@ -52,7 +56,9 @@ it('lists the profiles, and keeps the avatar on the stage when another one is pi
 it('says why the avatar did not load', async () => {
   const stage = fakeStage()
   open(stage)
-  await screen.findByRole('option', { name: 'coder' })
+  await waitFor(() => {
+    expect(stage.shown).toHaveLength(1)
+  })
   await act(async () => {
     stage.finish(new Error('The backend answered 404.'))
     await Promise.resolve()

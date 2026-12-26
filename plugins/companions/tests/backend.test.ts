@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 
-import { callBackend, loadFile } from '../src/backend.ts'
+import { callBackend, loadFile, uploadToBackend } from '../src/backend.ts'
 import type { Rest } from '../src/backend.ts'
 
 const BYTES = new Uint8Array([1, 2, 3])
@@ -53,4 +53,26 @@ it('pins a JSON call to the launch profile, whatever its query', async () => {
   const rest: Rest = (path) => Promise.resolve({ path })
   await expect(callBackend(rest, '/a')).resolves.toStrictEqual({ path: '/a?profile=' })
   await expect(callBackend(rest, '/a?b=c')).resolves.toStrictEqual({ path: '/a?b=c&profile=' })
+})
+
+it('uploads a file for the launch profile, waiting longer than for a JSON call', async () => {
+  const rest = vi.fn<Rest>().mockResolvedValue('kept')
+  await expect(uploadToBackend(rest, '/a', new File([BYTES], 'a.vrm'))).resolves.toBe('kept')
+  const [path, options] = rest.mock.lastCall!
+  expect(path).toBe('/a?profile=')
+  expect(options?.upload?.filename).toBe('a.vrm')
+  expect(new Uint8Array(options!.upload!.bytes)).toStrictEqual(BYTES)
+  expect(options?.timeoutMs).toBeGreaterThan(30_000)
+})
+
+it("says why the backend refused an upload, or passes on the Webapp's own error", async () => {
+  const failWith = (error: Error): Promise<unknown> => {
+    const rest = vi.fn<Rest>().mockRejectedValue(error)
+    return uploadToBackend(rest, '/a', new File([], 'a.vrm'))
+  }
+  const refused = (body: string): Error => Object.assign(new Error(`413: ${body}`), { body })
+  await expect(failWith(refused('{"detail":"Too big."}'))).rejects.toThrow(/^Too big\.$/u)
+  await expect(failWith(refused('Bad gateway'))).rejects.toThrow('413: Bad gateway')
+  await expect(failWith(refused('{"detail":[]}'))).rejects.toThrow('413')
+  await expect(failWith(new Error('Timed out.'))).rejects.toThrow('Timed out.')
 })

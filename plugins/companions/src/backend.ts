@@ -59,3 +59,37 @@ export function callBackend(
 ): Promise<unknown> {
   return rest(`${path}${path.includes('?') ? '&' : '?'}profile=`, options)
 }
+
+// The time a large file may take over a slow connection
+const UPLOAD_TIMEOUT_MS = 10 * 60 * 1000
+
+// The Webapp's error for a refused call holds the response's body, in which FastAPI says why
+function refusalOf(error: unknown): string | undefined {
+  if (!(error instanceof Error && 'body' in error && typeof error.body === 'string'))
+    return undefined
+  try {
+    const body: unknown = JSON.parse(error.body)
+    if (typeof body !== 'object' || body === null || !('detail' in body)) return undefined
+    return typeof body.detail === 'string' ? body.detail : undefined
+  } catch {
+    return undefined
+  }
+}
+
+/**
+ * Uploads a file to a route of the plugin's backend, as the launch profile.
+ * @param rest - The plugin's `ctx.rest`.
+ * @param path - The route's path under the backend.
+ * @param file - The file.
+ * @returns The response's parsed JSON.
+ * @throws {Error} With the backend's own message when it refuses the file.
+ */
+export async function uploadToBackend(rest: Rest, path: string, file: File): Promise<unknown> {
+  const upload = { filename: file.name, bytes: await file.arrayBuffer() }
+  try {
+    return await callBackend(rest, path, { method: 'POST', upload, timeoutMs: UPLOAD_TIMEOUT_MS })
+  } catch (error) {
+    const refusal = refusalOf(error)
+    throw refusal === undefined ? error : new Error(refusal, { cause: error })
+  }
+}

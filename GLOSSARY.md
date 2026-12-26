@@ -16,6 +16,10 @@ _Avoid_: Fallback, placeholder
 The 3D model of a **Companion**, a VRM file.
 _Avoid_: Character, figure
 
+**Backdrop**:
+The image behind an **Avatar** on the **Stage**. A **Companion** without one shows the page's own background.
+_Avoid_: Background, wallpaper, scene
+
 **Clip**:
 One body animation, a `.vrma` file.
 _Avoid_: Motion, animation

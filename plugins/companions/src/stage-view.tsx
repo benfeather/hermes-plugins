@@ -3,12 +3,16 @@ import { useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 
 import { loadFile } from './backend.ts'
+import { Backdrop } from './backdrop.tsx'
 import type { Companion, State } from './companion.ts'
 import type { CreateStage, Stage } from './stage/stage.ts'
 
-/** The companion on the stage, what it is doing, and what draws it. */
+/** The companion on the stage, what is behind it, what it is doing, and what draws it. */
 export interface StageViewProps {
-  readonly companion: Companion
+  /** Undefined until it is known, which leaves the last one on the stage. */
+  readonly companion: Companion | undefined
+  /** The backdrop's path under the plugin's backend, or undefined for none. */
+  readonly backdrop?: string | undefined
   readonly state: State
   readonly createStage: CreateStage
 }
@@ -32,21 +36,21 @@ function useStage(createStage: CreateStage): {
   return { container, stage }
 }
 
-function useShowing(stage: Stage | undefined, companion: Companion): Showing {
+function useShowing(stage: Stage | undefined, companion: Companion | undefined): Showing {
   const [showing, setShowing] = useState<Showing>('loading')
   useEffect(() => {
     let current = true
-    const show = async (on: Stage): Promise<void> => {
+    const show = async (on: Stage, next: Companion): Promise<void> => {
       setShowing('loading')
       let result: Showing = 'shown'
       try {
-        await on.show(companion)
+        await on.show(next)
       } catch (error) {
         result = { error: error instanceof Error ? error.message : String(error) }
       }
       if (current) setShowing(result)
     }
-    if (stage !== undefined) void show(stage)
+    if (stage !== undefined && companion !== undefined) void show(stage, companion)
     return () => {
       current = false
     }
@@ -56,10 +60,10 @@ function useShowing(stage: Stage | undefined, companion: Companion): Showing {
 
 /**
  * The stage, filling the page, with a status over it until its avatar shows.
- * @param props - The companion to show, its state, and what creates the stage.
+ * @param props - The companion to show, its backdrop, its state, and what creates the stage.
  * @returns The stage.
  */
-export function StageView({ companion, state, createStage }: StageViewProps): ReactNode {
+export function StageView({ companion, backdrop, state, createStage }: StageViewProps): ReactNode {
   const { container, stage } = useStage(createStage)
   const showing = useShowing(stage, companion)
   useEffect(() => {
@@ -67,6 +71,7 @@ export function StageView({ companion, state, createStage }: StageViewProps): Re
   }, [stage, state])
   return (
     <>
+      <Backdrop path={backdrop} />
       <div ref={container} className="companions-stage" />
       <div className="companions-status">
         {showing === 'loading' && <StatusMessage>Loading the avatar…</StatusMessage>}

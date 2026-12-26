@@ -3,11 +3,11 @@ import { useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
 
 import { ChatControls } from './chat-controls.tsx'
-import { defaultCompanion } from './companion.ts'
+import type { CompanionStore } from './companion-store.ts'
+import { ConfiguredStage } from './configured-stage.tsx'
 import type { CurrentSessions } from './current-sessions.ts'
 import { parseProfiles } from './profiles.ts'
 import type { Gateway } from './session.ts'
-import { StageView } from './stage-view.tsx'
 import type { CreateStage } from './stage/stage.ts'
 import { useConversation } from './use-conversation.ts'
 
@@ -18,6 +18,7 @@ export interface CompanionsPageProps {
   readonly createStage: CreateStage
   readonly gateway: Gateway
   readonly sessions: CurrentSessions
+  readonly companions: CompanionStore
 }
 
 type Profiles = { readonly names: readonly string[] } | { readonly error: string }
@@ -46,7 +47,7 @@ function useProfiles(listProfiles: () => Promise<unknown>): Profiles {
 /**
  * The Companions page: a picker of the user's profiles over a stage with the picked one's companion,
  * and a conversation with it.
- * @param props - The profile list, the stage, the gateway and the current sessions.
+ * @param props - The profile list, the stage, the gateway, the current sessions and the companions.
  * @returns The page.
  */
 export function CompanionsPage({
@@ -54,6 +55,7 @@ export function CompanionsPage({
   createStage,
   gateway,
   sessions,
+  companions,
 }: CompanionsPageProps): ReactNode {
   const profiles = useProfiles(listProfiles)
   const [picked, setPicked] = useState<string>()
@@ -61,7 +63,13 @@ export function CompanionsPage({
   const { conversation, view } = useConversation(profile, gateway, sessions)
   return (
     <div className="companions" data-state={view.state}>
-      <StageView companion={defaultCompanion} createStage={createStage} state={view.state} />
+      <ConfiguredStage
+        profile={profile}
+        isWithoutProfile={'error' in profiles}
+        companions={companions}
+        createStage={createStage}
+        state={view.state}
+      />
       <div className="companions-picker">
         {'error' in profiles ? (
           <ErrorMessage>{profiles.error}</ErrorMessage>
