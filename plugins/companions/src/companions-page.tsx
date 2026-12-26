@@ -5,6 +5,7 @@ import type { ReactNode } from 'react'
 import { ChatControls } from './chat-controls.tsx'
 import type { CompanionStore } from './companion-store.ts'
 import { ConfiguredStage } from './configured-stage.tsx'
+import type { ConfiguredStageProps } from './configured-stage.tsx'
 import type { CurrentSessions } from './current-sessions.ts'
 import { parseProfiles } from './profiles.ts'
 import type { Gateway } from './session.ts'
@@ -22,6 +23,7 @@ export interface CompanionsPageProps {
   readonly companions: CompanionStore
   /** What the companion's replies are said aloud with. */
   readonly output: SpeechOutput
+  readonly speechSettings: ConfiguredStageProps['speechSettings']
 }
 
 type Profiles = { readonly names: readonly string[] } | { readonly error: string }
@@ -60,6 +62,7 @@ export function CompanionsPage({
   sessions,
   companions,
   output,
+  speechSettings,
 }: CompanionsPageProps): ReactNode {
   const profiles = useProfiles(listProfiles)
   const [picked, setPicked] = useState<string>()
@@ -74,6 +77,8 @@ export function CompanionsPage({
         createStage={createStage}
         state={view.state}
         heard={output.speaker.heard}
+        speechSettings={speechSettings}
+        output={output}
       />
       <div className="companions-picker">
         {'error' in profiles ? (

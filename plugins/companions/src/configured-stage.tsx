@@ -3,6 +3,8 @@ import type { ReactNode } from 'react'
 import type { CompanionStore } from './companion-store.ts'
 import { defaultCompanion } from './companion.ts'
 import { SettingsDrawer } from './settings/settings-drawer.tsx'
+import { SpeechProvider } from './settings/speech-context.tsx'
+import type { SpeechTools } from './settings/speech-context.tsx'
 import { StageView } from './stage-view.tsx'
 import type { StageViewProps } from './stage-view.tsx'
 import { useCompanion } from './use-companion.ts'
@@ -17,6 +19,8 @@ export interface ConfiguredStageProps extends Omit<StageViewProps, 'companion' |
   /** Whether none will be known, which leaves the default companion on the stage. */
   readonly isWithoutProfile: boolean
   readonly companions: CompanionStore
+  readonly speechSettings: SpeechTools['speechSettings']
+  readonly output: SpeechTools['output']
 }
 
 /**
@@ -28,6 +32,8 @@ export function ConfiguredStage({
   profile,
   isWithoutProfile,
   companions,
+  speechSettings,
+  output,
   ...stage
 }: ConfiguredStageProps): ReactNode {
   const configured = useCompanion(profile, companions)
@@ -38,7 +44,16 @@ export function ConfiguredStage({
         companion={isWithoutProfile ? defaultCompanion : configured.companion}
         backdrop={configured.backdrop}
       />
-      {profile !== undefined && <SettingsDrawer key={profile} configured={configured} />}
+      {profile !== undefined && (
+        <SpeechProvider
+          profile={profile}
+          speechSettings={speechSettings}
+          output={output}
+          isBusy={stage.state !== 'idle'}
+        >
+          <SettingsDrawer key={profile} configured={configured} />
+        </SpeechProvider>
+      )}
     </>
   )
 }

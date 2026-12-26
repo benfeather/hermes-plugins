@@ -6,8 +6,15 @@ import type { ConfiguredCompanion } from '../use-companion.ts'
 import { avatarSection } from './avatar-section.tsx'
 import { backdropSection } from './backdrop-section.tsx'
 import type { Section } from './section.ts'
+import { spokenStyleSection } from './spoken-style-section.tsx'
+import { voiceSection } from './voice-section.tsx'
 
-const sections: readonly Section[] = [avatarSection, backdropSection]
+const sections: readonly Section[] = [
+  avatarSection,
+  backdropSection,
+  voiceSection,
+  spokenStyleSection,
+]
 
 function SettingsPanel({
   id,

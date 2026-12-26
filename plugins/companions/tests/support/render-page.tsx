@@ -6,6 +6,7 @@ import { CompanionsPage } from '../../src/companions-page.tsx'
 import type { CompanionsPageProps } from '../../src/companions-page.tsx'
 import { fakeCompanions } from './fake-companions.ts'
 import { fakeSessions } from './fake-sessions.ts'
+import { fakeSpeechSettings } from './fake-speech-settings.ts'
 import { fakeStage } from './fake-stage.ts'
 import { fakeVoice } from './fake-voice.ts'
 
@@ -30,6 +31,7 @@ export function renderPage(parts: Partial<CompanionsPageProps> = {}): RenderResu
       sessions={fakeSessions()}
       companions={fakeCompanions()}
       output={fakeVoice()}
+      speechSettings={fakeSpeechSettings()}
       {...parts}
     />,
   )

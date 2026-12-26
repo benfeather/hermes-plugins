@@ -2,6 +2,7 @@ import { scopeRules, theme, uiStyles } from '@hermes-plugins/ui'
 import type { StyleRule } from '@hermes-plugins/ui'
 
 import { settingsRules } from './settings/settings-rules.ts'
+import { speechRules } from './settings/speech-rules.ts'
 
 const ROOT = '.companions'
 
@@ -78,4 +79,5 @@ const chatRules: readonly StyleRule[] = [
 export const companionsStyles = [
   uiStyles(ROOT),
   scopeRules(ROOT, [...pageRules, ...chatRules, ...settingsRules]),
+  scopeRules(ROOT, speechRules),
 ].join('\n')
