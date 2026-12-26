@@ -34,6 +34,11 @@ function createGraph(): Graph {
   return { context, analyser, delay }
 }
 
+// Seconds until what is played is heard. It changes with the device, and Safari does not tell
+function latencyOf(context: AudioContext): number {
+  return Math.min(context.outputLatency || 0, 1)
+}
+
 /**
  * Creates a speaker on the browser's sound output, which it opens on first use.
  * @returns The speaker.
@@ -53,19 +58,18 @@ export function createSpeaker(): Speaker {
     if (context.state !== 'running') {
       throw new Error('The browser blocks sound until you click or type in the page.')
     }
-    // It changes with the device, and Safari has none
-    delay.delayTime.value = Math.min(context.outputLatency || 0, delay.delayTime.maxValue)
+    delay.delayTime.value = latencyOf(context)
     const source = new AudioBufferSourceNode(context, { buffer })
     source.connect(context.destination)
     source.connect(delay)
+    playing = source
     const { promise, resolve } = Promise.withResolvers<void>()
     source.addEventListener('ended', () => {
+      if (playing === source) playing = undefined
       resolve()
     })
-    playing = source
     source.start()
     await promise
-    if (playing === source) playing = undefined
   }
 
   return {

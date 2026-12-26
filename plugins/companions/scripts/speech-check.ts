@@ -90,21 +90,25 @@ Object.defineProperty(MessageEvent.prototype, 'data', {
   ...data,
   get(this: MessageEvent): unknown {
     const value: unknown = data?.get?.call(this)
-    if (typeof value === 'string' && value.includes('"message.complete"')) {
-      completed ??= performance.now()
-    }
+    if (String(value).includes('"message.complete"')) completed ??= performance.now()
     return value
   },
 })
 
-let wrong = 0
-const watch = (): void => {
-  requestAnimationFrame(watch)
+const noteLine = (): void => {
   const line = subtitle()
   if (line !== '' && line !== lines.at(-1)) lines.push(line)
+}
+let wrong = 0
+const noteState = (): void => {
   const talking = page()?.dataset['state'] === 'talking'
   wrong = talking === playing > 0 ? 0 : wrong + 1
-  if (wrong === 6) mismatches.push(`${talking ? 'talking' : 'not talking'}: ${line}`)
+  if (wrong === 6) mismatches.push(`talking is ${talking}: ${subtitle()}`)
+}
+const watch = (): void => {
+  requestAnimationFrame(watch)
+  noteLine()
+  noteState()
   frames.push({ loudness: playing > 0 ? loudness : 0, mouth: mouthNow() })
 }
 requestAnimationFrame(watch)

@@ -2109,6 +2109,9 @@ function createGraph() {
   delay.connect(analyser);
   return { context, analyser, delay };
 }
+function latencyOf(context) {
+  return Math.min(context.outputLatency || 0, 1);
+}
 function createSpeaker() {
   let opened;
   let playing;
@@ -2123,19 +2126,19 @@ function createSpeaker() {
     if (context.state !== "running") {
       throw new Error("The browser blocks sound until you click or type in the page.");
     }
-    delay.delayTime.value = Math.min(context.outputLatency || 0, delay.delayTime.maxValue);
+    delay.delayTime.value = latencyOf(context);
     const source = new AudioBufferSourceNode(context, { buffer });
     source.connect(context.destination);
     source.connect(delay);
+    playing = source;
     const { promise, resolve } = Promise.withResolvers();
     source.addEventListener("ended", () => {
+      if (playing === source)
+        playing = undefined;
       resolve();
     });
-    playing = source;
     source.start();
     await promise;
-    if (playing === source)
-      playing = undefined;
   };
   return {
     unlock: () => {

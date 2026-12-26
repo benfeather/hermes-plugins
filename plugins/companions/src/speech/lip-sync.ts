@@ -12,7 +12,8 @@ export interface Spectrum {
 
 /** The mouth shapes every VRM avatar has, named after its vowels. */
 export const VOWELS = ['aa', 'ih', 'ou', 'ee', 'oh'] as const
-type Vowel = (typeof VOWELS)[number]
+/** One of those shapes. */
+export type Vowel = (typeof VOWELS)[number]
 
 /** How far the mouth is in each shape, from 0 to 1. All are 0 when it is closed. */
 export type MouthShape = Readonly<Record<Vowel, number>>
