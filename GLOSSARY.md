@@ -43,3 +43,11 @@ _Avoid_: Scene, viewport
 **Secondary motion**:
 The simulated movement of an **Avatar**'s hair, cloth and accessories.
 _Avoid_: Physics
+
+**Vitals**:
+What an **Avatar** does by itself over any **Clip**: it blinks, breathes, shifts its weight and looks towards the camera.
+_Avoid_: Idle motion, idle animation
+
+**Wind**:
+The light, varying push of air that keeps **Secondary motion** going when the body is still.
+_Avoid_: Breeze, external force

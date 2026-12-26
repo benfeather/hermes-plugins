@@ -69395,6 +69395,294 @@ function createClipPlayer(root, clips) {
   };
 }
 
+// plugins/companions/src/stage/blink.ts
+var FALL = 0.06;
+var SHUT = 0.04;
+var RISE = 0.12;
+var BLINK = FALL + SHUT + RISE;
+var SHORTEST_GAP = 1.2;
+var LONGEST_GAP = 6.5;
+function lids(time) {
+  if (time < FALL)
+    return Math.max(time / FALL, 0);
+  if (time < FALL + SHUT)
+    return 1;
+  return Math.max(1 - (time - FALL - SHUT) / RISE, 0);
+}
+function createBlink(random) {
+  const gap = () => SHORTEST_GAP + random() ** 2 * (LONGEST_GAP - SHORTEST_GAP);
+  let time = -gap();
+  return (delta) => {
+    time += delta;
+    if (time >= BLINK)
+      time = -gap();
+    return lids(time);
+  };
+}
+
+// plugins/companions/src/stage/breathing.ts
+var SECONDS = 3.8;
+var CHEST = 0.025;
+var SHOULDERS = 0.05;
+var LEFT = new Vector3(1, 0, 0);
+var AHEAD = new Vector3(0, 0, 1);
+function breathe(overlay, time) {
+  const phase = time / SECONDS * 2 * Math.PI;
+  const breath = Math.sin(phase + 0.4 * Math.sin(phase));
+  overlay.turn("chest", LEFT, -CHEST * breath);
+  overlay.turn("neck", LEFT, CHEST * breath);
+  overlay.turn("leftShoulder", AHEAD, SHOULDERS * breath);
+  overlay.turn("leftUpperArm", AHEAD, -SHOULDERS * breath);
+  overlay.turn("rightShoulder", AHEAD, -SHOULDERS * breath);
+  overlay.turn("rightUpperArm", AHEAD, SHOULDERS * breath);
+}
+
+// plugins/companions/src/stage/overlay.ts
+function bodyAxes(vrm) {
+  return vrm.scene.quaternion.clone().invert();
+}
+function createOverlay(vrm) {
+  const { humanoid } = vrm;
+  const axes = bodyAxes(vrm);
+  const hips = humanoid.getNormalizedBoneNode("hips");
+  const turned = new Map;
+  let hipsPlace;
+  const turnBone = (bone, axis, radians) => {
+    if (!turned.has(bone))
+      turned.set(bone, bone.quaternion.clone());
+    bone.quaternion.premultiply(new Quaternion().setFromAxisAngle(axis, radians));
+  };
+  return {
+    turn: (name, axis, radians) => {
+      const bone = humanoid.getNormalizedBoneNode(name);
+      if (bone)
+        turnBone(bone, axis.clone().applyQuaternion(axes), radians);
+    },
+    turnInWorld: (name, axis, radians) => {
+      const bone = humanoid.getNormalizedBoneNode(name);
+      if (!bone?.parent)
+        return;
+      const fromWorld = bone.parent.getWorldQuaternion(new Quaternion).invert();
+      turnBone(bone, axis.clone().applyQuaternion(fromWorld), radians);
+    },
+    shiftHips: (by) => {
+      if (!hips)
+        return;
+      hipsPlace ??= hips.position.clone();
+      hips.position.add(by.clone().applyQuaternion(hips.quaternion));
+    },
+    clear: () => {
+      for (const [bone, turn] of turned)
+        bone.quaternion.copy(turn);
+      turned.clear();
+      if (hipsPlace)
+        hips?.position.copy(hipsPlace);
+      hipsPlace = undefined;
+    }
+  };
+}
+
+// plugins/companions/src/stage/gaze.ts
+var HEAD_SHARE = 0.4;
+var MOST_TURN = 0.35;
+var NECK_SHARE = 0.4;
+var FOLLOW = 5;
+function createGaze(vrm, overlay) {
+  const { humanoid, lookAt } = vrm;
+  const ahead = new Vector3(0, 0, 1).applyQuaternion(bodyAxes(vrm));
+  let aim;
+  return {
+    turnHead: (delta, watcher) => {
+      aim ??= watcher.clone();
+      aim.lerp(watcher, 1 - Math.exp(-FOLLOW * delta));
+      const head = humanoid.getNormalizedBoneNode("head");
+      if (!head)
+        return;
+      const facing = ahead.clone().applyQuaternion(head.getWorldQuaternion(new Quaternion));
+      const wanted = aim.clone().sub(head.getWorldPosition(new Vector3));
+      const turn = Math.min(facing.angleTo(wanted) * HEAD_SHARE, MOST_TURN);
+      const axis = facing.cross(wanted).normalize();
+      const neckTurn = humanoid.getNormalizedBoneNode("neck") ? turn * NECK_SHARE : 0;
+      overlay.turnInWorld("neck", axis, neckTurn);
+      overlay.turnInWorld("head", axis, turn - neckTurn);
+    },
+    aimEyes: () => {
+      if (!lookAt || !aim)
+        return;
+      humanoid.getRawBoneNode("head")?.updateWorldMatrix(true, false);
+      lookAt.lookAt(aim);
+    }
+  };
+}
+
+// plugins/companions/src/stage/spring-tuning.ts
+var SPRING_STEP = 1 / 60;
+var SOFT = 8;
+var KEPT = 0.25;
+var DAMPING = 0.4;
+var LEAST_GRAVITY = 0.15;
+function soften(spring, length) {
+  const pull = spring.stiffness + spring.gravityPower;
+  const quickness = Math.sqrt(pull / (length * SPRING_STEP));
+  if (!(length > 0) || quickness <= SOFT)
+    return spring;
+  const slowed = SOFT * (quickness / SOFT) ** KEPT;
+  const stiffness = spring.stiffness * (slowed / quickness) ** 2;
+  const gravity = spring.gravityPower * (slowed / quickness) ** 2;
+  const decay = Math.exp(-2 * DAMPING * slowed * SPRING_STEP);
+  return {
+    stiffness,
+    gravityPower: Math.max(gravity, stiffness * LEAST_GRAVITY),
+    dragForce: 1 - decay * (1 + (slowed * SPRING_STEP) ** 2)
+  };
+}
+
+// plugins/companions/src/stage/wind.ts
+var FORCE = 0.1;
+var LAG_ACROSS = 1.6;
+var LAG_DOWN = 0.9;
+var breeze = (time, place) => {
+  const local = time - place.x * LAG_ACROSS + place.y * LAG_DOWN;
+  const gust = 0.5 + 0.5 * Math.sin(local * 0.9 + 1.3 * Math.sin(local * 0.37));
+  const flutter = 0.3 * Math.sin(local * 4.3 + Math.sin(local * 1.7));
+  const heading = 0.5 + 0.5 * Math.sin(local * 0.23);
+  const force = FORCE * (0.2 + gust * (0.8 + flutter));
+  return new Vector3(Math.cos(heading), 0, -Math.sin(heading)).multiplyScalar(force);
+};
+
+// plugins/companions/src/stage/secondary-motion.ts
+var LONGEST_CATCH_UP = 0.1;
+var FLESH = /breast|bust|oppai|mune|胸|乳/iu;
+function tune(joint) {
+  const root = joint.bone.getWorldPosition(new Vector3);
+  const tip = joint.bone.localToWorld(joint.initialLocalChildPosition.clone());
+  Object.assign(joint.settings, soften(joint.settings, root.distanceTo(tip)));
+}
+function exposed(joint) {
+  const { gravityDir, gravityPower, stiffness } = joint.settings;
+  return {
+    joint,
+    gravity: gravityDir.clone().multiplyScalar(gravityPower),
+    pull: stiffness + gravityPower
+  };
+}
+function blow({ joint, gravity, pull }, time, wind) {
+  const place = joint.bone.getWorldPosition(new Vector3);
+  joint.settings.gravityDir.copy(gravity).addScaledVector(wind(time, place), pull);
+  joint.settings.gravityPower = 1;
+}
+function createSecondaryMotion(vrm, wind = breeze) {
+  const { scene, springBoneManager: springs } = vrm;
+  if (!springs)
+    return { update: () => {} };
+  scene.updateWorldMatrix(true, true);
+  const loose = [...springs.joints].filter(({ bone }) => !FLESH.test(bone.name));
+  for (const joint of loose)
+    tune(joint);
+  const blown = loose.map((joint) => exposed(joint));
+  let shown;
+  let time = 0;
+  let owed = 0;
+  const seat = () => {
+    scene.updateWorldMatrix(true, true);
+    springs.reset();
+    return [...springs.joints].map(({ bone }) => ({
+      bone,
+      before: bone.quaternion.clone(),
+      after: bone.quaternion.clone()
+    }));
+  };
+  const step = (bones) => {
+    for (const { bone, after } of bones) {
+      bone.quaternion.copy(after);
+      bone.updateMatrix();
+    }
+    scene.updateWorldMatrix(true, true);
+    for (const each of blown)
+      blow(each, time, wind);
+    springs.update(SPRING_STEP);
+    time += SPRING_STEP;
+    for (const { bone, before, after } of bones) {
+      before.copy(after);
+      after.copy(bone.quaternion);
+    }
+  };
+  return {
+    update: (delta) => {
+      shown ??= seat();
+      owed += Math.min(delta, LONGEST_CATCH_UP);
+      for (;owed >= SPRING_STEP; owed -= SPRING_STEP)
+        step(shown);
+      for (const { bone, before, after } of shown) {
+        bone.quaternion.slerpQuaternions(before, after, owed / SPRING_STEP);
+        bone.updateMatrix();
+      }
+    }
+  };
+}
+
+// plugins/companions/src/stage/sway.ts
+var SIDEWAYS = 0.016;
+var TO_AND_FRO = 0.006;
+var BALANCE = 0.6;
+var LEFT2 = new Vector3(1, 0, 0);
+var AHEAD2 = new Vector3(0, 0, 1);
+function drift(time, seconds) {
+  const phase = time / seconds * 2 * Math.PI;
+  return 0.65 * Math.sin(phase) + 0.35 * Math.sin(phase * 0.618 + 1);
+}
+function sway(vrm, overlay, time) {
+  const hips = vrm.humanoid.getNormalizedBoneNode("hips");
+  const leg = vrm.humanoid.getNormalizedBoneNode("leftUpperLeg");
+  const foot = vrm.humanoid.getNormalizedBoneNode("leftFoot");
+  if (!hips || !leg || !foot)
+    return;
+  const reach = () => hips.worldToLocal(foot.getWorldPosition(new Vector3));
+  const planted = reach();
+  for (const [axis, lean] of [
+    [AHEAD2, SIDEWAYS * drift(time, 8.3)],
+    [LEFT2, TO_AND_FRO * drift(time, 6.1)]
+  ]) {
+    for (const name of ["leftUpperLeg", "rightUpperLeg"])
+      overlay.turn(name, axis, lean);
+    for (const name of ["leftFoot", "rightFoot"])
+      overlay.turn(name, axis, -lean);
+    overlay.turn("spine", axis, -lean * BALANCE);
+  }
+  overlay.shiftHips(planted.sub(reach()));
+}
+
+// plugins/companions/src/stage/vitals.ts
+function createVitals(vrm, random = Math.random) {
+  const { expressionManager, humanoid, lookAt, materials, nodeConstraintManager } = vrm;
+  const overlay = createOverlay(vrm);
+  const gaze = createGaze(vrm, overlay);
+  const blink = createBlink(random);
+  const secondaryMotion = createSecondaryMotion(vrm);
+  let time = 0;
+  return {
+    update: (delta, watcher) => {
+      time += delta;
+      sway(vrm, overlay, time);
+      breathe(overlay, time);
+      if (watcher)
+        gaze.turnHead(delta, watcher);
+      humanoid.update();
+      overlay.clear();
+      gaze.aimEyes();
+      lookAt?.update(delta);
+      expressionManager?.setValue("blink", blink(delta));
+      expressionManager?.update();
+      nodeConstraintManager?.update();
+      for (const material of materials ?? []) {
+        if (material instanceof MToonNodeMaterial)
+          material.update(delta);
+      }
+      secondaryMotion.update(delta);
+    }
+  };
+}
+
 // plugins/companions/src/stage/avatar.ts
 var SETTLE_SECONDS = 3;
 var SETTLE_STEP = 1 / 60;
@@ -69441,9 +69729,10 @@ async function loadAvatar(companion, loadFile) {
   const clips = await loadClips(companion.clips, async (path) => loadClip(loader, await loadFile(path), vrm));
   const body = measure(vrm);
   const player = createClipPlayer(vrm.scene, clips);
-  const update = (delta) => {
+  const vitals = createVitals(vrm);
+  const update = (delta, watcher) => {
     player.update(delta);
-    vrm.update(delta);
+    vitals.update(delta, watcher);
   };
   for (let time = 0;time < SETTLE_SECONDS; time += SETTLE_STEP)
     update(SETTLE_STEP);
@@ -70434,7 +70723,7 @@ function createStage(container, loadFile) {
   observer.observe(container);
   const draw = (time) => {
     timer.update(time);
-    shown?.update(Math.min(timer.getDelta(), LONGEST_STEP));
+    shown?.update(Math.min(timer.getDelta(), LONGEST_STEP), orbit.camera.position);
     orbit.update();
     renderer.render(scene, orbit.camera);
   };
