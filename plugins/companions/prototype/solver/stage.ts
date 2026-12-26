@@ -2,7 +2,7 @@
 // page hands it, and times each frame.
 import { DirectionalLight, Scene, Timer } from 'three'
 import type { Vector3 } from 'three'
-import { WebGPURenderer } from 'three/webgpu'
+import { GPUTimer, WebGPURenderer } from 'three/webgpu'
 
 import type { Body } from '../../src/stage/framing.ts'
 import { createOrbitCamera } from '../../src/stage/orbit-camera.ts'
@@ -29,12 +29,14 @@ export interface Stage {
   readonly frame: (body: Body) => void
 }
 
-// The plugin's own cap. Below 20 frames a second the clip runs slower than real time, and the readout says so
+// The plugin's own cap on one update. A longer frame runs several, so the clip keeps real time
 const LONGEST_STEP = 0.05
+// Past this the page was hidden or loading, and the time is dropped; the readout's speed shows it
+const LONGEST_FRAME = 0.25
 
 /** Creates the view, filling an element, and calls back after each frame. */
 export async function createStage(container: HTMLElement, onFrame: (frame: Frame) => void): Promise<Stage> {
-  const renderer = new WebGPURenderer({ antialias: true, alpha: true, trackTimestamp: true })
+  const renderer = new WebGPURenderer({ antialias: true, alpha: true })
   renderer.setPixelRatio(window.devicePixelRatio)
   container.append(renderer.domElement)
   await renderer.init()
@@ -42,6 +44,7 @@ export async function createStage(container: HTMLElement, onFrame: (frame: Frame
   const light = new DirectionalLight(0xff_ff_ff, Math.PI)
   light.position.set(1, 1, 1)
   const scene = new Scene().add(light)
+  const gpuTimer = new GPUTimer(renderer)
   const timer = new Timer()
   timer.connect(document)
   const fill = (): void => {
@@ -58,15 +61,22 @@ export async function createStage(container: HTMLElement, onFrame: (frame: Frame
     const start = performance.now()
     timer.update(time)
     const passed = timer.getDelta()
-    const delta = Math.min(passed, LONGEST_STEP)
-    shown?.update(delta, orbit.camera.position)
+    const delta = Math.min(passed, LONGEST_FRAME)
+    const updates = Math.ceil(delta / LONGEST_STEP)
+    let motion = 0
+    for (let each = 0; each < updates; each += 1) {
+      shown?.update(delta / updates, orbit.camera.position)
+      motion += shown?.spent.motion ?? 0
+    }
     orbit.update()
+    gpuTimer.begin()
     renderer.render(scene, orbit.camera)
+    const timed = gpuTimer.end()
     const cpu = performance.now() - start
-    void renderer.resolveTimestampsAsync('render').then((spent) => {
-      if (typeof spent === 'number') gpu = spent
+    void timed.then((spent) => {
+      gpu = spent?.delta ?? 0
     })
-    onFrame({ interval: start - last, cpu, motion: shown?.spent.motion ?? 0, gpu, played: passed > 0 ? delta / passed : 1 })
+    onFrame({ interval: start - last, cpu, motion, gpu, played: passed > 0 ? delta / passed : 1 })
     last = start
   })
 
