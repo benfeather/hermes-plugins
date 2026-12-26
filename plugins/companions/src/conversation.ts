@@ -2,6 +2,7 @@ import type { CurrentSessions } from './current-sessions.ts'
 import { createProfileSession } from './session.ts'
 import type { Gateway, ProfileSession } from './session.ts'
 import { createSpokenView } from './speech/spoken-view.ts'
+import type { Address } from './speech/spoken-view.ts'
 import type { SpeechOutput, SpokenView } from './speech/spoken-view.ts'
 import type { Said } from './transcript.ts'
 import { emptyView, fail, send } from './turn.ts'
@@ -12,6 +13,8 @@ import type { ConversationView } from './turn.ts'
  * at a time, in order.
  */
 export interface Conversation {
+  /** The name of the profile it is with. */
+  readonly profile: string
   /** What the conversation shows now. Its `reply` is the sentence that is heard. */
   readonly view: () => ConversationView
   /**
@@ -27,6 +30,10 @@ export interface Conversation {
   readonly send: (text: string) => Promise<boolean>
   /** Leaves the current session for a new one, which starts with the next message. */
   readonly startNew: () => Promise<void>
+  /** Stops the sound at once, and then the turn in hand, with no message to follow it. */
+  readonly interrupt: () => Promise<void>
+  /** Says how the user is addressing the avatar, which listens to them. */
+  readonly listen: (address: Address | undefined) => void
 }
 
 // Runs calls one at a time, each once those before it have ended, whether or not they failed
@@ -58,6 +65,24 @@ async function deliver(text: string, session: ProfileSession, view: SpokenView):
     view.show({ ...written, entries: written.entries.filter((entry) => entry !== said) })
     throw error
   }
+}
+
+interface Interruption {
+  readonly view: SpokenView
+  readonly output: SpeechOutput
+  readonly attempt: (call: () => Promise<void>) => Promise<boolean>
+}
+
+async function interrupt(
+  session: ProfileSession,
+  { view, output, attempt }: Interruption,
+): Promise<void> {
+  // Within the user's click, as for a message
+  output.speaker.unlock()
+  view.silence()
+  await attempt(async () => {
+    if (view.written().turn !== 'none') await session.interrupt()
+  })
 }
 
 /**
@@ -102,6 +127,7 @@ export function createConversation(
   }
 
   return {
+    profile,
     view: view.shown,
     follow: (onChange) => {
       changed = onChange
@@ -126,5 +152,7 @@ export function createConversation(
       view.silence()
       await attempt(leave)
     },
+    interrupt: () => interrupt(session, { view, output, attempt }),
+    listen: view.listen,
   }
 }

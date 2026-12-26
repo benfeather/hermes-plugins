@@ -2,6 +2,8 @@
 import { createContext, use, useMemo } from 'react'
 import type { ButtonHTMLAttributes, HTMLAttributes, InputHTMLAttributes, ReactNode } from 'react'
 
+import type { SurfaceDictation } from '@hermes/plugin-sdk'
+
 import { fakeGateway } from './gateway.ts'
 
 export { Markdown as Streamdown } from './markdown.tsx'
@@ -113,6 +115,11 @@ export function Input(props: InputHTMLAttributes<HTMLInputElement>): ReactNode {
 
 export function Skeleton(props: HTMLAttributes<HTMLDivElement>): ReactNode {
   return <div {...props} />
+}
+
+// Nobody speaks into it: a test that records brings its own
+export function useSurfaceDictation(): SurfaceDictation {
+  return { status: 'idle', dictate: () => {}, stopAndSend: () => {} }
 }
 
 export function Codicon({

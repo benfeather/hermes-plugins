@@ -48,7 +48,7 @@ export function ChatControls({ conversation, view }: ChatControlsProps): ReactNo
           </div>
         )}
         <Subtitle reply={view.reply} />
-        <TextBox onSend={conversation.send} thinking={view.state === 'thinking'} />
+        <TextBox conversation={conversation} thinking={view.state === 'thinking'} />
       </div>
     </div>
   )

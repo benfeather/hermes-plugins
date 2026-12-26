@@ -1,55 +1,92 @@
-import { IconButton } from '@hermes-plugins/ui'
-import { useState } from 'react'
+import { ErrorMessage, IconButton } from '@hermes-plugins/ui'
+import { useEffect, useState } from 'react'
 import type { KeyboardEvent, ReactNode } from 'react'
 
+import type { Conversation } from './conversation.ts'
+import { MicButton } from './mic-button.tsx'
 import { ThinkingIndicator } from './thinking-indicator.tsx'
+import { useTyping } from './use-typing.ts'
 
-/** What the text box does with a message, and whether it shows the agent thinking. */
+/** The conversation the text box speaks to, and whether it shows the agent thinking. */
 export interface TextBoxProps {
-  /** Sends a message, and resolves to whether it was taken: the box gives back one that was not. */
-  readonly onSend: (text: string) => Promise<boolean>
+  readonly conversation: Conversation
   readonly thinking: boolean
 }
 
+function MicFailure({ why }: { readonly why: string }): ReactNode {
+  return (
+    <div className="companions-error companions-surface">
+      <ErrorMessage>{why}</ErrorMessage>
+    </div>
+  )
+}
+
 /**
- * The box the user types a message in: Enter sends it, and Shift+Enter starts a line.
- * @param props - What sending does, and whether the agent is thinking.
+ * The box the user types a message in, or speaks it with the mic: Enter sends it, and Shift+Enter
+ * starts a line. It gives back a message that was not taken.
+ * @param props - The conversation, and whether the agent is thinking.
  * @returns The text box.
  */
-export function TextBox({ onSend, thinking }: TextBoxProps): ReactNode {
+export function TextBox({ conversation, thinking }: TextBoxProps): ReactNode {
   const [text, setText] = useState('')
-  const send = async (): Promise<void> => {
+  const [recording, setRecording] = useState(false)
+  const [failure, setFailure] = useState<string>()
+  const { typing, onType, onSent } = useTyping()
+  const [sending, setSending] = useState(false)
+  // A message on its way is still one the avatar listens to, until its turn starts
+  const typed = typing || sending ? 'typing' : undefined
+  const listening = recording ? 'recording' : typed
+  useEffect(() => {
+    conversation.listen(listening)
+  }, [conversation, listening])
+
+  const send = async (message: string): Promise<void> => {
+    setSending(true)
+    const taken = await conversation.send(message)
+    setSending(false)
+    if (!taken) setText((typedSince) => typedSince || message)
+  }
+  const sendTyped = (): void => {
     if (text.trim() === '') return
     setText('')
-    const taken = await onSend(text)
-    if (!taken) setText((typedSince) => typedSince || text)
+    setFailure(undefined)
+    onSent()
+    void send(text)
   }
   const onKeyDown = (event: KeyboardEvent): void => {
     // An input method's Enter picks a word
     if (event.key !== 'Enter' || event.shiftKey || event.nativeEvent.isComposing) return
     event.preventDefault()
-    void send()
+    sendTyped()
   }
   return (
-    <div className="companions-text-box companions-surface">
-      <textarea
-        aria-label="Message"
-        placeholder="Say something…"
-        rows={1}
-        value={text}
-        onChange={(event) => {
-          setText(event.target.value)
-        }}
-        onKeyDown={onKeyDown}
-      />
-      <ThinkingIndicator thinking={thinking} />
-      <IconButton
-        icon="send"
-        label="Send"
-        onClick={() => {
-          void send()
-        }}
-      />
-    </div>
+    <>
+      {failure !== undefined && <MicFailure why={failure} />}
+      <div className="companions-text-box companions-surface">
+        <textarea
+          aria-label="Message"
+          placeholder="Say something…"
+          rows={1}
+          value={text}
+          onChange={(event) => {
+            setText(event.target.value)
+            onType()
+          }}
+          onKeyDown={onKeyDown}
+        />
+        <ThinkingIndicator thinking={thinking} />
+        <MicButton
+          // Another profile's STT makes another transcript, so a recording ends with its profile
+          key={conversation.profile}
+          conversation={conversation}
+          onSpoken={(spoken) => {
+            void send(spoken)
+          }}
+          onFailure={setFailure}
+          onRecording={setRecording}
+        />
+        <IconButton icon="send" label="Send" onClick={sendTyped} />
+      </div>
+    </>
   )
 }

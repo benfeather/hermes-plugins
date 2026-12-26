@@ -105,7 +105,15 @@ it('sends what the user typed on Enter, and follows the reply on the stage, belo
   await act(output.make)
   await act(output.end)
   expect(document.querySelector('.companions-subtitle')).toBeNull()
-  expect(stage.states).toStrictEqual(['idle', 'thinking', 'talking', 'thinking', 'talking', 'idle'])
+  expect(stage.states).toStrictEqual([
+    'idle',
+    'listening',
+    'thinking',
+    'talking',
+    'thinking',
+    'talking',
+    'idle',
+  ])
 })
 
 it('says why the voice failed, and still shows the reply', async () => {

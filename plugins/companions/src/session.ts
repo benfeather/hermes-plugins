@@ -22,6 +22,8 @@ export interface ProfileSession {
    * records a session when none is open, and opens again one that Hermes let go while it was idle.
    */
   readonly deliver: (text: string, interrupting: boolean) => Promise<void>
+  /** Interrupts the running turn. It does nothing in a session that Hermes let go. */
+  readonly interrupt: () => Promise<void>
   /** Leaves the session, so the next message starts another. */
   readonly leave: () => Promise<void>
 }
@@ -109,6 +111,13 @@ export function createProfileSession(
         if (!isNotFound(error)) throw error
         await resume()
         await submit(text)
+      }
+    },
+    interrupt: async () => {
+      try {
+        await gateway.request('session.interrupt', { session_id: liveId })
+      } catch (error) {
+        if (!isNotFound(error)) throw error
       }
     },
     leave: async () => {

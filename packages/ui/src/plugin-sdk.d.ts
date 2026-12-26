@@ -63,6 +63,29 @@ declare module '@hermes/plugin-sdk' {
     readonly description?: ReactNode
   }>
 
+  /** The Webapp's push-to-talk recorder, as a plugin's own text field drives it. */
+  export interface SurfaceDictation {
+    readonly status: 'idle' | 'recording' | 'transcribing'
+    /** Opens the microphone, or stops a recording and hands its words to `onTranscript`. */
+    readonly dictate: () => void
+    /** Stops the recording and hands its words to `onTranscriptAndSend`. */
+    readonly stopAndSend: () => void
+  }
+  /**
+   * The Webapp's own recorder and Hermes' STT. A failure shows as the Webapp's toast, and here only as
+   * a return to `idle` with no transcript. Unmounting drops the recording.
+   * @returns The recorder, idle until `dictate`.
+   */
+  export function useSurfaceDictation(options: {
+    readonly focusInput: () => void
+    /** Hears a recording that ended by itself, at the configured limit or with its device. */
+    readonly onTranscript: (text: string) => void
+    /** Hears a recording that `stopAndSend` ended, with an empty text when it held no words. */
+    readonly onTranscriptAndSend: (text: string) => void
+    /** Whose STT settings transcribe it. A null connection is the one the Webapp is on. */
+    readonly owner: { readonly connectionId: string | null; readonly profile: string | null }
+  }): SurfaceDictation
+
   /** The app-wide helpers a plugin may call. */
   export const host: {
     /** Opens a path of the Webapp's hash router, as `/memory?tab=sessions`. */

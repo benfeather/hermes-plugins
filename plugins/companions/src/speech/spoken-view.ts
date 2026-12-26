@@ -4,6 +4,7 @@ import { emptyView, hear } from '../turn.ts'
 import type { ConversationView } from '../turn.ts'
 import type { Speaker } from './speaker.ts'
 import { createSpeech } from './speech.ts'
+import type { Speech } from './speech.ts'
 import type { Voice } from './voice.ts'
 
 /** What replies are said aloud with. */
@@ -11,6 +12,9 @@ export interface SpeechOutput {
   readonly voice: Voice
   readonly speaker: Speaker
 }
+
+/** How the user is addressing the avatar. */
+export type Address = 'recording' | 'typing'
 
 /** What a conversation shows, whose replies are said aloud as they arrive. */
 export interface SpokenView {
@@ -27,6 +31,11 @@ export interface SpokenView {
   readonly hear: (event: GatewayEvent) => void
   /** Stops the sound at once, and says nothing more before the next turn starts. */
   readonly silence: () => void
+  /**
+   * Puts the avatar in `listening` while the user addresses it: always for a recording, during which
+   * nothing sounds, and only when it would be idle for typing.
+   */
+  readonly listen: (address: Address | undefined) => void
 }
 
 const segmenter = new Intl.Segmenter(undefined, { granularity: 'sentence' })
@@ -49,6 +58,25 @@ function textAdded(
   return added ? [after.reply, true] : undefined
 }
 
+// What the user meets of what is written, said, and being said to the avatar
+function shownOf(
+  written: ConversationView,
+  speech: Speech,
+  address: Address | undefined,
+): ConversationView {
+  const sentence = speech.sentence()
+  const failure = speech.failure()
+  const unheard = speech.pending() && written.state === 'idle' ? 'thinking' : written.state
+  const state = sentence === undefined ? unheard : 'talking'
+  const listens = address === 'recording' || (address === 'typing' && state === 'idle')
+  return {
+    ...written,
+    state: listens ? 'listening' : state,
+    reply: failure === undefined ? (sentence ?? '') : lastSentence(written.reply),
+    error: written.error ?? failure?.message,
+  }
+}
+
 /**
  * Creates the view of a conversation with nothing said.
  * @param profile - The profile whose voice says the replies.
@@ -64,17 +92,10 @@ export function createSpokenView(
   let written = emptyView
   let shown = emptyView
   let silenced = false
+  let address: Address | undefined
 
   const refresh = (): void => {
-    const sentence = speech.sentence()
-    const failure = speech.failure()
-    const unheard = speech.pending() && written.state === 'idle' ? 'thinking' : written.state
-    shown = {
-      ...written,
-      state: sentence === undefined ? unheard : 'talking',
-      reply: failure === undefined ? (sentence ?? '') : lastSentence(written.reply),
-      error: written.error ?? failure?.message,
-    }
+    shown = shownOf(written, speech, address)
     onChange()
   }
   const speech = createSpeech({
@@ -84,7 +105,8 @@ export function createSpokenView(
   })
   const sayAdded = (event: GatewayEvent, before: ConversationView): void => {
     if (event.type === 'message.start') {
-      silenced = false
+      // The microphone would hear a turn that starts during a recording, such as the normal chat's
+      silenced = address === 'recording'
       // A voice that failed is given another try
       if (speech.failure() !== undefined) speech.stop()
     }
@@ -94,6 +116,12 @@ export function createSpokenView(
       const added = textAdded(before, written)
       if (added !== undefined) speech.read(...added)
     }
+  }
+
+  const silence = (): void => {
+    silenced = true
+    speech.stop()
+    refresh()
   }
 
   return {
@@ -109,10 +137,11 @@ export function createSpokenView(
       sayAdded(event, before)
       refresh()
     },
-    silence: () => {
-      silenced = true
-      speech.stop()
-      refresh()
+    silence,
+    listen: (next) => {
+      address = next
+      if (address === 'recording') silence()
+      else refresh()
     },
   }
 }

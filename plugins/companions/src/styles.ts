@@ -51,6 +51,11 @@ const chatRules: readonly StyleRule[] = [
     'flex:1;min-height:0;max-height:10rem;padding:.375rem .5rem;border:0;background:none;box-shadow:none;' +
       'outline:none;resize:none;field-sizing:content',
   ],
+  [
+    '.companions-mic[data-status=recording]',
+    `display:flex;border-radius:${theme.controlRadius};color:${theme.dangerText};background:${theme.selectedSurface}`,
+  ],
+  ['.companions-mic[data-status=recording] button', 'color:inherit'],
   ['.companions-text-box:focus-within', `border-color:${theme.brandText}`],
   [
     // Laid out from the end, so it opens on the latest entry and stays with it as a reply grows
