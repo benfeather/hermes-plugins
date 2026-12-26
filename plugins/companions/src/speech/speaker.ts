@@ -1,0 +1,90 @@
+import type { Spectrum } from './lip-sync.ts'
+
+/** Plays a sound from its start, and resolves when it has ended or was stopped. */
+export type Sound = () => Promise<void>
+
+/** Plays sounds, one at a time. */
+export interface Speaker {
+  /** Asks the browser to allow sound. It does so for a page the user has clicked or typed in. */
+  readonly unlock: () => void
+  /** Reads an audio file, in any format the browser knows, into a sound to play. */
+  readonly load: (file: ArrayBuffer) => Promise<Sound>
+  /** Stops the sound at once. */
+  readonly stop: () => void
+  /** What is heard at this moment, or undefined while nothing plays. */
+  readonly heard: () => Spectrum | undefined
+}
+
+// Long enough to tell formants 23 Hz apart at 48 kHz
+const WINDOW = 2048
+
+interface Graph {
+  readonly context: AudioContext
+  readonly analyser: AnalyserNode
+  /** Holds back what is analysed for as long as the device takes to sound it. */
+  readonly delay: DelayNode
+}
+
+function createGraph(): Graph {
+  const context = new AudioContext()
+  const delay = context.createDelay()
+  // The lip sync does its own smoothing
+  const analyser = new AnalyserNode(context, { fftSize: WINDOW, smoothingTimeConstant: 0 })
+  delay.connect(analyser)
+  return { context, analyser, delay }
+}
+
+/**
+ * Creates a speaker on the browser's sound output, which it opens on first use.
+ * @returns The speaker.
+ */
+export function createSpeaker(): Speaker {
+  let opened: Graph | undefined
+  let playing: AudioBufferSourceNode | undefined
+  const samples = new Float32Array(WINDOW)
+  const levels = new Float32Array(WINDOW / 2)
+  const graph = (): Graph => {
+    opened ??= createGraph()
+    return opened
+  }
+
+  const play = async (buffer: AudioBuffer): Promise<void> => {
+    const { context, delay } = graph()
+    if (context.state !== 'running') {
+      throw new Error('The browser blocks sound until you click or type in the page.')
+    }
+    // It changes with the device, and Safari has none
+    delay.delayTime.value = Math.min(context.outputLatency || 0, delay.delayTime.maxValue)
+    const source = new AudioBufferSourceNode(context, { buffer })
+    source.connect(context.destination)
+    source.connect(delay)
+    const { promise, resolve } = Promise.withResolvers<void>()
+    source.addEventListener('ended', () => {
+      resolve()
+    })
+    playing = source
+    source.start()
+    await promise
+    if (playing === source) playing = undefined
+  }
+
+  return {
+    unlock: () => {
+      void graph().context.resume()
+    },
+    load: async (file) => {
+      const buffer = await graph().context.decodeAudioData(file)
+      return () => play(buffer)
+    },
+    stop: () => {
+      playing?.stop()
+      playing = undefined
+    },
+    heard: () => {
+      if (opened === undefined || playing === undefined) return undefined
+      opened.analyser.getFloatTimeDomainData(samples)
+      opened.analyser.getFloatFrequencyData(levels)
+      return { samples, levels, sampleRate: opened.context.sampleRate }
+    },
+  }
+}
