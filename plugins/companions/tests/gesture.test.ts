@@ -20,9 +20,12 @@ const CLIPS = path.join(import.meta.dirname, '../dashboard/defaults/clips')
 const files = new Map<string, ArrayBuffer>()
 
 beforeAll(async () => {
-  for (const name of ['idle', 'talking', 'yes'])
-    // oxlint-disable-next-line eslint/no-await-in-loop -- three small files
-    files.set(name, new Uint8Array(await readFile(path.join(CLIPS, `${name}.vrma`))).buffer)
+  await Promise.all(
+    ['idle', 'talking', 'yes'].map(async (name) => {
+      const file = await readFile(path.join(CLIPS, `${name}.vrma`))
+      files.set(name, new Uint8Array(file).buffer)
+    }),
+  )
   files.set('bow', bowWithSmile())
 })
 
