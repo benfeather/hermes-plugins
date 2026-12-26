@@ -84,7 +84,6 @@ it('says whom a message goes to, and as whom', async () => {
 it.each([
   ['Allow once', 'once'],
   ['Allow for this session', 'session'],
-  ['Always allow', 'always'],
   ['Deny', 'deny'],
 ])('sends "%s", closes, and hears the rest of the turn', async (label, choice) => {
   const { gateway } = await asked({ choices: ['once', 'deny', 'session', 'always'] })
@@ -98,6 +97,31 @@ it.each([
     gateway.finish()
   })
   expect(screen.getByRole('region', { name: 'Transcript' }).textContent).toContain('That is done.')
+})
+
+it('asks a second time before it sends "Always allow", and can go back', async () => {
+  const { gateway } = await asked({ choices: ['once', 'deny', 'session', 'always'] })
+  await press('Always allow')
+  expect(gateway.answers()).toStrictEqual([])
+  expect(popup()?.textContent).toContain('will run without asking in every later conversation')
+  await press('Back')
+  expect(gateway.answers()).toStrictEqual([])
+  await press('Always allow')
+  await press('Yes, always allow')
+  expect(gateway.answers()).toStrictEqual([{ id: 'first', choice: 'always' }])
+  expect(popup()).toBeNull()
+})
+
+it('asks the next request afresh after an "Always allow" that was not confirmed', async () => {
+  const { gateway } = await asked({ choices: ['once', 'always'] })
+  ask(gateway, 'second', { choices: ['once', 'always'] })
+  await press('Always allow')
+  act(() => {
+    gateway.withdraw('first')
+  })
+  expect(popup()?.textContent).toContain('echo second')
+  expect(screen.queryByRole('button', { name: 'Yes, always allow' })).toBeNull()
+  expect(gateway.answers()).toStrictEqual([])
 })
 
 it('allows every job that a schedule lists, having shown them', async () => {
