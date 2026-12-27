@@ -78,5 +78,5 @@ export function rewriteWikilinks(markdown: string): string {
  * @returns The Markdown after its frontmatter.
  */
 export function stripFrontmatter(markdown: string): string {
-  return markdown.replace(/^﻿?---\r?\n[\s\S]*?\r?\n---(?:\r?\n|$)/u, '')
+  return markdown.replace(/^\uFEFF?---\r?\n[\s\S]*?\r?\n---(?:\r?\n|$)/u, '')
 }

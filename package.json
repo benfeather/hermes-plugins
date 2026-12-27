@@ -10,10 +10,11 @@
   "type": "module",
   "scripts": {
     "build": "scripts/build.sh",
-    "check": "bun run fmt && bun run lint && bun run typecheck && bun run test && bun run build:check && bun run fallow && bun run python",
+    "check": "bun run fmt && bun run lint && bun run typecheck && bun run test && bun run build:check && bun run install:scan && bun run fallow && bun run python",
     "fallow": "scripts/fallow-audit.sh",
     "fmt": "oxfmt --check",
     "fmt:fix": "oxfmt",
+    "install:scan": "scripts/install-scan.py",
     "lint": "oxlint",
     "lint:fix": "oxlint --fix",
     "prepare": "scripts/install-hooks.sh",
