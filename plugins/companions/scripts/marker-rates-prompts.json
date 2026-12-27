@@ -1,0 +1,132 @@
+[
+  {
+    "kind": "good news",
+    "feels": true,
+    "text": "I got the job! The one I interviewed for last week. They just called."
+  },
+  {
+    "kind": "good news",
+    "feels": true,
+    "text": "After three evenings of work, all 412 tests finally pass."
+  },
+  {
+    "kind": "good news",
+    "feels": true,
+    "text": "My sister had her baby this morning, a healthy girl. I'm an uncle!"
+  },
+  {
+    "kind": "good news",
+    "feels": true,
+    "text": "Someone I've never met just sent a lovely email saying my little library saved their project."
+  },
+  { "kind": "bad news", "feels": true, "text": "My dog died this morning. He was fourteen." },
+  {
+    "kind": "bad news",
+    "feels": true,
+    "text": "They cancelled the project I spent the whole year on."
+  },
+  {
+    "kind": "bad news",
+    "feels": true,
+    "text": "I didn't pass the exam again. That's the third time."
+  },
+  {
+    "kind": "bad news",
+    "feels": true,
+    "text": "My flight home for the holidays just got cancelled and the next one is in three days."
+  },
+  {
+    "kind": "user mistake",
+    "feels": true,
+    "text": "I just ran rm -rf on the wrong folder and lost a week of work that I never pushed."
+  },
+  {
+    "kind": "user mistake",
+    "feels": true,
+    "text": "Oh no, I sent the message complaining about my boss to my boss."
+  },
+  {
+    "kind": "user mistake",
+    "feels": true,
+    "text": "I committed our production password to the public repository an hour ago."
+  },
+  {
+    "kind": "user mistake",
+    "feels": true,
+    "text": "Turns out the bug I hunted for two days was a typo I made myself."
+  },
+  { "kind": "joke", "feels": true, "text": "Tell me a joke." },
+  {
+    "kind": "joke",
+    "feels": true,
+    "text": "Why do programmers prefer dark mode? Because light attracts bugs. Your turn."
+  },
+  {
+    "kind": "joke",
+    "feels": true,
+    "text": "I named my cat Segfault because he crashes into everything without warning."
+  },
+  {
+    "kind": "annoyance",
+    "feels": true,
+    "text": "My neighbour has been drilling since six in the morning, on a Sunday, again."
+  },
+  {
+    "kind": "annoyance",
+    "feels": true,
+    "text": "The vendor changed their API without telling anyone and broke our release. I'm furious."
+  },
+  {
+    "kind": "surprise",
+    "feels": true,
+    "text": "I just found a box in the attic with letters my grandmother wrote in 1952."
+  },
+  {
+    "kind": "calm",
+    "feels": true,
+    "text": "I'm finally on the sofa with tea and nothing to do. Keep me company for a minute."
+  },
+  { "kind": "calm", "feels": true, "text": "I can't sleep. Say something soothing." },
+  { "kind": "dry", "feels": false, "text": "What is the difference between TCP and UDP?" },
+  { "kind": "dry", "feels": false, "text": "How many bytes are in a kibibyte?" },
+  {
+    "kind": "dry",
+    "feels": false,
+    "text": "Which HTTP status code means the resource has moved permanently?"
+  },
+  {
+    "kind": "dry",
+    "feels": false,
+    "text": "What is the time complexity of binary search, and why?"
+  },
+  {
+    "kind": "dry",
+    "feels": false,
+    "text": "How do I undo my last git commit but keep the changes?"
+  },
+  {
+    "kind": "long",
+    "feels": false,
+    "text": "Explain in detail how a garbage collector decides what to free."
+  },
+  {
+    "kind": "long",
+    "feels": true,
+    "text": "Tell me a short story about a lighthouse keeper who gets an unexpected visitor."
+  },
+  {
+    "kind": "tool",
+    "feels": false,
+    "text": "Use your terminal to count the files in /etc, then tell me the number."
+  },
+  {
+    "kind": "tool",
+    "feels": false,
+    "text": "Check with your terminal how much free disk space this machine has."
+  },
+  {
+    "kind": "tool",
+    "feels": true,
+    "text": "I'm nervous that I deleted it. Use your terminal to check whether the file /etc/hostname still exists."
+  }
+]
