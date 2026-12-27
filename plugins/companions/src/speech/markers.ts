@@ -7,13 +7,21 @@
 // digit is code that takes a slice, one in backticks is quoted, and one before a `(` is a link: all
 // three are text.
 //
-// The backend's `markers.py` takes the same markers out of the stored reply.
-
-/** The emotions a marker can name, which are VRM's expression presets. A face without one is neutral. */
-export const EMOTIONS = ['happy', 'angry', 'sad', 'relaxed', 'surprised'] as const
+// The backend's `markers.py` takes the same markers out of the stored reply. Both read their names from
+// the backend's `markers.json`, whose emotions are keys because TypeScript gives those a type of their own.
+import markerNames from '../../dashboard/companions_backend/markers.json' with { type: 'json' }
 
 /** A face expression held while a sentence is spoken. */
-export type Emotion = (typeof EMOTIONS)[number]
+export type Emotion = keyof typeof markerNames.emotions
+
+function isEmotion(name: string): name is Emotion {
+  return Object.hasOwn(markerNames.emotions, name)
+}
+
+/** The emotions a marker can name, which are VRM's expression presets. A face without one is neutral. */
+export const EMOTIONS: readonly Emotion[] = Object.keys(markerNames.emotions).filter((name) =>
+  isEmotion(name),
+)
 
 /** What a marker says, and where the text it stood before starts. */
 export interface Mark {
@@ -38,18 +46,18 @@ export interface MarkedText {
 }
 
 const KINDS: Readonly<Record<string, (name: string) => Omit<Mark, 'at'> | undefined>> = {
-  face: (name) => {
-    const emotion = EMOTIONS.find((known) => known === name)
-    return emotion && { emotion }
-  },
+  face: (name) => (isEmotion(name) ? { emotion: name } : undefined),
   gesture: (gesture) => ({ gesture }),
 }
 
 const MARKER = new RegExp(
-  String.raw`(?<![\p{L}\p{N}_\x60])\[(?<kind>${Object.keys(KINDS).join('|')}): ?(?<name>[\w\-]{1,32})\](?![\(\x60])(?<space>\s*)`,
+  String.raw`(?<![\p{L}\p{N}_\x60])\[(?<kind>${Object.keys(KINDS).join('|')}): ?(?<name>[\w\-]{1,${markerNames.nameLimit}})\](?![\(\x60])(?<space>\s*)`,
   'giu',
 )
-const UNFINISHED = /\[[a-z]{0,8}(?:: ?[\w-]{0,32}(?:\]\s*)?)?$/iu
+const UNFINISHED = new RegExp(
+  String.raw`\[[a-z]{0,8}(?:: ?[\w\-]{0,${markerNames.nameLimit}}(?:\]\s*)?)?$`,
+  'iu',
+)
 
 function spaceLeft(before: string, space: string): string {
   if (before === '') return ''

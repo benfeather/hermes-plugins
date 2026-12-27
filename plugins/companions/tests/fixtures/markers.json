@@ -18,5 +18,14 @@
   ],
   ["The type is [face:happy", "The type is [face:happy"],
   ["Call hands[gesture:nod] or `[gesture:nod]`.", "Call hands[gesture:nod] or `[gesture:nod]`."],
-  ["An array: [1, 2], and [interface:name].", "An array: [1, 2], and [interface:name]."]
+  ["An array: [1, 2], and [interface:name].", "An array: [1, 2], and [interface:name]."],
+  [
+    "[face:happy] One. [face:angry] Two. [face:sad] Three. [face:relaxed] Four. [face:surprised] Five.",
+    "One. Two. Three. Four. Five."
+  ],
+  ["[gesture:a-name-of-exactly-32-characters-] It works.", "It works."],
+  [
+    "[gesture:a-name-of-exactly-32-characters-y] It works.",
+    "[gesture:a-name-of-exactly-32-characters-y] It works."
+  ]
 ]

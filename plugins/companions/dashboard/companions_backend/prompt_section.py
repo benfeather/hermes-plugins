@@ -4,7 +4,7 @@ from collections.abc import Callable, Iterable, Mapping, Sequence
 from typing import cast
 
 from .clips import clips_of
-from .markers import EMOTIONS, LONGEST_NAME
+from .markers import DEFAULT_GESTURES, EMOTIONS, LONGEST_NAME
 from .sessions import record_companion_session
 from .speech_settings import wants_spoken_style
 from .storage import database, database_to_read
@@ -26,10 +26,6 @@ FACE = (
     "face. Mark the sentences that carry a feeling, not every one, and write a marker exactly as it "
     "is here. The user never sees or hears the markers, so do not mention them."
 )
-
-
-DEFAULT_GESTURES = ("nod", "shake-head")
-"""The bundled gestures, which every companion has. The page's `src/use-gestures.ts` gives their clips."""
 
 
 def gesture_text(names: Iterable[str]) -> str | None:

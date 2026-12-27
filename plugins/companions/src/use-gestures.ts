@@ -1,5 +1,6 @@
 import { useEffect } from 'react'
 
+import markerNames from '../dashboard/companions_backend/markers.json' with { type: 'json' }
 import type { Clip } from './clip-store.ts'
 import type { Speaker } from './speech/speaker.ts'
 import type { Stage } from './stage/stage.ts'
@@ -12,10 +13,9 @@ export interface GestureSource {
   readonly clips: readonly Clip[]
 }
 
-const DEFAULT_GESTURES: ReadonlyMap<string, string> = new Map([
-  ['nod', '/defaults/clips/yes'],
-  ['shake-head', '/defaults/clips/no'],
-])
+const DEFAULT_GESTURES: ReadonlyMap<string, string> = new Map(
+  Object.entries(markerNames.gestures).map(([name, clip]) => [name, `/defaults/clips/${clip}`]),
+)
 
 function pathOf(clips: readonly Clip[], name: string): string | undefined {
   const own = clips.find(({ use }) => 'gesture' in use && use.gesture === name)

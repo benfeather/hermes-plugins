@@ -1,15 +1,34 @@
 """Takes the markers out of a reply as Hermes stores it. The page's `src/speech/markers.ts` reads the
 same markers from the stream, and says why they are written as they are."""
 
+import json
 import re
-from typing import cast
+from collections.abc import Mapping
+from pathlib import Path
+from typing import TypedDict, cast
+
+
+class _MarkerNames(TypedDict):
+    """The names both readers know. The emotions are keys, which the page's types need."""
+
+    emotions: Mapping[str, bool]
+    nameLimit: int
+    gestures: Mapping[str, str]
+
+
+_names = cast(
+    "_MarkerNames", json.loads(Path(__file__).with_name("markers.json").read_text())
+)
 
 KINDS = ("face", "gesture")
 """What a marker can be about. Another kind goes here, and in the page's reader."""
 
-EMOTIONS = ("happy", "angry", "sad", "relaxed", "surprised")
+EMOTIONS = tuple(_names["emotions"])
 
-LONGEST_NAME = 32
+DEFAULT_GESTURES = tuple(_names["gestures"])
+"""The bundled gestures, which every companion has. The file names the clip of each."""
+
+LONGEST_NAME = _names["nameLimit"]
 """A longer name makes no marker, here or in the page's reader."""
 
 _MARKER = re.compile(
