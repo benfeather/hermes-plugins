@@ -1,5 +1,3 @@
-// The one module that knows how to reach the plugin's backend.
-//
 // JSON goes through `ctx.rest`, which parses every response, so a file comes through the page's own
 // `fetch`. That
 // rests on three Webapp internals, read here alone: `__HERMES_BASE_PATH__`, `__HERMES_AUTH_REQUIRED__`
@@ -60,7 +58,6 @@ export function callBackend(
   return rest(`${path}${path.includes('?') ? '&' : '?'}profile=`, options)
 }
 
-// The time a large file may take over a slow connection
 const UPLOAD_TIMEOUT_MS = 10 * 60 * 1000
 
 // The Webapp's error for a refused call holds the response's body, in which FastAPI says why

@@ -67,7 +67,6 @@ function Details({ approval }: { readonly approval: Approval }): ReactNode {
 
 interface AnswersProps {
   readonly choices: readonly string[]
-  /** Whether "Always allow" was pressed and waits for its second press. */
   readonly isConfirming: boolean
   readonly onPress: (event: MouseEvent, choice: string) => void
   readonly onBack: () => void
@@ -122,7 +121,6 @@ export function ApprovalPopup({ approval, entries, onAnswer }: ApprovalPopupProp
   const box = useRef<HTMLElement>(null)
   const opener = useRef<Element>(null)
   const asked = useRef(approval.id)
-  // The request whose "Always allow" waits for its second press, which no other request inherits
   const [confirmingFor, setConfirmingFor] = useState<string>()
   const isConfirming = confirmingFor === approval.id
   useEffect(() => {
@@ -131,7 +129,6 @@ export function ApprovalPopup({ approval, entries, onAnswer }: ApprovalPopupProp
     box.current?.focus()
   }, [approval.id])
   const answer = (event: MouseEvent, choice: string): void => {
-    // The rest of a double click would answer the next request, or leave its answer in focus, unread
     if (event.detail > 1) box.current?.focus()
     else if (choice === 'always' && !isConfirming) setConfirmingFor(approval.id)
     else onAnswer(choice)
@@ -149,7 +146,6 @@ export function ApprovalPopup({ approval, entries, onAnswer }: ApprovalPopupProp
         }}
         onCloseAutoFocus={(event) => {
           event.preventDefault()
-          // The user may have moved on by themselves
           const lost = document.activeElement === document.body
           if (lost && opener.current instanceof HTMLElement) opener.current.focus()
         }}

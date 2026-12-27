@@ -18,7 +18,6 @@ export interface FakeVoice {
   readonly end: () => Promise<void>
 }
 
-// Lets everything that waits on a settled promise run
 async function settled(): Promise<void> {
   await new Promise((resolve) => {
     setImmediate(resolve)

@@ -41,7 +41,7 @@ function humanBone(rigBone: string): VRMHumanBoneName | undefined {
   return name === undefined ? undefined : MIXAMO_BONES.get(name)
 }
 
-// How to turn a track's x and z for the avatar. A VRM 0 body is built facing the other way.
+// A VRM 0 body is built facing the other way.
 function flipOf(vrm: VRM): 1 | -1 {
   return vrm.meta.metaVersion === '0' ? -1 : 1
 }
@@ -64,7 +64,6 @@ function turnTrack(
   return new QuaternionKeyframeTrack(`${node}.quaternion`, Array.from(track.times), values)
 }
 
-// The hips move in proportion to their height at rest, which keeps the feet on the floor
 function hipsTrack(track: KeyframeTrack, rigHips: Object3D, vrm: VRM, node: string): KeyframeTrack {
   const height = vrm.humanoid.normalizedRestPose.hips?.position?.[1] ?? 0
   const scale = height / rigHips.position.y

@@ -78,7 +78,6 @@ const hair = (): number[] =>
 const springsOn = ({ children }: Object3D): number =>
   children.filter((child) => isSpring(child)).length
 
-// Most of the hair's locks hang from the head, whatever its file calls it
 const headBone = (): Object3D =>
   objects().reduce((most, each) => (springsOn(each) > springsOn(most) ? each : most))
 
@@ -89,13 +88,11 @@ const eyesShut = (): boolean =>
   )
 
 const stageCheck = {
-  // The most that any joint of the hair turned in half a second, in parts of a quaternion.
   hairMoved: async (): Promise<number> => {
     const before = hair()
     await wait(500)
     return Math.max(0, ...hair().flatMap((turn, i) => Math.abs(turn - (before[i] ?? 0))))
   },
-  // Whether the eyes open and shut within the longest gap between two blinks.
   blinks: (): Promise<boolean> =>
     new Promise((resolve) => {
       const seen = new Set<boolean>()
@@ -110,7 +107,6 @@ const stageCheck = {
       }, 10)
       const limit = setTimeout(end, 9000)
     }),
-  // The way the head faces, in radians about the vertical.
   heading: (): Promise<number> => {
     const { x, z } = headBone().getWorldDirection(headBone().position.clone())
     return Promise.resolve(Math.atan2(x, z))

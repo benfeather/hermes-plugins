@@ -11,13 +11,9 @@ export interface Spring {
  */
 export const SPRING_STEP = 1 / 60
 
-// The quickest a joint may swing and still count as soft, in radians a second
 const SOFT = 8
-// How much of a stiffer joint's extra quickness it keeps, so a fringe stays firmer than a ponytail
 const KEPT = 0.25
-// Below 1 a joint swings past its rest before it settles
 const DAMPING = 0.4
-// Least pull down, as a share of the pull to rest, so that a lock hangs when the head tilts
 const LEAST_GRAVITY = 0.15
 
 /**

@@ -19,7 +19,6 @@ export interface ClipPlayer {
 
 const STATE_FADE_SECONDS = 0.4
 const GESTURE_FADE_SECONDS = 0.3
-// The state's least share under a gesture. The gesture's weight is a multiple of it, so it cannot be 0.
 const LEAST_REST = 1e-4
 
 /**
@@ -49,22 +48,17 @@ export async function loadClips(
 
 interface Gesture {
   readonly action: AnimationAction
-  /** Seconds left until it starts to fade out. */
   left: number
 }
 
-// Plays gestures over whatever else a mixer plays
 function createGestures(mixer: AnimationMixer): {
   readonly play: ClipPlayer['playGesture']
-  /** Weighs the gestures against the other clips of the mixer, whose weights add up to 1. */
   readonly advance: (delta: number) => void
 } {
-  // Undefined stands for the state's clip, showing with no gesture over it
   const blend = createBlend<Gesture | undefined>(undefined)
   let playing: Gesture | undefined
   return {
     play: (clip) => {
-      // A mixer plays a clip once at a time, and this one may still be fading out
       const action = mixer.clipAction(clip.clone()).setLoop(LoopOnce, 1)
       action.clampWhenFinished = true
       const left = Math.max(clip.duration - GESTURE_FADE_SECONDS, GESTURE_FADE_SECONDS)

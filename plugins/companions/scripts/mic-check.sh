@@ -34,7 +34,6 @@ trap clean_up EXIT
 page() { agent-browser eval "JSON.stringify($1)" | jq --raw-output fromjson; }
 in_container() { docker exec --interactive --user 10000 "$hermes" "$@"; }
 
-# Writes the question, with a second of silence after it, and as much silence alone, as WAV files
 make_sounds() {
   local post=(curl --silent --show-error --fail-with-body
     --cookie "$tmp/cookies" --cookie-jar "$tmp/cookies" --header 'Content-Type: application/json' --data)
@@ -47,7 +46,6 @@ make_sounds() {
     >"$tmp/silent.wav"
 }
 
-# Opens a profile's empty conversation in a fresh browser, launched with Chrome's flags for its microphone
 open_page() {
   local profile=$1
   shift
@@ -76,7 +74,6 @@ record() {
 asked="micCheck.entries().some((entry) => /^user: .*time.*garden/i.test(entry))"
 answered="micCheck.entries().at(-1)?.startsWith('agent: ')"
 
-# What needs a browser of its own, with the other profile, while the main one runs
 other_microphones() {
   AGENT_BROWSER_SESSION=$other
   hear_file coder "$tmp/silent.wav"

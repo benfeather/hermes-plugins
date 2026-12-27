@@ -21,7 +21,6 @@ export interface Distances {
 /** The camera's vertical field of view, in degrees: narrow, so a face keeps its proportions. */
 export const FIELD_OF_VIEW = 30
 
-// Shares of the frame's height left empty above the head and below the feet
 const HEADROOM = 0.08
 const FOOTROOM = 0.08
 

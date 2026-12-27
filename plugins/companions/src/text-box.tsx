@@ -35,7 +35,6 @@ export function TextBox({ conversation, thinking, waiting }: TextBoxProps): Reac
   const [failure, setFailure] = useState<string>()
   const { typing, onType, onSent } = useTyping()
   const [sending, setSending] = useState(false)
-  // A message on its way is still one the avatar listens to, until its turn starts
   const typed = typing || sending ? 'typing' : undefined
   const listening = recording ? 'recording' : typed
   useEffect(() => {
@@ -78,7 +77,6 @@ export function TextBox({ conversation, thinking, waiting }: TextBoxProps): Reac
         />
         <ThinkingIndicator thinking={thinking} waiting={waiting} />
         <MicButton
-          // Another profile's STT makes another transcript, so a recording ends with its profile
           key={conversation.profile}
           conversation={conversation}
           onSpoken={(spoken) => {

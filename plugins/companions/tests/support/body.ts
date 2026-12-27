@@ -39,7 +39,6 @@ function bone(parent: Object3D, x: number, y: number): Object3D {
   return node
 }
 
-// One side's limbs, where x is 1 for the way the body's left lies in its file
 function limbs(chest: Object3D, hips: Object3D, x: number): Side {
   const shoulder = bone(chest, 0.03 * x, 0.12)
   const upperArm = bone(shoulder, 0.1 * x, 0)

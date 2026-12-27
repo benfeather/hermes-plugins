@@ -10,9 +10,7 @@ function analysed(samples: Float32Array): Spectrum {
     return sample * (0.42 - 0.5 * Math.cos(turn) + 0.08 * Math.cos(2 * turn))
   })
   const levels = new Float32Array(WINDOW / 2).fill(-200)
-  // No voice cue lies above 4 kHz, and a plain transform of the rest would be slow
   for (let bin = 0; bin < (4000 * WINDOW) / SAMPLE_RATE; bin += 1) {
-    // Goertzel's algorithm, which finds one frequency's part with a multiplication a sample
     const turn = 2 * Math.cos((2 * Math.PI * bin) / WINDOW)
     let [last, beforeLast] = [0, 0]
     for (const sample of windowed) {
@@ -26,7 +24,6 @@ function analysed(samples: Float32Array): Spectrum {
   return { samples, levels, sampleRate: SAMPLE_RATE }
 }
 
-// A resonance of the throat and mouth, as Klatt's synthesizer models one
 function resonate(
   samples: Float32Array<ArrayBuffer>,
   frequency: number,
@@ -56,7 +53,6 @@ export function vowel(pitch: number, formants: readonly number[], level = 0.1): 
     Math.floor((n * pitch) / SAMPLE_RATE) > Math.floor(((n - 1) * pitch) / SAMPLE_RATE) ? 1 : 0,
   )
   sound = resonate(sound, 0, 100)
-  // The lips let high tones out better, which gives 6 dB an octave back
   sound = sound.map((sample, n) => sample - (sound[n - 1] ?? 0))
   for (const [index, formant] of formants.entries()) {
     sound = resonate(sound, formant, 60 + 40 * index)

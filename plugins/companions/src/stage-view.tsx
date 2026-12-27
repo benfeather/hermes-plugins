@@ -68,7 +68,6 @@ function useShowing(stage: Stage | undefined, companion: Companion | undefined):
   return showing
 }
 
-// Has the avatar's mouth, face and body follow the reply as it is heard
 function useReply(
   stage: Stage | undefined,
   { heard, emotion, ...gestures }: Pick<StageViewProps, 'heard' | 'emotion'> & GestureSource,

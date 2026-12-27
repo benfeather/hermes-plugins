@@ -52,7 +52,6 @@ def is_fbx(file: BinaryIO) -> bool:
 def _nodes(
     file: BinaryIO, start: int, end: int, record: struct.Struct
 ) -> Iterator[_Node]:
-    """The nodes that lie one after another in a part of a binary file."""
     at = start
     while True:
         _ = file.seek(at)
@@ -77,7 +76,6 @@ def _nodes(
 
 
 def _name_of(file: BinaryIO, node: _Node) -> bytes:
-    """An object's name, without the class that follows it."""
     _ = file.seek(node.properties)
     head = file.read(min(OBJECT.size + LONGEST_NAME, node.children - node.properties))
     if len(head) < OBJECT.size:

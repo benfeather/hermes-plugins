@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react'
 
-// Long enough to look for a word, and short enough that the avatar does not wait on a user who left
 const PAUSE_MS = 3000
 
 /** Whether the user is typing, which lasts a few seconds past the last change. */
@@ -17,7 +16,6 @@ export interface Typing {
  * @returns Whether they are, and what to tell it.
  */
 export function useTyping(): Typing {
-  // How many changes there were since the user started, or none while they are not typing
   const [changes, setChanges] = useState(0)
   useEffect(() => {
     if (changes === 0) return undefined

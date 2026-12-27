@@ -43,10 +43,8 @@ silenced=$(page 'speechCheck.silenced()' .)
 check "another message cuts the speech off within a frame: $silenced ms" "$(jq '. != null and . <= 17' <<<"$silenced")"
 check 'and is answered aloud' "$(holds 'speechCheck.times().firstAudio !== null')"
 first=$(page 'speechCheck.times()' .firstAudio)
-# The slow model takes most of a second to write a sentence, so a sooner sound is from the first reply
 check "with nothing more of the first reply: $first ms" "$(jq '. > 800' <<<"$first")"
 
-# A provider with no key
 use_voice elevenlabs
 button 'New conversation'
 send_message 'use markdown'

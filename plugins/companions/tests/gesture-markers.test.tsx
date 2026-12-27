@@ -28,7 +28,6 @@ beforeEach(() => {
 const transcript = (): string => screen.getByRole('region', { name: 'Transcript' }).textContent
 const subtitle = (): string => document.querySelector('.companions-subtitle')?.textContent ?? ''
 
-// Asks something on a page, whose whole reply arrives in pieces that split every marker
 async function answered(
   reply: string,
   companions: CompanionStore = fakeCompanions(),
@@ -49,7 +48,6 @@ async function answered(
   return page
 }
 
-// Hears the rest of a reply: each sentence with the gestures that were played by its end
 async function hearAll({ stage, output }: Page): Promise<readonly unknown[]> {
   const heard: unknown[] = []
   await act(output.make)

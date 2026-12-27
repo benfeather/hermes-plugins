@@ -117,7 +117,6 @@ export function Skeleton(props: HTMLAttributes<HTMLDivElement>): ReactNode {
   return <div {...props} />
 }
 
-// Nobody speaks into it: a test that records brings its own
 export function useSurfaceDictation(): SurfaceDictation {
   return { status: 'idle', dictate: () => {}, stopAndSend: () => {} }
 }

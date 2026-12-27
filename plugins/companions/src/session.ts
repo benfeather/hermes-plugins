@@ -1,4 +1,3 @@
-// The gateway's session calls, with their answers read into the page's own terms.
 import type { GatewayEvent, host } from '@hermes/plugin-sdk'
 
 import type { CurrentSessions } from './current-sessions.ts'
@@ -52,7 +51,7 @@ function idOf(session: Row, key: string): string {
   return id
 }
 
-// A reply in hand is not among the messages. The rest of it is heard, and its end brings all of it
+// A reply in hand is not among the messages.
 function viewOf(resumed: Row): ConversationView {
   // The server built into the Webapp, which stands in for a gateway that is down, projects `messages`
   const entries = parseTranscript(resumed['display_messages'] ?? resumed['messages'])
@@ -99,7 +98,6 @@ export function createProfileSession(
       liveId = idOf(resumed, 'session_id')
       return view
     } catch (error) {
-      // The user deleted it in the normal chat
       if (isNotFound(error)) return emptyView
       throw error
     }

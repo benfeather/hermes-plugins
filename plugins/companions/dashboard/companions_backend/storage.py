@@ -27,8 +27,6 @@ def _open() -> sqlite3.Connection:
 
 
 def _migrate(db: sqlite3.Connection, migrations: Path) -> None:
-    """Run each migration the database has not had, in the order of their file names. They are
-    recorded by name, not as one version, so one that lands late with a lower number still runs."""
     _ = db.execute(
         "CREATE TABLE IF NOT EXISTS applied_migration (name TEXT PRIMARY KEY) STRICT"
     )

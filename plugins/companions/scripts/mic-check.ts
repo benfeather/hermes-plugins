@@ -28,7 +28,6 @@ const all = (selector: string): readonly HTMLElement[] => [
 const micCheck = {
   log: (): readonly string[] => log,
   state: (): string | undefined => all('.companions')[0]?.dataset['state'],
-  // The transcript's entries, each as who said it and what
   entries: (): readonly string[] =>
     all('.companions-transcript li').map(
       (entry) => `${entry.dataset['role']}: ${entry.textContent}`,

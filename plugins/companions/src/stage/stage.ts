@@ -42,7 +42,6 @@ export interface Stage {
 /** Creates a stage that fills an element. */
 export type CreateStage = (container: HTMLElement, loadFile: LoadFile) => Stage
 
-// A slow frame moves the avatar on by no more than this, or its hair would fly
 const LONGEST_STEP = 0.05
 
 function createRenderer(container: HTMLElement): WebGPURenderer {
@@ -94,7 +93,6 @@ export function createStage(container: HTMLElement, loadFile: LoadFile): Stage {
   let shown: Avatar | undefined
   let state: State = 'idle'
   const followed: { heard?: () => Spectrum | undefined; emotion?: () => Emotion | undefined } = {}
-  // Counts the calls that supersede a load in hand
   let turn = 0
 
   const observer = keepFilled(container, renderer, orbit)

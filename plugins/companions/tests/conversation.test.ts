@@ -15,7 +15,6 @@ interface Talk extends Conversation {
   readonly voice: FakeVoice
   readonly sessions: CurrentSessions
   readonly states: readonly State[]
-  /** What the transcript reads, one line an entry. */
   readonly lines: () => readonly string[]
   readonly close: () => void
 }
@@ -43,7 +42,6 @@ function talk(
   return { ...conversation, gateway, voice, sessions, states, lines, close }
 }
 
-// A page opened on what an earlier one left behind
 async function reopened({ gateway, sessions }: Talk, profile = 'coder'): Promise<Talk> {
   const again = talk(profile, gateway, sessions)
   await settled()

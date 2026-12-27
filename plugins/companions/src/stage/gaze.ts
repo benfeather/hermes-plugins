@@ -12,12 +12,9 @@ export interface Gaze {
   readonly aimEyes: () => void
 }
 
-// Share of the way to the watcher that the head turns, and the most it turns, in radians
 const HEAD_SHARE = 0.4
 const MOST_TURN = 0.35
-// Share of the head's turn that the neck makes
 const NECK_SHARE = 0.4
-// How fast the gaze catches up with a watcher who moves, a second
 const FOLLOW = 5
 
 /**
@@ -49,7 +46,6 @@ export function createGaze(
     },
     aimEyes: () => {
       if (!lookAt || !aim) return
-      // The eyes turn from where the head is now, not where the last frame drew it
       humanoid.getRawBoneNode('head')?.updateWorldMatrix(true, false)
       lookAt.lookAt(aim)
     },

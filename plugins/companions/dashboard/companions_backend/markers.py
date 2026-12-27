@@ -19,7 +19,6 @@ _MARKER = re.compile(
 
 
 def _space_left(before: str, space: str) -> str:
-    """What is left of the space after a marker, so that no gap or empty line is left in its place."""
     if before == "":
         return ""
     if before.endswith("\n"):

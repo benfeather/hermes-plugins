@@ -3,7 +3,6 @@ import { expect, it } from 'vitest'
 import { readMarkers } from '../src/speech/markers.ts'
 import cases from './fixtures/markers.json' with { type: 'json' }
 
-// The words each marker of a complete text stands before
 function marked(raw: string): readonly (readonly [name: string | undefined, before: string])[] {
   const { text, marks } = readMarkers(raw, true)
   return marks.map(({ at, emotion, gesture }) => [emotion ?? gesture, text.slice(at)])

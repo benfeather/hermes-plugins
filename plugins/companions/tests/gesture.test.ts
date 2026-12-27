@@ -14,7 +14,6 @@ import { madeUpBody } from './support/made-up-body.ts'
 import { bowWithSmile } from './support/made-up-clip.ts'
 
 const FRAME = 1 / 60
-// The most the head may turn in a frame, in radians. A cut from the bow to the idle pose is a whole one.
 const MOST_TURN = 0.1
 const CLIPS = path.join(import.meta.dirname, '../dashboard/defaults/clips')
 const files = new Map<string, ArrayBuffer>()
@@ -47,7 +46,6 @@ async function standing(): Promise<Standing> {
   const load = clipLoader(vrm, createLoader(), (name) => Promise.resolve(files.get(name)!))
   const [idle, talking] = await Promise.all([load('idle'), load('talking')])
   const player = createClipPlayer(scene, { idle, listening: idle, thinking: idle, talking })
-  // Out of the rest pose, as an avatar on the stage is
   player.update(FRAME)
   return {
     player,
@@ -58,7 +56,6 @@ async function standing(): Promise<Standing> {
   }
 }
 
-// The bow ends far from the idle pose, so its way back is all fade
 it.each(['yes', 'bow'])('plays %s once, and is back on its clip without a jump', async (name) => {
   const [body, still] = await Promise.all([standing(), standing()])
   const gesture = await body.load(name)
@@ -75,7 +72,6 @@ it.each(['yes', 'bow'])('plays %s once, and is back on its clip without a jump',
   }
   const over = Math.ceil((gesture.duration + 0.1) / FRAME)
   expect(Math.max(...apart.slice(0, over))).toBeGreaterThan(0.15)
-  // Afterwards it is where it would be without the gesture, and it got there in small turns
   expect(Math.max(...apart.slice(over))).toBeLessThan(1e-3)
   expect(Math.max(...turns)).toBeLessThan(MOST_TURN)
 })
@@ -122,6 +118,5 @@ it('moves the bones of a clip and leaves its face out', async () => {
     expect(body.smile.weight).toBe(0.4)
   }
   expect(most).toBeGreaterThan(0.3)
-  // A bone the gesture does not move stays with the state's clip, not in its rest pose
   expect(Math.abs(body.hips() - height)).toBeLessThan(0.05)
 })

@@ -4,7 +4,6 @@ import { expect, it, vi } from 'vitest'
 import type { State } from '../src/companion.ts'
 import { createClipPlayer, loadClips } from '../src/stage/clip-player.ts'
 
-// A one-second clip that raises its object from a height to one metre above it
 function rising(from: number): AnimationClip {
   return new AnimationClip(`from ${from}`, 1, [
     new NumberKeyframeTrack('.position[y]', [0, 1], [from, from + 1]),

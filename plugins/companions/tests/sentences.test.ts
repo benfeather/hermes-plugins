@@ -4,7 +4,6 @@ import { readMarkers } from '../src/speech/markers.ts'
 import { createSentenceReader } from '../src/speech/sentences.ts'
 import type { Sentence, SentenceReader } from '../src/speech/sentences.ts'
 
-// What is said of a reply that arrives in pieces of some size, in order
 function sentencesOf(reply: string, size = 3): readonly Sentence[] {
   const reader = createSentenceReader()
   const sentences: Sentence[] = []
@@ -132,7 +131,6 @@ it('cuts a sentence without an end at a pause, the first one sooner', () => {
   expect(said(words).join(' ')).toBe(words.trim())
 })
 
-// Each sentence with its emotion, however the reply is cut as it arrives
 function felt(reply: string): readonly (readonly [text: string, emotion: string | undefined])[] {
   const [whole, ...pieces] = [reply.length, 1, 3, 7].map((size) =>
     sentencesOf(reply, size).map(({ text, emotion }) => [text, emotion] as const),
@@ -184,7 +182,6 @@ it('holds the emotion through every piece of a sentence that is cut for its leng
   })
 })
 
-// Each sentence with its gestures, however the reply is cut as it arrives
 function gestured(reply: string): readonly (readonly [text: string, gestures: string])[] {
   const [whole, ...pieces] = [reply.length, 1, 3, 7].map((size) =>
     sentencesOf(reply, size).map(({ text, gestures }) => [text, gestures.join(' ')] as const),

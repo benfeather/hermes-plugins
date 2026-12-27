@@ -11,11 +11,9 @@ import { madeUpMixamo, SECONDS } from './support/made-up-mixamo.ts'
 interface Posed {
   readonly place: (bone: VRMHumanBoneName) => Vector3
   readonly facing: () => Vector3
-  /** Which way one bone lies from another. */
   readonly way: (from: VRMHumanBoneName, to: VRMHumanBoneName) => Vector3
 }
 
-// A body in the pose that a file's clip gives it at a time
 async function posed(version: '0' | '1', file: Uint8Array, time: number): Promise<Posed> {
   const { vrm, place, facing } = standingBody(version)
   for (const [bone, { node }] of Object.entries(vrm.humanoid.normalizedHumanBones)) node.name = bone
@@ -33,7 +31,6 @@ async function posed(version: '0' | '1', file: Uint8Array, time: number): Promis
   }
 }
 
-// How far a place or a direction is from where it should be
 function gap(actual: Vector3, expected: readonly [number, number, number]): number {
   return actual.distanceTo(new Vector3(...expected))
 }
@@ -54,7 +51,6 @@ it.each(versions)(
   'turns the hips and the limbs of a VRM %s body as the rig does',
   async (version) => {
     const { facing, way } = await posed(version, fbx, SECONDS / 2)
-    // Turned to its own left, the thigh it raises points where it faces
     expect(gap(facing(), [1, 0, 0])).toBeLessThan(NEAR)
     expect(gap(way('leftUpperLeg', 'leftFoot'), [1, 0, 0])).toBeLessThan(NEAR)
     expect(gap(way('rightUpperLeg', 'rightFoot'), [0, -1, 0])).toBeLessThan(NEAR)

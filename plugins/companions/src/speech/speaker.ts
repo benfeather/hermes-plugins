@@ -23,20 +23,17 @@ export interface Speaker {
   readonly followGestures: (listener: GestureListener) => () => void
 }
 
-// Long enough to tell formants 23 Hz apart at 48 kHz
 const WINDOW = 2048
 
 interface Graph {
   readonly context: AudioContext
   readonly analyser: AnalyserNode
-  /** Holds back what is analysed for as long as the device takes to sound it. */
   readonly delay: DelayNode
 }
 
 function createGraph(): Graph {
   const context = new AudioContext()
   const delay = context.createDelay()
-  // The lip sync does its own smoothing
   const analyser = new AnalyserNode(context, { fftSize: WINDOW, smoothingTimeConstant: 0 })
   delay.connect(analyser)
   return { context, analyser, delay }

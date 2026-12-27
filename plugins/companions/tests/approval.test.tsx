@@ -41,7 +41,6 @@ function ask(gateway: FakeGateway, id: string, request: Payload = {}): void {
   })
 }
 
-// A turn that calls the terminal and waits for the user's approval of it
 async function asked(request: Payload = {}): Promise<Asked> {
   const gateway = fakeGateway()
   const output = fakeVoice()

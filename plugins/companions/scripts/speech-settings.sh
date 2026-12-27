@@ -6,7 +6,6 @@ hermes=$(docker compose -f "$(dirname "${BASH_SOURCE[0]}")/../../../dev-stack/co
 page() { agent-browser eval "JSON.stringify($1)" | jq --raw-output fromjson; }
 is() { if [[ $1 == "$2" ]]; then echo true; else echo "false: $1, not $2"; fi; }
 
-# Leaves both profiles with Hermes' configured voice, and without spoken-style replies
 forget_speech_settings() {
   agent-browser eval "Promise.all(['default', 'coder'].flatMap((profile) => [
       ['voice', {provider: 'edge', voice: null}], ['spoken-style', {on: false}],

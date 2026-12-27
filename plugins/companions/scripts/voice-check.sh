@@ -20,7 +20,6 @@ higher() {
   jq --null-input --argjson one "$1" --argjson other "$2" \
     '$one != null and $other != null and $one > 1.15 * $other'
 }
-# Sets `pitch` to that of the first sound since `voiceCheck.reset()`
 hear() {
   check "$1 is heard" "$(holds 'voiceCheck.heard()')"
   pitch=$(page 'voiceCheck.pitch()')
@@ -31,7 +30,6 @@ preview() {
   hear "$1"
   check 'and hands the agent nothing' "$(is "$(page 'voiceCheck.handed()')" 0)"
 }
-# A new conversation cuts off what the last one still says
 talk() {
   button 'New conversation'
   agent-browser eval 'voiceCheck.reset()' >/dev/null

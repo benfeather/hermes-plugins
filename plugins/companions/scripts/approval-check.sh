@@ -15,13 +15,11 @@ text_box="document.querySelector('.companions-text-box textarea')"
 state_is() { echo "document.querySelector('.companions').dataset.state === '$1'"; }
 waiting="document.querySelector('.companions-text-box [role=status]').textContent ===
   'The agent is waiting for your answer'"
-# The reply's text is whole, all six of its sentences. The voice needs far longer to say them
 replied="document.querySelector('.companions-transcript li:last-child')
   ?.textContent.match(/slow reply/g)?.length === 6"
 # What the last tool call gave back, as Hermes stored it for the model
 result() { agent-browser eval "chatCheck.results('default').then((all) => all.at(-1) ?? '')"; }
 
-# Sends a message whose turn needs approval, and stops the script when nothing asks for it
 ask() {
   send_message "$1"
   local asked

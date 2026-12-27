@@ -33,7 +33,6 @@ export interface Avatar {
   readonly dispose: () => void
 }
 
-// Hair starts across the face and falls into place over about this long
 const SETTLE_SECONDS = 3
 const SETTLE_STEP = 1 / 60
 
@@ -71,7 +70,6 @@ export async function loadAvatar(companion: Companion, loadFile: LoadFile): Prom
     vitals.update(delta, watcher, speaking?.heard)
   }
   for (let time = 0; time < SETTLE_SECONDS; time += SETTLE_STEP) update(SETTLE_STEP)
-  // Counts the gestures asked for
   let turn = 0
   return {
     object: vrm.scene,

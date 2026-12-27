@@ -20,7 +20,6 @@ const pageRules: readonly StyleRule[] = [
   ],
 ]
 
-// What floats over the stage. The layer lets the pointer through to it, and each control takes it back
 const chatRules: readonly StyleRule[] = [
   [
     '.companions-chat',
@@ -61,7 +60,6 @@ const chatRules: readonly StyleRule[] = [
   ['.companions-mic[data-status=recording] button', 'color:inherit'],
   ['.companions-text-box:focus-within', `border-color:${theme.brandText}`],
   [
-    // Laid out from the end, so it opens on the latest entry and stays with it as a reply grows
     '.companions-transcript',
     'grid-area:side;width:20rem;overflow-y:auto;display:flex;flex-direction:column-reverse;' +
       `padding:.75rem;font-size:${theme.bodySize}`,
@@ -82,7 +80,6 @@ const chatRules: readonly StyleRule[] = [
   ['.companions-nothing-said', `margin:auto;color:${theme.tertiaryText}`],
 ]
 
-// The dots take their room whether or not they show, so the text never moves as they come and go
 const thinkingRules: readonly StyleRule[] = [
   [
     '.companions-thinking',
@@ -93,7 +90,6 @@ const thinkingRules: readonly StyleRule[] = [
     '.companions-thinking-dots i',
     `width:.375rem;height:.375rem;border-radius:50%;background:${theme.brandText}`,
   ],
-  // Read out, and not drawn
   [
     '.companions-unseen',
     'position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)',
@@ -106,7 +102,6 @@ const thinkingMotionRules: readonly StyleRule[] = [
   ['.companions-thinking-dots i:nth-child(3)', 'animation-delay:.4s'],
 ]
 
-// Its steps are no selectors to scope under the root
 const thinkingKeyframes =
   '@keyframes companions-thinking{0%,60%,100%{opacity:.35;transform:none}30%{opacity:1;transform:translateY(-.25rem)}}'
 

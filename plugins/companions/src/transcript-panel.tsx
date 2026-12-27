@@ -25,7 +25,6 @@ function EntryBody({ entry }: { readonly entry: Entry }): ReactNode {
   return <Markdown>{entry.text}</Markdown>
 }
 
-// An entry's Markdown is parsed again only when its own text changes, not at each piece of a reply
 const EntryItem = memo(function EntryItem({ entry }: { readonly entry: Entry }): ReactNode {
   return (
     <li data-role={entry.role}>
@@ -54,7 +53,7 @@ export function TranscriptPanel({ entries }: { readonly entries: readonly Entry[
       ) : (
         <ol>
           {entries.map((entry, index) => (
-            // oxlint-disable-next-line react/no-array-index-key -- entries are only ever added at the end
+            // oxlint-disable-next-line react/no-array-index-key -- an entry has no ID, and its item holds no state for a wrong key to carry over
             <EntryItem key={index} entry={entry} />
           ))}
         </ol>

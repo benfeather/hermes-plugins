@@ -30,18 +30,14 @@ const faceNow = (): Weights => {
   const all = influences()
   return Object.fromEntries(Object.entries(SHAPES).map(([name, index]) => [name, all[index] ?? 0]))
 }
-// The emotion the face shows, or `neutral`. Two at once are both named
 const shownIn = (weights: Weights): string => {
   const shown = Object.keys(weights).filter((name) => (weights[name] ?? 0) > 0.3)
   return shown.length === 0 ? 'neutral' : shown.join('+')
 }
 
-// How the default avatar holds itself, in radians. Between frames its bones hold the clips' pose alone,
-// without what the vitals add. For turns this small, twice a quaternion's x and y are its pitch and yaw.
 interface Posture {
   readonly pitch: number
   readonly yaw: number
-  /** How far the chest leans. Only fades between clips move it much. */
   readonly lean: number
 }
 const bone = (name: string): Quaternion => {
@@ -57,7 +53,6 @@ const rangeOf = (values: readonly number[]): number => Math.max(...values) - Mat
 
 const textOf = (selector: string): string => document.querySelector(selector)?.textContent ?? ''
 
-// Each sentence that was heard, with the face at its end, when the emotion before it has gone
 const sentences: { line: string; face: Weights }[] = []
 const postures = new Map<string, Posture[]>()
 const leaks = new Set<string>()
@@ -102,8 +97,6 @@ const markerCheck = {
   faces: () => sentences.map(({ line, face }) => [line, shownIn(face)]),
   weights: () => sentences,
   now: () => shownIn(faceNow()),
-  // How the avatar moved during each sentence: how far its head went up and down and from side to side,
-  // how far its chest leaned for most of it, and the most that lean changed in one frame
   moves: () =>
     [...postures].map(([line, held]) => {
       const leans = held.map(({ lean }) => lean)
@@ -115,16 +108,12 @@ const markerCheck = {
         step: Math.max(0, ...leans.slice(1).map((lean, i) => Math.abs(lean - (leans[i] ?? lean)))),
       }
     }),
-  // How often the page fetched the clip of a default gesture
   plays: (clip: string) =>
     performance.getEntriesByType('resource').filter(({ name }) => name.endsWith(`/clips/${clip}`))
       .length,
-  // What was on the page with a marker, or a part of one, in it
   leaks: () => [...leaks],
-  // The reply as it came from the gateway
   pieces: () =>
     [...received].map((message) => /"text": ?"(?<text>[^"]*)"/u.exec(message)?.groups?.['text']),
-  // What the agent said in the current session of a profile, as Hermes stored it
   stored: async (profile: string): Promise<readonly unknown[]> => {
     const current = await getJson(`/api/plugins/companions/current-sessions/${profile}`)
     const id = String(current['session_id'])

@@ -6,7 +6,6 @@ import { createCompanionStore } from '../src/companion-store.ts'
 const details = { name: 'Mio', authors: ['Ann'], licence: { allowRedistribution: false } }
 const configured = { avatar: { path: '/files/1', details }, backdrop: { path: '/files/2' } }
 
-// The backend's routes, which answer with what was asked of them
 function answering(answer: unknown): { readonly rest: Rest; readonly calls: string[] } {
   const calls: string[] = []
   return {

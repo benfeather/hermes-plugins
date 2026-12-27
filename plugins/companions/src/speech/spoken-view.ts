@@ -51,14 +51,12 @@ function lastSentence(text: string): string {
   return [...segmenter.segment(text.trimEnd())].at(-1)?.segment.trim() ?? ''
 }
 
-// The text an event added to, in full, and whether it is complete. Undefined when it added none
 function textAdded(
   before: ConversationView,
   after: ConversationView,
   marks: UnmarkedEvent['marks'],
 ): readonly [written: MarkedText, ended: boolean] | undefined {
   if (after.open) return [{ text: after.reply, marks }, false]
-  // Its end may bring the text as a plugin rewrote it, but what was heard is what streamed
   if (before.open) return [{ text: before.reply, marks }, true]
   // Text that did not stream arrives whole, as an entry of its own
   const added =
@@ -66,7 +64,6 @@ function textAdded(
   return added ? [{ text: after.reply, marks }, true] : undefined
 }
 
-// What the user meets of what is written, said, and being said to the avatar
 function shownOf(
   written: ConversationView,
   speech: Speech,
@@ -118,7 +115,6 @@ export function createSpokenView(
     if (event.type === 'message.start') {
       // The microphone would hear a turn that starts during a recording, such as the normal chat's
       silenced = address === 'recording'
-      // A voice that failed is given another try
       if (speech.failure() !== undefined) speech.stop()
     }
     // The normal chat can interrupt the turn too

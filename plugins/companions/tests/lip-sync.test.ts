@@ -6,7 +6,6 @@ import { silence, vowel } from './support/vowel.ts'
 
 const FRAME = 1 / 60
 
-// The mouth after some seconds of one sound
 function hold(heard: Spectrum | undefined, seconds = 0.5, lipSync = createLipSync()): MouthShape {
   let shape = lipSync(0, heard)
   for (let time = 0; time < seconds; time += FRAME) shape = lipSync(FRAME, heard)

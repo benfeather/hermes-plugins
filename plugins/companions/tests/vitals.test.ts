@@ -12,7 +12,6 @@ const TO_ITS_LEFT = new Vector3(3, 1.4, 0)
 
 const spread = (values: readonly number[]): number => Math.max(...values) - Math.min(...values)
 
-// Measures a body after each frame of some seconds
 function watch<Seen>(body: Body, seconds: number, see: () => Seen, watcher?: Vector3): Seen[] {
   const vitals = createVitals(body.vrm, () => 0.3)
   return Array.from({ length: seconds * 60 }, () => {
@@ -81,7 +80,6 @@ it('opens the mouth with its voice alone, over a clip that moves it too, and sti
   const { vrm } = standingBody('1')
   const vitals = createVitals(vrm, () => 0.3)
   const heard = vowel(130, [730, 1090, 2440])
-  // The widest the mouth and the most shut the eyes get in some seconds of a clip that opens the mouth
   const widest = (sound?: Spectrum): { readonly mouth: number; readonly blink: number } => {
     const seen = Array.from({ length: 600 }, () => {
       vrm.expressionManager!.setValue('oh', 1)

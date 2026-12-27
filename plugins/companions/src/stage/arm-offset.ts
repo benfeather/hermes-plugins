@@ -26,11 +26,8 @@ export interface UpperArm {
 
 const FORWARD = new Vector3(0, 0, 1)
 
-// How close to straight down the bundled idle clip holds an arm, measured shoulder to fingertip
 const HANG = (7 * Math.PI) / 180
-// The gap an arm's bone needs beside the torso, for its own thickness, per metre below the shoulder
 const CLEARANCE = 0.06
-// Past this an arm looks held out. The widest of the ten bodies measured needs 18 degrees.
 const MOST = (30 * Math.PI) / 180
 
 /**
@@ -41,7 +38,6 @@ const MOST = (30 * Math.PI) / 180
  */
 export function armOffset({ shoulder, elbow, reach, profile }: Build): number {
   const needed = profile
-    // Above the middle of the upper arm, the arm is part of the shoulder
     .filter(({ drop }) => drop > elbow / 2 && drop < reach)
     .map(({ drop, halfWidth }) => Math.atan((halfWidth - shoulder) / drop + CLEARANCE))
   return Math.min(Math.max(HANG, ...needed) - HANG, MOST)

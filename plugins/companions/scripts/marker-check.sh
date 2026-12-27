@@ -21,7 +21,6 @@ delete_wave() {
     clips.filter(({gesture}) => gesture === 'wave').map(({id}) =>
       fetch('/api/plugins/companions/clips/default/' + id, {method: 'DELETE'}))))" length >/dev/null
 }
-# The gestures that the system prompt of the current session of `default` lists, once it is stored
 offered() {
   local session prompt=
   session=$(page "fetch('/api/plugins/companions/current-sessions/default').then((r) => r.json())" .session_id |
@@ -89,7 +88,6 @@ send_message 'make gestures'
 check 'the reply with gestures ends once it was heard' "$(over)"
 moves=$(page 'markerCheck.moves()' '[.[] | select(.line | test("^(Let me tell|Yes, the|No, the old|We can all)"))]')
 jq --compact-output '.[]' <<<"$moves"
-# The nod is no larger than what the talking clip does with the head, but it leans the chest further
 check 'the avatar nods on the marked sentence' "$(jq 'length == 4 and .[1].lean > 1.4 * .[0].lean and
   .[1].nod > 3 * .[1].shake' <<<"$moves")"
 check 'and shakes its head on the next' "$(jq '.[2].lean > 1.4 * .[0].lean and

@@ -11,8 +11,6 @@ devtools.addEventListener('observe', (event) => {
 })
 Object.assign(window, { __THREE_DEVTOOLS__: devtools })
 
-// A bone of the default avatar that the clips turn. Between frames it holds the clips' pose alone,
-// without what the vitals add.
 const forearm = (): Object3D => {
   const found = scenes.at(-1)?.getObjectByName('Normalized_J_Bip_L_LowerArm')
   if (found === undefined) throw new Error('The default avatar is not on the stage.')
@@ -33,10 +31,7 @@ const clipCheck = {
     isFollowing = true
     follow()
   },
-  // How far the forearm is from its first pose, in radians
   away: (): number => forearm().quaternion.angleTo(poses[0] ?? forearm().quaternion),
-  // What the forearm did since the start: how far it went from its first pose, in radians, how often,
-  // how far from it it ended, and the most it turned in one frame
   stop: (): Record<string, number> => {
     isFollowing = false
     const first = poses.at(0)

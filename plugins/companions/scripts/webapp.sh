@@ -27,7 +27,6 @@ until_shows() {
   exit 1
 }
 
-# Whether a JavaScript expression comes to hold on the page within its seconds
 holds() {
   local expression=$1 seconds=${2:-20}
   for ((i = 0; i < seconds * 5; i++)); do
@@ -51,10 +50,8 @@ check() {
   fi
 }
 
-# Ends the script, failing if a check did
 finish() { exit "$failed"; }
 
-# Signs in to a fresh browser, and turns the Companions plugin on in it
 open_webapp() {
   agent-browser open "http://localhost:${HERMES_PORT:-19120}" >/dev/null
   agent-browser set viewport 1280 800 >/dev/null

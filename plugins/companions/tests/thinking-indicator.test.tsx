@@ -17,7 +17,6 @@ beforeEach(() => {
   localStorage.clear()
 })
 
-// Both halves of the indicator: what moves, and what a screen reader is told
 const indicator = (): { readonly drawn: boolean; readonly announced: boolean } => ({
   drawn: document.querySelector('.companions-text-box .companions-thinking-dots') !== null,
   announced: screen
@@ -35,7 +34,6 @@ async function sent(): Promise<{ gateway: FakeGateway; output: FakeVoice }> {
   return { gateway, output }
 }
 
-// Streams a sentence and the start of another, and plays the first, so the reply is heard
 async function hearSentence(gateway: FakeGateway, output: FakeVoice): Promise<void> {
   act(() => {
     gateway.say('The first sentence is here. Second')
@@ -72,7 +70,6 @@ it('takes it away once idle, the turn ended', async () => {
   expect(indicator()).toStrictEqual(gone)
 })
 
-// The controls are given the view, since a recording also ends the turn
 it('has none while listening', () => {
   const conversation: Conversation = {
     profile: 'default',

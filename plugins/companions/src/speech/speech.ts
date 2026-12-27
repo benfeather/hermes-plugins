@@ -31,18 +31,14 @@ export interface SpeechParts {
 
 interface Made {
   readonly spoken: string
-  /** Undefined when the sentence had nothing to say. */
   readonly play: Sound | undefined
 }
 
 interface Line extends Sentence {
-  /** Set once the voice was asked for it. */
   made?: Promise<Made>
   ready: boolean
 }
 
-// How many sentences are made at once: one to hear and one to follow it. An interrupted reply wastes
-// no more than these
 const AHEAD = 2
 
 async function make(line: Line, say: SpeechParts['say'], speaker: Speaker): Promise<Made> {
@@ -52,7 +48,6 @@ async function make(line: Line, say: SpeechParts['say'], speaker: Speaker): Prom
   return { spoken, play }
 }
 
-/** The sentences still to be said, the first of which may be sounding. */
 interface Queue extends Pick<Speech, 'sentence' | 'failure' | 'stop'> {
   readonly add: (sentences: readonly Sentence[]) => void
   readonly isEmpty: () => boolean
@@ -67,11 +62,9 @@ function createQueue({ say, speaker, onChange }: SpeechParts): Queue {
     for (const line of lines.slice(0, AHEAD)) {
       if (line.made !== undefined) continue
       line.made = make(line, say, speaker)
-      // It is awaited in its turn, which is when its failure counts
       void Promise.allSettled([line.made])
     }
   }
-  // `lines` is replaced when the speech stops, which leaves the calls in hand nothing to go on with
   const sayNext = async (mine: Line[]): Promise<void> => {
     const line = mine[0]
     const made = await line?.made
@@ -85,7 +78,6 @@ function createQueue({ say, speaker, onChange }: SpeechParts): Queue {
     }
     mine.shift()
     makeAhead()
-    // One that is ready starts at once, with no silence between them
     if (mine[0]?.ready !== true) {
       sentence = undefined
       onChange()
