@@ -5,6 +5,7 @@ from typing import BinaryIO
 from pydantic import BaseModel, Field, ValidationError
 
 from .glb_file import json_chunk
+from .gltf_links import refuse_links
 from .uploads import RefusedFileError
 
 # The versions that the stage's loader reads. It takes a file that names none for 1.0.
@@ -56,9 +57,12 @@ class _Gltf(BaseModel):
 
 
 def check_vrma(file: BinaryIO) -> None:
-    """Raise `RefusedFileError` for a file that is not a VRM animation, or that moves no body."""
+    """Raise `RefusedFileError` for a file that is not a VRM animation, that needs a file outside itself,
+    or that moves no body."""
     try:
-        gltf = _Gltf.model_validate_json(json_chunk(file, NOT_A_CLIP))
+        description = json_chunk(file, NOT_A_CLIP)
+        refuse_links(file, description)
+        gltf = _Gltf.model_validate_json(description)
     except ValidationError as error:
         raise RefusedFileError(
             "This file is damaged: its description is not valid."

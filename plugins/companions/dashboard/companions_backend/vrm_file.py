@@ -6,6 +6,7 @@ from typing import BinaryIO
 from pydantic import BaseModel, Field, ValidationError
 
 from .glb_file import json_chunk
+from .gltf_links import refuse_links
 from .uploads import RefusedFileError
 
 NOT_A_MODEL = "This file is not a VRM: it is not a 3D model at all."
@@ -116,9 +117,12 @@ def _licence(meta: Mapping[str, object] | None) -> dict[str, str | bool]:
 def read_vrm(file: BinaryIO) -> AvatarDetails:
     """What a VRM 0.x or 1.0 file says of its model.
 
-    Raises `RefusedFileError` for any other file, and for a model without a whole humanoid."""
+    Raises `RefusedFileError` for any other file, for one that needs a file outside itself, and
+    for a model without a whole humanoid."""
     try:
-        extensions = _Gltf.model_validate_json(json_chunk(file, NOT_A_MODEL)).extensions
+        description = json_chunk(file, NOT_A_MODEL)
+        refuse_links(file, description)
+        extensions = _Gltf.model_validate_json(description).extensions
     except ValidationError as error:
         raise RefusedFileError(
             "This file is damaged: its description is not valid."
