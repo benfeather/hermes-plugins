@@ -19,10 +19,10 @@ export interface ProfileSession {
   /** Opens the current session, if there is one, and resolves to what was said in it. */
   readonly resume: () => Promise<ConversationView>
   /**
-   * Hands the profile a message, first interrupting its running turn if asked to. It starts and
-   * records a session when none is open, and opens again one that Hermes let go while it was idle.
+   * Hands the profile a message. It starts and records a session when none is open, and opens again one
+   * that Hermes let go while it was idle.
    */
-  readonly deliver: (text: string, interrupting: boolean) => Promise<void>
+  readonly deliver: (text: string) => Promise<void>
   /** Interrupts the running turn. It does nothing in a session that Hermes let go. */
   readonly interrupt: () => Promise<void>
   /** Answers a tool call that waits for the user's permission. */
@@ -119,9 +119,8 @@ export function createProfileSession(
     owns: (event) => liveId !== undefined && event.session_id === liveId,
     isOpen: () => liveId !== undefined,
     resume,
-    deliver: async (text, interrupting) => {
+    deliver: async (text) => {
       try {
-        if (interrupting) await gateway.request('session.interrupt', { session_id: liveId })
         await submit(text)
       } catch (error) {
         if (!isNotFound(error)) throw error

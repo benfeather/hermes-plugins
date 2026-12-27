@@ -321,7 +321,7 @@ export async function turn(
     }
   })
   const late = setTimeout(done, TURN_MS)
-  await session.deliver(text, false)
+  await session.deliver(text)
   await ended
   clearTimeout(late)
   unheard()

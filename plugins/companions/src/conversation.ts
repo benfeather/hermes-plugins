@@ -69,7 +69,7 @@ async function deliver(text: string, session: ProfileSession, view: SpokenView):
     }
   }
   try {
-    await session.deliver(text, false)
+    await session.deliver(text)
     return true
   } catch (error) {
     const written = view.written()

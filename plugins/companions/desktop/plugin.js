@@ -3298,10 +3298,8 @@ function createProfileSession(profile, gateway, sessions) {
     owns: (event) => liveId !== undefined && event.session_id === liveId,
     isOpen: () => liveId !== undefined,
     resume,
-    deliver: async (text, interrupting) => {
+    deliver: async (text) => {
       try {
-        if (interrupting)
-          await gateway.request("session.interrupt", { session_id: liveId });
         await submit(text);
       } catch (error) {
         if (!isNotFound(error))
@@ -3734,7 +3732,7 @@ async function deliver(text, session, view) {
     }
   }
   try {
-    await session.deliver(text, false);
+    await session.deliver(text);
     return true;
   } catch (error) {
     const written = view.written();
