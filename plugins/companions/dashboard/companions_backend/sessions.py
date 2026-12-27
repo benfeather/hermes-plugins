@@ -2,12 +2,12 @@
 
 from typing import cast
 
-from .storage import database
+from .storage import database, database_to_read
 
 
 def current_session(profile: str) -> str | None:
     """The stored ID of the profile's current session, or None before its first conversation."""
-    with database() as db:
+    with database_to_read() as db:
         found = db.execute(
             "SELECT session_id FROM current_session WHERE profile = ?", (profile,)
         )
@@ -39,7 +39,7 @@ def record_companion_session(session_id: str) -> None:
 
 def is_companion_session(session_id: str) -> bool:
     """Whether the session's prompt has the companions' section."""
-    with database() as db:
+    with database_to_read() as db:
         found = db.execute(
             "SELECT 1 FROM companion_session WHERE session_id = ?", (session_id,)
         )

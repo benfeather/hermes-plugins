@@ -5,7 +5,7 @@ from collections.abc import Mapping, Sequence
 from hashlib import sha256
 from typing import NamedTuple, cast
 
-from .storage import database
+from .storage import database, database_to_read
 
 
 class Reply(NamedTuple):
@@ -53,7 +53,7 @@ def forget_replies(session_ids: Sequence[str]) -> None:
 
 def kept_replies(session_id: str) -> KeptReplies:
     """All that was kept of a session. It is empty for one that is not a companion's."""
-    with database() as db:
+    with database_to_read() as db:
         found = db.execute(
             "SELECT stored, written FROM kept_reply WHERE session_id = ? ORDER BY position",
             (session_id,),

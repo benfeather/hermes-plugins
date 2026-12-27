@@ -9,6 +9,7 @@ from companions_backend.markers import without_markers
 from companions_backend.prompt_section import companion_section
 from companions_backend.reply_hooks import call_model, strip_final_reply
 from companions_backend.routes import CurrentSession, write_current_session
+from companions_backend.storage import database
 from hermes_modules import hermes_homes
 
 FIXTURES = Path(__file__).parent / "fixtures"
@@ -103,6 +104,13 @@ class ReplyHooksTest(unittest.TestCase):
                 called(response, session)
                 with self.subTest(shape=shape.__name__, session=session):
                     self.assertEqual(said(holder, field), expected)
+
+    def test_a_normal_chat_does_not_wait_for_another_process_that_writes(self) -> None:
+        response, holder, field = chat_response()
+        with database():
+            called(response, "normal")
+            self.assertIsNone(strip_final_reply(MARKED, "normal"))
+        self.assertEqual(said(holder, field), MARKED)
 
     def test_a_response_without_a_tool_call_is_left_to_the_final_reply(self) -> None:
         message = SimpleNamespace(content=MARKED, tool_calls=None)

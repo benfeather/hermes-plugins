@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import BinaryIO, Literal, cast
 from uuid import uuid4
 
-from .storage import database, delete_files, files_folder
+from .storage import database, database_to_read, delete_files, files_folder
 
 Kind = Literal["avatar", "backdrop"]
 
@@ -35,7 +35,7 @@ def _forget(db: sqlite3.Connection, profile: str, kind: Kind) -> list[Path]:
 
 def files_of(profile: str) -> dict[str, CompanionFile]:
     """The files of the profile's companion, by kind. A kind that is absent has its default."""
-    with database() as db:
+    with database_to_read() as db:
         rows = cast(
             "list[tuple[str, str, str, str]]",
             db.execute(
@@ -51,7 +51,7 @@ def store_file(
 ) -> None:
     """Keep a copy of the source as the profile's file of that kind, in place of the last one."""
     name = uuid4().hex
-    with database() as db:
+    with database_to_read() as db:
         folder = files_folder(db)
     folder.mkdir(exist_ok=True)
     stored = folder / name
@@ -82,7 +82,7 @@ def remove_file(profile: str, kind: Kind) -> None:
 def stored_file(name: str) -> tuple[Path, str] | None:
     """A stored file's path and media type, or None. Only a recorded name matches, so none leaves the
     folder."""
-    with database() as db:
+    with database_to_read() as db:
         found = db.execute(
             "SELECT media_type FROM companion_file WHERE file = ?", (name,)
         )

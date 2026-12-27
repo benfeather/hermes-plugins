@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import BinaryIO, Literal, cast
 from uuid import uuid4
 
-from .storage import database, delete_files, files_folder
+from .storage import database, database_to_read, delete_files, files_folder
 
 State = Literal["idle", "listening", "thinking", "talking"]
 
@@ -64,7 +64,7 @@ def _refuse_taken(db: sqlite3.Connection, profile: str, clip: Clip) -> None:
 
 def clips_of(profile: str) -> list[Clip]:
     """The clips of the profile's companion. A state that none of them has plays its default."""
-    with database() as db:
+    with database_to_read() as db:
         rows = cast(
             "list[tuple[str, State | None, str | None]]",
             db.execute(
@@ -81,7 +81,7 @@ def store_clip(
     """Keep a copy of the source as a clip of the profile's, in place of its state's last one. Raises
     `TakenError` when another gesture has its name."""
     clip = Clip(uuid4().hex, state, gesture)
-    with database() as db:
+    with database_to_read() as db:
         folder = files_folder(db)
     folder.mkdir(exist_ok=True)
     stored = folder / clip.file
@@ -129,6 +129,6 @@ def remove_clip(profile: str, file: str) -> None:
 
 def stored_clip(file: str) -> Path | None:
     """A stored clip's path, or None. Only a recorded name matches, so none leaves the folder."""
-    with database() as db:
+    with database_to_read() as db:
         found = db.execute("SELECT 1 FROM clip WHERE file = ?", (file,))
         return None if found.fetchone() is None else files_folder(db) / file

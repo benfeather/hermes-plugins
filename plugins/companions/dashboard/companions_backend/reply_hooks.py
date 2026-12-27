@@ -119,9 +119,10 @@ def call_model(
     next_call: Callable[[Mapping[str, object]], object],
     session_id: str,
 ) -> object:
-    """Call the model with the markers of its earlier replies, and take them out of what it says beside
-    its tool calls."""
+    """Call the model with the markers of a companion's earlier replies, and take them out of what it
+    says beside its tool calls. Any other session's call passes through as it is."""
+    if not is_companion_session(session_id):
+        return next_call(request)
     response = next_call(_with_markers(request, session_id))
-    if is_companion_session(session_id):
-        _keep(session_id, _strip_response(response))
+    _keep(session_id, _strip_response(response))
     return response

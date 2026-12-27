@@ -7,7 +7,7 @@ from .clips import clips_of
 from .markers import EMOTIONS, LONGEST_NAME
 from .sessions import record_companion_session
 from .speech_settings import wants_spoken_style
-from .storage import database
+from .storage import database, database_to_read
 
 type Part = Callable[[str], str | None]
 """Gives a profile's companion one paragraph of its section, or None when it has none to add."""
@@ -71,7 +71,7 @@ def section_text(profile: str, parts: Sequence[Part] = PARTS) -> str:
 
 
 def _stored_section(conversation_id: str) -> str | None:
-    with database() as db:
+    with database_to_read() as db:
         found = db.execute(
             "SELECT section FROM conversation_section WHERE conversation_id = ?",
             (conversation_id,),
@@ -81,7 +81,7 @@ def _stored_section(conversation_id: str) -> str | None:
 
 
 def _companion_of(session_id: str) -> str | None:
-    with database() as db:
+    with database_to_read() as db:
         found = db.execute(
             "SELECT profile FROM current_session WHERE session_id = ?", (session_id,)
         )

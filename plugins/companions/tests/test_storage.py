@@ -4,7 +4,7 @@ import unittest
 from pathlib import Path
 from typing import override
 
-from companions_backend.storage import database
+from companions_backend.storage import database, database_to_read
 from hermes_modules import HermesHomes, hermes_homes
 
 
@@ -51,6 +51,22 @@ class StorageTest(unittest.TestCase):
             _ = db.execute("INSERT INTO note VALUES ('half')")
             raise ValueError
         self.assertEqual(self.notes(), [])
+
+    def test_a_read_applies_the_migrations_that_are_left(self) -> None:
+        self.add("0001_create_note", "CREATE TABLE note (text TEXT);")
+        self.assertEqual(self.notes(), [])
+        self.add("0002_add_note", "INSERT INTO note VALUES ('new');")
+        with database_to_read(self.migrations) as db:
+            found = db.execute("SELECT text FROM note").fetchall()
+        self.assertEqual(found, [("new",)])
+
+    def test_a_read_cannot_write(self) -> None:
+        self.add("0001_create_note", "CREATE TABLE note (text TEXT);")
+        with (
+            self.assertRaises(sqlite3.OperationalError),
+            database_to_read(self.migrations) as db,
+        ):
+            _ = db.execute("INSERT INTO note VALUES ('unlocked')")
 
     def test_every_profile_shares_the_one_database(self) -> None:
         self.add("0001_create_note", "CREATE TABLE note (text TEXT);")

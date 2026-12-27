@@ -2,13 +2,13 @@
 
 from typing import cast
 
-from .storage import database
+from .storage import database, database_to_read
 
 
 def chosen_voice(profile: str, provider: str) -> str | None:
     """The voice picked for the profile at that TTS provider, or None for the configured one. Each
     provider has its own, since none knows another's voices."""
-    with database() as db:
+    with database_to_read() as db:
         found = db.execute(
             "SELECT voice FROM companion_voice WHERE profile = ? AND provider = ?",
             (profile, provider),
@@ -34,7 +34,7 @@ def choose_voice(profile: str, provider: str, voice: str | None) -> None:
 
 def wants_spoken_style(profile: str) -> bool:
     """Whether the profile's companion is asked for spoken-style replies. It is not by default."""
-    with database() as db:
+    with database_to_read() as db:
         found = db.execute("SELECT 1 FROM spoken_style WHERE profile = ?", (profile,))
         return found.fetchone() is not None
 
