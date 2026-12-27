@@ -3,11 +3,12 @@
 # dev stack, and checks that the avatar's face shows each one on its sentence. It plays another with
 # gesture markers, and checks that the avatar nods on the one sentence and shakes its head on the next.
 # No marker may be in the subtitle, the transcript or the stored session, nor in the text before a tool
-# call. It also adds a gesture `wave` to the `default` profile, in place of one it has, checks that the
-# next conversation's system prompt lists it, and deletes it. Run it with
-# AGENT_BROWSER_HEADED=1 to watch and hear it. It gives the stack that COMPOSE_PROJECT_NAME names the
-# model of slow-model.sh while it runs, and the mock one after. It needs `agent-browser`, `bun`, `docker`
-# and `jq`, and finds the stack through HERMES_PORT.
+# call, while each request to the model has its earlier replies with theirs, the same ones each time. A
+# chat outside the page keeps and sends the markers as they were written. It also adds a gesture `wave`
+# to the `default` profile, in place of one it has, checks that the next conversation's system prompt
+# lists it, and deletes it. Run it with AGENT_BROWSER_HEADED=1 to watch and hear it. It gives the stack
+# that COMPOSE_PROJECT_NAME names the model of slow-model.sh while it runs, and the mock one after. It
+# needs `agent-browser`, `bun`, `docker` and `jq`, and finds the stack through HERMES_PORT.
 set -euo pipefail
 
 here=$(cd "$(dirname "$0")" && pwd)
@@ -33,6 +34,13 @@ offered() {
   done
   grep --only-matching '\[gesture:[a-z0-9-]*\]' <<<"$prompt" | sort --unique | tr '\n' ' '
 }
+# What the assistant said in each request the model had so far, the oldest first
+asked() {
+  docker exec "${COMPOSE_PROJECT_NAME:-hermes-plugins-dev}-slow-model" python3 -c \
+    'import urllib.request as r; print(r.urlopen("http://localhost:8000/asked").read().decode())' | jq --compact-output .asked
+}
+# Whether each request of a list goes on from the one before
+goes_on='. as $all | all(range(1; length); . as $i | $all[$i][:($all[$i - 1] | length)] == $all[$i - 1])'
 over() { holds "document.querySelector('.companions').dataset.state === 'idle' &&
   document.querySelector('.companions-transcript li:last-child')?.dataset.role === 'agent'" 60; }
 
@@ -93,6 +101,31 @@ check "the stored reply has no gesture marker: $stored" \
   "$(jq 'length == 1 and all(.[]; contains("very early") and (contains("[") | not))' <<<"$stored")"
 before=$(offered)
 check "the prompt lists the default gestures: $before" "$([[ $before == '[gesture:nod] [gesture:shake-head] ' ]] && echo true)"
+
+earlier=$(asked | jq length)
+send_message 'show emotions, then use a tool'
+check 'a second reply calls a tool' \
+  "$(holds "document.querySelector('.companions-transcript li[data-role=tool]')" 60)"
+check 'and ends' "$(over)"
+send_message 'hello'
+check 'a third message is answered' "$(holds "document.querySelectorAll(
+  '.companions-transcript li[data-role=agent]').length >= 4" 60)"
+asked=$(asked | jq --compact-output ".[$earlier - 1:]")
+check "the model is sent both replies with their markers: $(jq --compact-output '.[-1] | map(.[:40])' <<<"$asked")" \
+  "$(jq '.[-1] | length == 3 and (.[0] | contains(" [gesture:nod] Yes")) and
+    (.[0] | contains("[gesture:backflip] We can")) and
+    (.[1] | startswith("[face:happy] Oh good") and contains("[face:smug] I knew"))' <<<"$asked")"
+check 'and the same history in every request' "$(jq "length == 4 and ($goes_on)" <<<"$asked")"
+stored=$(page "markerCheck.stored('default')" .)
+check 'the stored session has none of them' \
+  "$(jq 'length >= 3 and all(.[]; tostring | test("\\[(face|gesture):") | not)' <<<"$stored")"
+
+chat() { docker compose --file "$here/../../../dev-stack/compose.yaml" exec -T --user 10000 hermes \
+  hermes chat --quiet "$@" </dev/null >/dev/null 2>&1; }
+chat --query 'show emotions'
+chat --resume latest --query 'hello'
+check 'a chat outside the page is sent its markers as they were stored' \
+  "$(asked | jq '.[-1] | length == 1 and (.[0] | startswith("[face:happy] Oh good"))')"
 
 button 'Companion settings'
 agent-browser wait --fn "document.querySelector('.companions-new-clip input[type=file]')" >/dev/null

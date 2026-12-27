@@ -3,7 +3,8 @@
 calls the `terminal` tool for a message with "use a tool", and with a command that Hermes asks the
 user's approval for in one with "ask me first". It answers one with "use markdown" in Markdown, one
 with "show emotions" with a marker for each emotion and one with "make gestures" with a marker for each
-default gesture, and fails for one with "fail now"."""
+default gesture, and fails for one with "fail now". `GET /asked` gives what the assistant said in each
+request it streamed an answer to, the oldest first."""
 
 import json
 import time
@@ -44,6 +45,9 @@ GESTURES = (
 PIECE = 5
 
 
+asked_with: list[list[object]] = []
+
+
 def chunk(delta: dict[str, object], finish: str | None = None) -> bytes:
     choice = {"index": 0, "delta": delta, "finish_reason": finish}
     body = {"id": "slow", "object": "chat.completion.chunk", "choices": [choice]}
@@ -64,12 +68,16 @@ class Handler(BaseHTTPRequestHandler):
         _ = self.wfile.write(data)
 
     def do_GET(self) -> None:
-        self.send_json(200, {"object": "list", "data": [{"id": "mock-model"}]})
+        if self.path == "/asked":
+            self.send_json(200, {"asked": asked_with})
+        else:
+            self.send_json(200, {"object": "list", "data": [{"id": "mock-model"}]})
 
     def do_POST(self) -> None:
         length = int(self.headers["Content-Length"])
         body = cast("dict[str, object]", json.loads(self.rfile.read(length)))
-        last = cast("list[dict[str, object]]", body["messages"])[-1]
+        messages = cast("list[dict[str, object]]", body["messages"])
+        last = messages[-1]
         asked = json.dumps(last.get("content")) if last.get("role") == "user" else ""
         if "fail now" in asked:
             self.send_json(400, {"error": {"message": "The slow model failed."}})
@@ -78,6 +86,9 @@ class Handler(BaseHTTPRequestHandler):
             choice = {"index": 0, "message": message, "finish_reason": "stop"}
             self.send_json(200, {"object": "chat.completion", "choices": [choice]})
         else:
+            asked_with.append(
+                [one.get("content") for one in messages if one["role"] == "assistant"]
+            )
             asks = ASKED_COMMAND if "ask me first" in asked else None
             command = COMMAND if "use a tool" in asked else asks
             marked = EMOTIONS if "show emotions" in asked else None

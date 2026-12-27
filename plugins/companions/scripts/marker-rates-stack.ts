@@ -11,7 +11,6 @@ import type { GatewayEvent } from '@hermes/plugin-sdk'
 import { createCurrentSessions } from '../src/current-sessions.ts'
 import type { CurrentSessions } from '../src/current-sessions.ts'
 import type { createProfileSession, Gateway } from '../src/session.ts'
-import { readMarkers } from '../src/speech/markers.ts'
 
 /**
  * Reads a parsed JSON value as an object.
@@ -25,8 +24,7 @@ export function record(value: unknown): Readonly<Record<string, unknown>> {
 const OPENROUTER = 'https://openrouter.ai/api/v1'
 const MAX_CALLS = 800
 const TURN_MS = 240_000
-const FACE =
-  /In this conversation you have an animated face\..*?keep using them, though you see none there\./su
+const FACE = /In this conversation you have an animated face\..*?so do not mention them\./su
 
 /** What passed through the relay. */
 export interface Traffic {
@@ -39,14 +37,6 @@ export interface Traffic {
   readonly answered: Map<string, Set<string>>
 }
 
-/** What the relay sends in place of what Hermes wrote. */
-export interface Changes {
-  /** Another wording of the face paragraph. */
-  readonly face?: string
-  /** Whether earlier replies go back with their markers, as the model wrote them. */
-  readonly markedHistory?: boolean
-}
-
 /** The relay to OpenRouter. */
 export interface Relay {
   readonly port: number
@@ -56,35 +46,6 @@ export interface Relay {
   /** Calls OpenRouter's chat completions, and counts the call. */
   readonly complete: (body: string) => Promise<Response>
   readonly close: () => void
-}
-
-// The text of a streamed reply, from the lines OpenRouter sent
-function textOf(stream: string): string {
-  return stream
-    .split('\n')
-    .filter((line) => line.startsWith('data: {'))
-    .map((line) => {
-      const { choices } = record(JSON.parse(line.slice('data: '.length)))
-      const first: unknown = Array.isArray(choices) ? choices[0] : undefined
-      const { content } = record(record(first)['delta'])
-      return typeof content === 'string' ? content : ''
-    })
-    .join('')
-}
-
-// The request with each earlier reply as the model wrote it, found by what stripping leaves of it
-function withMarkers(body: string, written: ReadonlyMap<string, string>): string {
-  const request = record(JSON.parse(body))
-  const { messages } = request
-  if (!Array.isArray(messages)) return body
-  for (const message of messages) {
-    const { role, content } = record(message)
-    const raw = typeof content === 'string' ? written.get(content.trim()) : undefined
-    if (role === 'assistant' && raw !== undefined && typeof message === 'object') {
-      Object.assign(message ?? {}, { content: raw })
-    }
-  }
-  return JSON.stringify(request)
 }
 
 async function bodyOf(request: IncomingMessage): Promise<string> {
@@ -104,25 +65,18 @@ function noteRequest(traffic: Traffic, body: string): Set<string> {
 }
 
 // Passes OpenRouter's answer on, and notes who OpenRouter says gave it
-async function answer(
-  response: Response,
-  to: ServerResponse,
-  models?: Set<string>,
-): Promise<string> {
+async function answer(response: Response, to: ServerResponse, models?: Set<string>): Promise<void> {
   to.writeHead(response.status, {
     'content-type': response.headers.get('content-type') ?? 'application/json',
   })
   const decoder = new TextDecoder()
-  let all = ''
   for await (const chunk of response.body ?? []) {
     const text = decoder.decode(chunk, { stream: true })
-    all += text
     const model = /"model":"(?<id>[^"]+)"/u.exec(text)?.groups?.['id']
     if (model !== undefined) models?.add(model)
     to.write(chunk)
   }
   to.end()
-  return all
 }
 
 // On the loopback address, at a port of the system's choice
@@ -138,10 +92,10 @@ async function listen(server: Server): Promise<number> {
 /**
  * Starts the relay.
  * @param key - The OpenRouter key.
- * @param changes - What the model is sent in place of what Hermes wrote.
+ * @param face - What the model is sent in place of the section's paragraph on the face.
  * @returns The relay, listening on the loopback address, which Docker Desktop's containers reach.
  */
-export async function startRelay(key: string, changes: Changes): Promise<Relay> {
+export async function startRelay(key: string, face?: string): Promise<Relay> {
   const traffic: Traffic = {
     calls: 0,
     withFace: 0,
@@ -149,13 +103,8 @@ export async function startRelay(key: string, changes: Changes): Promise<Relay> 
     answered: new Map(),
   }
   const path = `/${randomUUID()}/v1`
-  const written = new Map<string, string>()
-  const changed = (sent: string): string => {
-    const { face, markedHistory } = changes
-    const reworded =
-      face === undefined ? sent : sent.replace(FACE, JSON.stringify(face).slice(1, -1))
-    return markedHistory === true ? withMarkers(reworded, written) : reworded
-  }
+  const changed = (sent: string): string =>
+    face === undefined ? sent : sent.replace(FACE, JSON.stringify(face).slice(1, -1))
   const headers = { authorization: `Bearer ${key}`, 'content-type': 'application/json' }
   const complete = (body: string): Promise<Response> => {
     traffic.calls += 1
@@ -165,8 +114,7 @@ export async function startRelay(key: string, changes: Changes): Promise<Relay> 
   const chat = async (sent: string, response: ServerResponse): Promise<void> => {
     const models = noteRequest(traffic, sent)
     const upstream = await complete(changed(sent))
-    const raw = textOf(await answer(upstream, response, models))
-    written.set(readMarkers(raw, true).text.trim(), raw)
+    await answer(upstream, response, models)
   }
   const relay = async (request: IncomingMessage, response: ServerResponse): Promise<void> => {
     const route = request.url?.startsWith(path) === true ? request.url.slice(path.length) : ''

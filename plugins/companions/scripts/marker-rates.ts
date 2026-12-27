@@ -9,9 +9,8 @@
 //   OPENROUTER_API_KEY=... bun plugins/companions/scripts/marker-rates.ts
 //
 // `--model <id>` (repeatable) measures other models, and `--turns <n>` (repeatable) other lengths of
-// conversation. Two options change what the model is sent, to try
-// a remedy: `--face <file>` sends the text of that file in place of the prompt section's paragraph on
-// the face, and `--marked-history` sends earlier replies with the markers Hermes stripped from them.
+// conversation. `--face <file>` tries another wording: it sends the text of that file in place of the
+// prompt section's paragraph on the face.
 // Raw replies go to a new temporary folder.
 // fallow-ignore-file complexity -- scripts have no tests, so its CRAP score assumes no coverage; the gate's lint bounds complexity
 /* oxlint-disable eslint/no-await-in-loop -- one turn at a time, as a user would talk */
@@ -300,18 +299,14 @@ async function main(): Promise<void> {
       model: { type: 'string', multiple: true },
       turns: { type: 'string', multiple: true },
       face: { type: 'string' },
-      'marked-history': { type: 'boolean' },
     },
   })
   // oxlint-disable-next-line node/no-process-env -- the script takes the key and the stack from there
   const environment = process.env
   const key = environment['OPENROUTER_API_KEY']
   if (key === undefined || key === '') throw new Error('Set OPENROUTER_API_KEY.')
-  const markedHistory = values['marked-history'] === true
-  const relay = await startRelay(key.trim(), {
-    markedHistory,
-    ...(values.face === undefined ? {} : { face: readFileSync(values.face, 'utf-8').trim() }),
-  })
+  const face = values.face === undefined ? undefined : readFileSync(values.face, 'utf-8').trim()
+  const relay = await startRelay(key.trim(), face)
   const stack = await openStack(
     environment['COMPOSE_PROJECT_NAME'] ?? 'hermes-plugins-dev',
     environment['HERMES_PORT'] ?? '19120',
@@ -324,7 +319,7 @@ async function main(): Promise<void> {
     const { calls, chats, withFace, answered } = relay.traffic
     process.stdout.write(
       [
-        `${new Date().toISOString().slice(0, 10)}, judge ${JUDGE}, face paragraph: ${values.face ?? 'the section’s own'}, history: ${markedHistory ? 'with markers' : 'as stored'}`,
+        `${new Date().toISOString().slice(0, 10)}, judge ${JUDGE}, face paragraph: ${values.face ?? 'the section’s own'}`,
         table(columns),
         `model calls: ${calls}; Hermes’ calls with the face paragraph: ${withFace}/${chats}`,
         ...[...answered].map(([asked, by]) => `${asked} was answered by ${[...by].join(', ')}`),

@@ -24,8 +24,7 @@ FACE = (
     f"put one of these markers at its start: {', '.join(f'[face:{name}]' for name in EMOTIONS)}. For "
     'example: "[face:happy] The build is green again!" A sentence without a marker has a neutral '
     "face. Mark the sentences that carry a feeling, not every one, and write a marker exactly as it "
-    "is here. The user never sees or hears the markers, so do not mention them. They are also taken "
-    "out of your earlier replies: keep using them, though you see none there."
+    "is here. The user never sees or hears the markers, so do not mention them."
 )
 
 
@@ -46,8 +45,7 @@ def gesture_text(names: Iterable[str]) -> str | None:
         f'"[gesture:{offered[0]}] That is what I think too." A sentence can have a gesture and an '
         "emotion, one marker after the other, but only one gesture. Stay calm: make a gesture now and "
         "then, where a person would, and not in every sentence. The user never sees or hears these "
-        "markers either, so do not mention them. They too are taken out of your earlier replies: keep "
-        "using them, though you see none there."
+        "markers either, so do not mention them."
     )
 
 

@@ -7,7 +7,7 @@ from typing import cast, override
 
 from companions_backend.markers import without_markers
 from companions_backend.prompt_section import companion_section
-from companions_backend.reply_hooks import strip_beside_tool_calls, strip_final_reply
+from companions_backend.reply_hooks import call_model, strip_final_reply
 from companions_backend.routes import CurrentSession, write_current_session
 from hermes_modules import hermes_homes
 
@@ -46,7 +46,7 @@ def called(response: object, session_id: str) -> None:
     def answer(_: Mapping[str, object]) -> object:
         return response
 
-    assert strip_beside_tool_calls({}, answer, session_id) is response
+    assert call_model({}, answer, session_id) is response
 
 
 class WithoutMarkersTest(unittest.TestCase):

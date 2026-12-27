@@ -1,5 +1,6 @@
 """The companions' part in Hermes' own process: what they add to their sessions' system prompts, and
-take out of their replies. The page's backend and the page load from dashboard/ and desktop/."""
+how their replies are stored without markers and sent to the model with them. The page's backend and
+the page load from dashboard/ and desktop/."""
 
 from collections.abc import Callable, Mapping
 from typing import Protocol
@@ -45,19 +46,19 @@ def _strip_final_reply(response_text: str, session_id: str) -> str | None:
     return strip_final_reply(response_text, session_id)
 
 
-def _strip_beside_tool_calls(
+def _call_model(
     request: Mapping[str, object],
     next_call: Callable[[Mapping[str, object]], object],
     session_id: str,
 ) -> object:
-    from .dashboard.companions_backend.reply_hooks import strip_beside_tool_calls
+    from .dashboard.companions_backend.reply_hooks import call_model
 
-    return strip_beside_tool_calls(request, next_call, session_id)
+    return call_model(request, next_call, session_id)
 
 
 def register(ctx: PluginContext) -> None:
-    """Add the companions' section to the system prompts of the sessions their page creates, and take
-    the markers it asks for out of their stored replies."""
+    """Add the companions' section to the system prompts of the sessions their page creates, take the
+    markers it asks for out of their stored replies, and send them back to the model."""
     _ = ctx.register_system_prompt_section("companions", _companion_section)
     _ = ctx.register_hook("transform_llm_output", _strip_final_reply)
-    _ = ctx.register_middleware("llm_execution", _strip_beside_tool_calls)
+    _ = ctx.register_middleware("llm_execution", _call_model)
