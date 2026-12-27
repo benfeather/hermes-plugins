@@ -6,8 +6,9 @@ from typing import cast, override
 from unittest import mock
 
 from companions_backend import storage
+from companions_backend.kept_replies import kept_replies
 from companions_backend.prompt_section import companion_section
-from companions_backend.reply_hooks import call_model, strip_final_reply
+from companions_backend.reply_hooks import call_model, forget_deleted, strip_final_reply
 from companions_backend.routes import CurrentSession, write_current_session
 from hermes_modules import hermes_homes
 
@@ -223,6 +224,23 @@ class MarkedHistoryTest(unittest.TestCase):
             self.assertEqual(store_final(MARKED), CLEAN)
         self.assertEqual(stored_text(said), CLEAN)
         self.assertNotIn("It works", "".join(logs.output))
+
+    def test_what_was_kept_goes_with_a_deleted_session_and_stays_with_an_archived_one(
+        self,
+    ) -> None:
+        for session_id in ("gone", "swept", "archived"):
+            start_companion(session_id)
+            _ = store_final(MARKED, session_id)
+        _ = store_final(MARKED)
+        forget_deleted("gone", "delete", ["gone", "swept"])
+        forget_deleted("archived", "archive")
+        kept = {
+            one: bool(kept_replies(one))
+            for one in ("gone", "swept", "archived", "companion")
+        }
+        self.assertEqual(
+            kept, {"gone": False, "swept": False, "archived": True, "companion": True}
+        )
 
     def test_a_failure_of_the_model_is_hermes_own(self) -> None:
         model = mock.Mock(side_effect=TimeoutError)

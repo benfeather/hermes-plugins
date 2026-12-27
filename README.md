@@ -199,7 +199,7 @@ The page takes the markers out of what it shows and says, and the plugin takes t
 - **Text before a tool call** is stored with its markers when signed reasoning follows it, since the model's API refuses a changed conversation, and in a runtime that calls the model itself, such as the Codex app server.
 - **A draft** that Hermes has the model go on from, such as a reply cut off at its length limit.
 
-The model is still sent its earlier replies with their markers, since it stops writing any once it sees none of its own. To do so, the plugin keeps what the model wrote with markers in its own database, `plugin-data/companions/data.db` under the default Hermes root. It stays there when the session is deleted. A reply that the plugin can't match for certain, such as one that was edited or compressed, is sent as Hermes stores it.
+The model is still sent its earlier replies with their markers, since it stops writing any once it sees none of its own. To do so, the plugin keeps what the model wrote with markers in its own database, `plugin-data/companions/data.db` under the default Hermes root. It is deleted with its session, and kept while the session is only archived. A reply that the plugin can't match for certain, such as one that was edited or compressed, is sent as Hermes stores it.
 
 ### Gestures
 

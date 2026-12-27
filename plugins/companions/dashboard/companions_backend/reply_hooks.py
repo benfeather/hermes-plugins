@@ -9,7 +9,7 @@ import logging
 from collections.abc import Callable, Mapping, Sequence
 from typing import Protocol, cast
 
-from .kept_replies import Reply, keep_replies, kept_replies
+from .kept_replies import Reply, forget_replies, keep_replies, kept_replies
 from .marked_history import SIGNED_TYPES, TEXT_TYPES, with_markers
 from .markers import without_markers
 from .sessions import is_companion_session
@@ -94,6 +94,15 @@ def _with_markers(
     except Exception as error:  # noqa: BLE001 -- whatever fails, the model is still called
         _log.warning("Earlier markers were not sent: %s", type(error).__name__)
         return request
+
+
+def forget_deleted(
+    session_id: str, reason: str, deleted_ids: Sequence[str] = ()
+) -> None:
+    """Delete what was kept of the sessions that Hermes deleted. An archived session can come back, so
+    it keeps its replies."""
+    if reason != "archive":
+        forget_replies([session_id, *deleted_ids])
 
 
 def strip_final_reply(response_text: str, session_id: str) -> str | None:

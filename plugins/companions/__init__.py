@@ -2,7 +2,7 @@
 how their replies are stored without markers and sent to the model with them. The page's backend and
 the page load from dashboard/ and desktop/."""
 
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from typing import Protocol
 
 
@@ -16,7 +16,7 @@ class PluginContext(Protocol):
         ...
 
     def register_hook(
-        self, hook_name: str, callback: Callable[[str, str], str | None]
+        self, hook_name: str, callback: Callable[..., str | None]
     ) -> object:
         """Have Hermes call the function at that point of a turn, with its arguments by name."""
         ...
@@ -46,6 +46,14 @@ def _strip_final_reply(response_text: str, session_id: str) -> str | None:
     return strip_final_reply(response_text, session_id)
 
 
+def _forget_deleted(
+    session_id: str, reason: str, deleted_ids: Sequence[str] = ()
+) -> None:
+    from .dashboard.companions_backend.reply_hooks import forget_deleted
+
+    forget_deleted(session_id, reason, deleted_ids)
+
+
 def _call_model(
     request: Mapping[str, object],
     next_call: Callable[[Mapping[str, object]], object],
@@ -58,7 +66,9 @@ def _call_model(
 
 def register(ctx: PluginContext) -> None:
     """Add the companions' section to the system prompts of the sessions their page creates, take the
-    markers it asks for out of their stored replies, and send them back to the model."""
+    markers it asks for out of their stored replies, send them back to the model, and forget what was
+    kept of a session that is deleted."""
     _ = ctx.register_system_prompt_section("companions", _companion_section)
     _ = ctx.register_hook("transform_llm_output", _strip_final_reply)
+    _ = ctx.register_hook("on_session_delete", _forget_deleted)
     _ = ctx.register_middleware("llm_execution", _call_model)

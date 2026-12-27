@@ -42,6 +42,15 @@ def keep_replies(session_id: str, replies: Sequence[Reply]) -> None:
         )
 
 
+def forget_replies(session_ids: Sequence[str]) -> None:
+    """Delete all that was kept of some sessions."""
+    with database() as db:
+        _ = db.executemany(
+            "DELETE FROM kept_reply WHERE session_id = ?",
+            [(session_id,) for session_id in session_ids],
+        )
+
+
 def kept_replies(session_id: str) -> KeptReplies:
     """All that was kept of a session. It is empty for one that is not a companion's."""
     with database() as db:
