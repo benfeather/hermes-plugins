@@ -18,10 +18,11 @@ The plugin has two halves:
 ### Install with Hermes
 
 ```sh
-hermes plugins install benfeather/hermes-plugins#plugins/wiki-browser
+hermes plugins install benfeather/hermes-plugins#plugins/wiki-browser --no-enable
+hermes plugins enable wiki-browser
 ```
 
-Then enable `wiki-browser`, restart Hermes and turn on the page, as below.
+Then restart Hermes and turn on the page, as below.
 
 ### Install by hand
 
@@ -73,10 +74,11 @@ The plugin has two halves, as wiki-browser does:
 ### Install with Hermes
 
 ```sh
-hermes plugins install benfeather/hermes-plugins#plugins/honcho-browser
+hermes plugins install benfeather/hermes-plugins#plugins/honcho-browser --no-enable
+hermes plugins enable honcho-browser
 ```
 
-Then enable `honcho-browser`, restart Hermes and turn on the page, as below.
+Then restart Hermes and turn on the page, as below.
 
 ### Install by hand
 
@@ -113,7 +115,49 @@ Pass `--url`, `--user` and `--password` to check another Webapp.
 
 ## companions
 
-`companions` adds a **Companions** page to the Hermes Webapp: each Hermes profile gets a 3D avatar that you talk to, and that says its replies aloud. The gear button opens the settings of the selected profile's companion.
+`companions` adds a **Companions** page to the Hermes Webapp: each Hermes profile gets a 3D avatar that you talk to, and that says its replies aloud. You type, or press the microphone button and speak. The avatar moves its mouth with what it says, and changes how it stands as it listens, thinks and talks.
+
+The chat is an ordinary Hermes session of the profile you pick, with that profile's soul, tools, skills and memory, so you can go on with it in the normal chat. The gear button opens the settings of the selected profile's companion. A companion that you have not set up uses a default avatar and default clips.
+
+The plugin has three parts:
+
+- `__init__.py`: what runs inside a session. It adds the companion's section to the system prompt, and takes the markers out of the stored replies.
+- `dashboard/`: the backend, which serves the settings, the uploads and the speech under `/api/plugins/companions/`, and holds the default avatar and clips.
+- `desktop/`: the Webapp page and its sidebar entry, bundled from `src/` by `bun run build` and committed.
+
+### Install with Hermes
+
+```sh
+hermes plugins install benfeather/hermes-plugins#plugins/companions --no-enable
+hermes plugins enable companions
+```
+
+Then restart Hermes and turn on the page, as below.
+
+### Install by hand
+
+1. Copy `plugins/companions/` into `$HERMES_HOME/plugins/`. Keep only its `plugin.yaml`, `__init__.py`, `dashboard/` and `desktop/`.
+2. Add `companions` to `plugins.enabled` in `$HERMES_HOME/config.yaml`.
+3. Restart Hermes.
+
+### Install with Nix
+
+The flake exposes the plugin as `packages.<system>.companions`. Add it to the Hermes NixOS module's `services.hermes-agent.extraPlugins`, and enable `companions` as above.
+
+As with wiki-browser, the Webapp's copy of `desktop/` fails from the Nix store ([NousResearch/hermes-agent#167758](https://github.com/NousResearch/hermes-agent/issues/167758)). Install a copy of the package without `desktop/`, and link `$HERMES_HOME/desktop-plugins/companions` to the package's `desktop/` folder yourself.
+
+### Turn on the page
+
+Turn the page on once per browser under **Hermes Market › Installed**, as for wiki-browser: the Webapp ships the page off, which overrides `defaultEnabled`.
+
+### Set up speech
+
+The plugin has no speech setup and no keys of its own. It uses what each profile's Hermes config names:
+
+- **To speak**, the companion uses the profile's text-to-speech provider, `tts.provider`.
+- **To hear you**, the microphone button uses the profile's speech-to-text provider, `stt.provider`.
+
+Set both up as you do for Hermes itself. When the voice fails, the page says so and shows the reply as text. When a recording cannot be transcribed, the page says so, and you can type instead.
 
 ### Pick a voice
 
@@ -124,11 +168,25 @@ The companion speaks with the text-to-speech provider that its profile's Hermes 
 - **No choice:** NeuTTS copies a recording that Hermes' config names, and a command provider without `{voice}` in its command always speaks in one voice. The settings then say so in place of the field.
 - **After a Hermes update:** Hermes has no public way to pick a voice for one call, so the plugin uses private parts of it. When an update changes them, the companion speaks in the configured voice, and the settings say so.
 
+### Upload your own avatar, backdrop and clips
+
+Each profile's companion has its own files, which you upload in the settings:
+
+| Upload   | Files                                                  | Largest size |
+| -------- | ------------------------------------------------------ | ------------ |
+| Avatar   | VRM 0.x or 1.0 (`.vrm`)                                | 100 MB       |
+| Backdrop | PNG, JPEG or WebP                                      | 20 MB        |
+| Clip     | VRM Animation (`.vrma`), or a Mixamo download (`.fbx`) | 10 MB        |
+
+A clip replaces the default one of a state (idle, listening, thinking or talking), or adds a [gesture](#gestures). No other `.fbx` file works. The page refuses a file that it cannot use, and says why.
+
+For an uploaded avatar, the settings show the author and the licence terms that the file states. To return to a default, reset the avatar or the backdrop, or delete the clip. The plugin then deletes your file.
+
 ### Ask for spoken-style replies
 
 **Ask for spoken-style replies** adds a part to the companion's section of the system prompt that asks for natural spoken English, without Markdown, lists or code. It is off by default. Hermes writes a session's system prompt once, so a change applies from the next conversation. Only sessions that the Companions page creates get the section: a normal chat, or a subagent, never does.
 
-The section is added by the profile that the session runs in, so enable `companions` in each profile whose companion should have it.
+The section is added by the profile that the session runs in, so install and enable `companions` in each profile whose companion should have it. For the `coder` profile, run both commands of [Install with Hermes](#install-with-hermes-2) as `hermes -p coder`.
 
 ### Emotions
 
@@ -141,14 +199,6 @@ The page takes the markers out of what it shows and says, and the plugin takes t
 - **Text before a tool call** is stored with its markers when signed reasoning follows it, since the model's API refuses a changed conversation, and in a runtime that calls the model itself, such as the Codex app server.
 - **A draft** that Hermes has the model go on from, such as a reply cut off at its length limit.
 
-To see every emotion and the default gestures on a running dev stack, play the demo in a browser window. It also checks the face, the head, the subtitles, the transcript, the stored replies and the system prompt:
-
-```sh
-AGENT_BROWSER_HEADED=1 plugins/companions/scripts/marker-check.sh
-```
-
-Without the variable it runs unseen. It takes just over a minute, and needs the internet, for Edge's voices, and `agent-browser`, `bun`, `docker` and `jq`. It replaces, then deletes, a gesture named `wave` of the `default` profile.
-
 ### Gestures
 
 The avatar can nod, shake its head, or make any other gesture while it speaks. The companion's section of the system prompt lists the gestures that the companion has, and asks the model to mark a sentence with one now and then: `[gesture:nod]`. The avatar plays it once, as that sentence starts to be heard. A name that the companion does not have is ignored.
@@ -158,6 +208,21 @@ The avatar can nod, shake its head, or make any other gesture while it speaks. T
 - **From the next conversation:** Hermes writes a session's system prompt once, so the model learns of a new gesture when you start a new conversation. A deleted one is not played from then on.
 
 Gesture markers are taken out like those of emotions, and can still show in the normal chat in the same cases.
+
+### Licences of the bundled files
+
+The default avatar and clips are CC0 1.0, not under this repository's MIT licence. Each has a notice beside it in `plugins/companions/dashboard/defaults/`, which names the exact commit it was taken from.
+
+| File                     | What it is                               | Author     | Source                                                                                     |
+| ------------------------ | ---------------------------------------- | ---------- | ------------------------------------------------------------------------------------------ |
+| `avatar.vrm`             | Sakurada Fumiriya, a VRoid Studio sample | pixiv Inc. | [madjin/vrm-samples](https://github.com/madjin/vrm-samples)                                |
+| `clips/idle.vrma`        | `Idle_Loop`                              | Quaternius | [Universal Animation Library](https://quaternius.com/packs/universalanimationlibrary.html) |
+| `clips/talking.vrma`     | `Idle_Talking_Loop`                      | Quaternius | [Universal Animation Library](https://quaternius.com/packs/universalanimationlibrary.html) |
+| `clips/folded-arms.vrma` | `Idle_FoldArms_Loop`                     | Quaternius | [Universal Animation Library 2](https://quaternius.itch.io/universal-animation-library-2)  |
+| `clips/yes.vrma`         | `Yes`                                    | Quaternius | [Universal Animation Library 2](https://quaternius.itch.io/universal-animation-library-2)  |
+| `clips/no.vrma`          | `Idle_No_Loop`                           | Quaternius | [Universal Animation Library 2](https://quaternius.itch.io/universal-animation-library-2)  |
+
+The clips were converted to VRM Animation by [Sanami/open-vrma](https://huggingface.co/datasets/Sanami/open-vrma), also under CC0. The code that reads Mixamo files, `src/stage/mixamo/`, comes from pixiv under the MIT licence in its `LICENSE` file.
 
 ### Read a session's system prompt
 
@@ -174,16 +239,51 @@ docker compose -f dev-stack/compose.yaml exec --user 10000 hermes \
   hermes -p coder sessions export --session-id <id> - | jq --raw-output .system_prompt
 ```
 
-### Check it
+### Check it on a dev stack
 
-Two scripts check this on a running dev stack, each in about half a minute:
+Each script checks one part of the plugin in a headless browser, on a running [dev stack](dev-stack/README.md). It prints a line for each claim, and exits non-zero when one fails:
 
 ```sh
-plugins/companions/scripts/voice-check.sh
-plugins/companions/scripts/spoken-style-check.sh
+dev-stack/scripts/up.sh
+plugins/companions/scripts/stage-check.sh
 ```
 
-`voice-check.sh` tells the voices apart by the median pitch of what the page plays. `spoken-style-check.sh` reads the system prompts of companion sessions and normal chats. Both need the internet, for Edge's voices, and `agent-browser`, `docker` and `jq`; `voice-check.sh` also needs `bun`.
+| Script                  | What it checks                                                                                      |
+| ----------------------- | --------------------------------------------------------------------------------------------------- |
+| `stage-check.sh`        | Each profile's avatar draws, idles and blinks, its hair moves, and the camera stops at its limits   |
+| `chat-check.sh`         | A message is stored in a session of the picked profile, which the normal chat can continue          |
+| `turn-check.sh`         | The page follows a turn: its states, tool calls, interruptions, failures and a turn already running |
+| `approval-check.sh`     | A tool call that needs permission waits for your answer, and obeys it                               |
+| `speech-check.sh`       | The reply is said in order, the mouth moves only while it is heard, and a message cuts it off       |
+| `first-audio.sh`        | The first sound comes before the reply is complete. It prints both times                            |
+| `mic-check.sh`          | A spoken question is transcribed, sent and answered, and silence sends nothing                      |
+| `voice-check.sh`        | Each profile speaks in its picked voice, told apart by the median pitch of what the page plays      |
+| `spoken-style-check.sh` | The spoken-style part is in the system prompts of companion sessions only                           |
+| `marker-check.sh`       | The face shows each emotion, the head makes the gestures, and no marker is shown or stored          |
+| `upload-check.sh`       | An uploaded avatar and backdrop show for their profile only, outlast a restart and can be reset     |
+| `clip-check.sh`         | An uploaded clip plays as a gesture or in its state, outlasts a restart and can be deleted          |
+
+- **What they need:** `agent-browser`, and for most of them `bun`, `docker` and `jq`. The comment at the top of each script lists its own needs. The checks that speak need the internet, for Edge's voices.
+- **What they change:** `upload-check.sh` and `clip-check.sh` replace, then delete, the files of the `default` and `coder` profiles, and restart the stack. `voice-check.sh` leaves both profiles with the configured voice. `marker-check.sh` replaces, then deletes, a gesture named `wave` of the `default` profile.
+- **Which stack:** they find it through `HERMES_PORT` and `COMPOSE_PROJECT_NAME`, as in [dev-stack/README.md](dev-stack/README.md#run-two-stacks-side-by-side).
+
+To see every emotion and the default gestures yourself, play the demo in a browser window. It takes just over a minute. Without the variable, it runs unseen:
+
+```sh
+AGENT_BROWSER_HEADED=1 plugins/companions/scripts/marker-check.sh
+```
+
+`slow-model.sh` gives the stack a model that streams slowly enough to watch, and `slow-model.sh --stop` gives the mock one back. Several checks run it themselves.
+
+The other files in `plugins/companions/scripts/` are parts of these checks: `webapp.sh` and `speech-settings.sh` drive the page, `slow-model.py` is the slow model, `made-up-fbx.ts` makes the files that `clip-check.sh` uploads, and each `<name>-check.ts` runs in the page for its `.sh`.
+
+### Change the default avatar
+
+These scripts need no dev stack:
+
+- `fetch-candidates.sh` downloads VRoid's CC0 sample models into `assets/candidates/`, which Git ignores.
+- `arm-check.ts` measures how deep each model's arms sink into its body in the default clips, and fails past 1 cm. Run it with `bun plugins/companions/scripts/arm-check.ts assets/candidates`.
+- `shrink-textures.py IN.vrm OUT.vrm` shrinks a model's textures with ImageMagick. Write the result to `plugins/companions/dashboard/defaults/avatar.vrm`, and update the notice beside it.
 
 ## Development
 
@@ -196,10 +296,17 @@ nix develop
 bun install
 ```
 
-Run the gate (format, lint, typecheck, tests with coverage, the bundles' freshness, the fallow audit and the Python checks) in the dev shell:
+Run the gate (format, lint, typecheck, tests with coverage, the bundles' freshness, the install scan, the fallow audit and the Python checks) in the dev shell:
 
 ```sh
 bun run check
+```
+
+The install scan is `scripts/install-scan.py`. `hermes plugins install` scans a plugin's files first, and asks or refuses when it rates a finding high. The script fails on the bytes, file types and links that it rates so, such as an invisible character in a bundle. It does not know the scan's list of suspicious phrases and commands. To run the real install with every rule, in Hermes' own image, give the probe a checkout or a pushed commit:
+
+```sh
+.agents/probes/hermes-install.sh . plugins/companions
+.agents/probes/hermes-install.sh benfeather/hermes-plugins plugins/companions --ref <commit>
 ```
 
 `nix flake check` runs the Nix lint and the Python checks without the dev shell.
