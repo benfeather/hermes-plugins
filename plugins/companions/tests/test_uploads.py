@@ -1,11 +1,12 @@
 import asyncio
 import unittest
+from traceback import walk_tb
 
-from companions_backend.uploads import bounded
+from companions_backend.uploads import bounded, upload_within
 from fastapi import HTTPException, Request
 from starlette.types import Message
 
-REFUSAL = HTTPException(413, "Too big.")
+REFUSAL = "Too big."
 
 
 class Sender:
@@ -51,3 +52,18 @@ class BoundedTest(unittest.TestCase):
         with self.assertRaises(HTTPException) as raised:
             _ = sender.upload(limit=30)
         self.assertEqual((raised.exception.status_code, sender.sent), (413, 4))
+
+    def test_every_refusal_is_as_short_as_the_first(self) -> None:
+        upload = upload_within(0, "An avatar")
+
+        async def refused() -> int:
+            # assertRaises would clear the traceback
+            try:
+                _ = await anext(upload(Sender(chunks=1, declared=9999).request))
+            except HTTPException as refusal:
+                self.assertIn("0 MB at most", refusal.detail)
+                return len(list(walk_tb(refusal.__traceback__)))
+            self.fail("The upload was not refused.")
+
+        frames = [asyncio.run(refused()) for _ in range(3)]
+        self.assertEqual(len(set(frames)), 1, frames)
