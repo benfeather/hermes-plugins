@@ -4,6 +4,7 @@ Hermes takes a voice per call for ElevenLabs only, so for any other provider thi
 copy of the profile's TTS config with the voice changed. When a helper that takes is gone or has another
 signature, the configured voice still speaks, and `refusal` says why no other one can.
 """
+# Hermes offers no public way to pick a voice, so this module alone calls its private helpers
 # pyright: reportPrivateUsage=false
 
 import asyncio

@@ -28,6 +28,8 @@ class CurrentSession(BaseModel):
 
 
 def gltf_file(path: str) -> FileResponse:
+    """A bundled VRM or `.vrma` file, which a browser asks for again each time, since an update of the
+    plugin can change it."""
     return FileResponse(
         path, media_type="model/gltf-binary", headers={"Cache-Control": "no-cache"}
     )
