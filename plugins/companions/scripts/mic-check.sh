@@ -73,6 +73,9 @@ record() {
 }
 asked="micCheck.entries().some((entry) => /^user: .*time.*garden/i.test(entry))"
 answered="micCheck.entries().at(-1)?.startsWith('agent: ')"
+# A reply is among the entries from its first word. A turn still running when the model is taken away
+# waits for it for hours, and keeps its profile's companion thinking
+ended="$answered && micCheck.state() === 'idle'"
 
 other_microphones() {
   AGENT_BROWSER_SESSION=$other
@@ -89,7 +92,7 @@ other_microphones() {
   check 'a refused microphone says so' "$(holds "micCheck.alert().includes('microphone was refused')")"
   page 'micCheck.alert()'
   send_message 'typed instead'
-  check 'and the text box still works' "$(holds "micCheck.entries()[0] === 'user: typed instead' && $answered")"
+  check 'and the text box still works' "$(holds "micCheck.entries()[0] === 'user: typed instead' && $ended" 60)"
   finish
 }
 
@@ -134,8 +137,7 @@ pick_profile coder
 button 'New conversation'
 record 'coder, whose STT works'
 check "coder's own STT hears the question" "$(holds "$asked" 30)"
-# The turn ends before the model is taken away, which would leave it waiting for hours
-check 'and it is answered' "$(holds "$answered" 30)"
+check 'and it is answered' "$(holds "$ended" 60)"
 use_stt local
 broken=
 

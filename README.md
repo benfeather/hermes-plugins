@@ -281,6 +281,8 @@ plugins/companions/scripts/stage-check.sh
 | `upload-check.sh`       | An uploaded avatar and backdrop show for their profile only, outlast a restart and can be reset     |
 | `clip-check.sh`         | An uploaded clip plays as a gesture or in its state, outlasts a restart and can be deleted          |
 
+`check-all.sh` runs every check in the table but `first-audio.sh`, one after another, and prints one line for each. `check-all.sh --doctor` only says whether the stack is worth checking: the Webapp answers, and it serves this checkout's build.
+
 - **What they need:** `agent-browser`, and for most of them `bun`, `docker` and `jq`. The comment at the top of each script lists its own needs. The checks that speak need the internet, for Edge's voices.
 - **What they change:** `upload-check.sh` and `clip-check.sh` replace, then delete, the files of the `default` and `coder` profiles, and restart the stack. `voice-check.sh` leaves both profiles with the configured voice. `marker-check.sh` replaces, then deletes, a gesture named `wave` of the `default` profile.
 - **Which stack:** they find it through `HERMES_PORT` and `COMPOSE_PROJECT_NAME`, as in [dev-stack/README.md](dev-stack/README.md#run-two-stacks-side-by-side).

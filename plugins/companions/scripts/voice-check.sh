@@ -26,6 +26,7 @@ hear() {
 }
 preview() {
   agent-browser eval 'voiceCheck.reset()' >/dev/null
+  holds "!document.querySelector('.companions-settings button:disabled')" >/dev/null
   button 'Preview voice'
   hear "$1"
   check 'and hands the agent nothing' "$(is "$(page 'voiceCheck.handed()')" 0)"
@@ -55,7 +56,6 @@ check "the voice field lists the provider's voices" "$(holds "document.querySele
 preview 'the configured voice'
 configured=$pitch
 choose_voice "$LOW_VOICE"
-holds "!document.querySelector('.companions-settings button:disabled')" >/dev/null
 preview 'the picked voice'
 check "it is lower: $pitch Hz, not $configured Hz" "$(higher "$configured" "$pitch")"
 talk coder
