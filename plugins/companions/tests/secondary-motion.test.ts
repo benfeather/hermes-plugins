@@ -2,7 +2,7 @@ import { Vector3 } from 'three'
 import { expect, it } from 'vitest'
 
 import { createSecondaryMotion } from '../src/stage/secondary-motion.ts'
-import { breeze } from '../src/stage/wind.ts'
+import { lightWind } from '../src/stage/wind.ts'
 import { springModel, STIFF_HAIR } from './support/spring-model.ts'
 import type { SpringModel } from './support/spring-model.ts'
 
@@ -76,7 +76,7 @@ it('blows hair about under a still head, until the wind drops', () => {
   const model = springModel(STIFF_HAIR)
   let blowing = true
   const { update } = createSecondaryMotion(model, (time, place) =>
-    blowing ? breeze(time, place) : still(),
+    blowing ? lightWind(time, place) : still(),
   )
   expect(travel(model, update, 10)).toBeGreaterThan(0.05)
   blowing = false

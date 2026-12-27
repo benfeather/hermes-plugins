@@ -51,12 +51,12 @@ export function armOffset({ shoulder, elbow, reach, profile }: Build): number {
  * @param angle - The arm offset, in radians.
  * @returns A new clip.
  */
-export function spreadArms(
+export function offsetArms(
   clip: AnimationClip,
   arms: readonly UpperArm[],
   angle: number,
 ): AnimationClip {
-  const spread = (track: KeyframeTrack): KeyframeTrack => {
+  const offset = (track: KeyframeTrack): KeyframeTrack => {
     const arm = arms.find(({ node }) => track.name === `${node}.quaternion`)
     const turned = track.clone()
     if (!arm) return turned
@@ -66,7 +66,7 @@ export function spreadArms(
       pose.fromArray(turned.values, at).premultiply(outward).toArray(turned.values, at)
     return turned
   }
-  return new AnimationClip(clip.name, clip.duration, clip.tracks.map(spread), clip.blendMode)
+  return new AnimationClip(clip.name, clip.duration, clip.tracks.map(offset), clip.blendMode)
 }
 
 function placeOf(vrm: VRM, bone: VRMHumanBoneName): Vector3 | undefined {
@@ -104,5 +104,5 @@ export function clipFitter(vrm: VRM): (clip: AnimationClip) => AnimationClip {
     // A VRM 0 body is built facing the other way, so its left arm is on the other side
     return arm ? [{ node: arm.name, side: Math.sign(arm.position.x) }] : []
   })
-  return (clip) => spreadArms(clip, arms, angle)
+  return (clip) => offsetArms(clip, arms, angle)
 }

@@ -16,7 +16,7 @@ const LAG_DOWN = 0.9
  * @param place - Where it blows.
  * @returns The wind there.
  */
-export const breeze: Wind = (time, place) => {
+export const lightWind: Wind = (time, place) => {
   const local = time - place.x * LAG_ACROSS + place.y * LAG_DOWN
   const gust = 0.5 + 0.5 * Math.sin(local * 0.9 + 1.3 * Math.sin(local * 0.37))
   const flutter = 0.3 * Math.sin(local * 4.3 + Math.sin(local * 1.7))

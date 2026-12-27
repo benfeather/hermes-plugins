@@ -3,7 +3,7 @@ import { Vector3 } from 'three'
 import type { Object3D, Quaternion } from 'three'
 
 import { soften, SPRING_STEP } from './spring-tuning.ts'
-import { breeze } from './wind.ts'
+import { lightWind } from './wind.ts'
 import type { Wind } from './wind.ts'
 
 /** The simulated movement of an avatar's hair, cloth and accessories. */
@@ -61,7 +61,7 @@ function blow({ joint, gravity, pull }: Blown, time: number, wind: Wind): void {
  */
 export function createSecondaryMotion(
   vrm: Pick<VRM, 'scene' | 'springBoneManager'>,
-  wind: Wind = breeze,
+  wind: Wind = lightWind,
 ): SecondaryMotion {
   const { scene, springBoneManager: springs } = vrm
   if (!springs) return { update: () => {} }

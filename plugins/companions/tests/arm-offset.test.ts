@@ -1,7 +1,7 @@
 import { AnimationClip, Quaternion, QuaternionKeyframeTrack, Vector3 } from 'three'
 import { expect, it } from 'vitest'
 
-import { armOffset, spreadArms } from '../src/stage/arm-offset.ts'
+import { armOffset, offsetArms } from '../src/stage/arm-offset.ts'
 import type { Build } from '../src/stage/arm-offset.ts'
 
 function build(shoulder: number, halfWidth: number, reach = 0.5): Build {
@@ -54,12 +54,12 @@ function pointing(side: 1 | -1, angle: number): Vector3 {
     new QuaternionKeyframeTrack('arm.quaternion', [0, 1], held),
     new QuaternionKeyframeTrack('head.quaternion', [0, 1], held),
   ])
-  const [arm, head] = spreadArms(clip, [{ node: 'arm', side }], angle).tracks
+  const [arm, head] = offsetArms(clip, [{ node: 'arm', side }], angle).tracks
   expect([...head!.values]).toStrictEqual([...clip.tracks[1]!.values])
   return new Vector3(side, 0, 0).applyQuaternion(new Quaternion().fromArray(arm!.values, 4))
 }
 
-it('spreads each arm away from the body, whichever side it is on', () => {
+it('turns each arm away from the body, whichever side it is on', () => {
   for (const side of [1, -1] as const) {
     const arm = pointing(side, Math.PI / 6)
     expect(arm.x * side).toBeCloseTo(0.5)
