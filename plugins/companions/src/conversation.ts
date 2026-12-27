@@ -6,7 +6,7 @@ import { createSpokenView } from './speech/spoken-view.ts'
 import type { Address } from './speech/spoken-view.ts'
 import type { SpeechOutput, SpokenView } from './speech/spoken-view.ts'
 import type { Said } from './transcript.ts'
-import { emptyView, fail, failAnswer, send, withoutApproval } from './turn.ts'
+import { emptyView, fail, failWithinTurn, send, withoutApproval } from './turn.ts'
 import type { ConversationView } from './turn.ts'
 
 /**
@@ -39,7 +39,7 @@ export interface Conversation {
   readonly listen: (address: Address | undefined) => void
 }
 
-function createQueue(): (call: () => Promise<void>) => Promise<void> {
+function createQueue(): <T>(call: () => Promise<T>) => Promise<T> {
   let last: Promise<unknown> = Promise.resolve()
   return async (call) => {
     const before = last
@@ -47,36 +47,48 @@ function createQueue(): (call: () => Promise<void>) => Promise<void> {
     last = promise
     await before
     try {
-      await call()
+      return await call()
     } finally {
       resolve()
     }
   }
 }
 
-async function deliver(text: string, session: ProfileSession, view: SpokenView): Promise<void> {
+// Whether the gateway took the message. The turn in hand goes on when Hermes would not interrupt it
+async function deliver(text: string, session: ProfileSession, view: SpokenView): Promise<boolean> {
   const said: Said = { role: 'user', text }
-  const { turn, approvals } = view.written()
-  const interrupting = turn !== 'none'
+  const before = view.written()
   view.silence()
-  view.show(send(view.written(), said))
+  view.show(send(before, said))
+  if (before.turn !== 'none') {
+    try {
+      await session.interrupt()
+    } catch (error) {
+      view.show(failWithinTurn(before, error))
+      return false
+    }
+  }
   try {
-    await session.deliver(text, interrupting)
+    await session.deliver(text, false)
+    return true
   } catch (error) {
     const written = view.written()
     view.show({
       ...written,
       entries: written.entries.filter((entry) => entry !== said),
-      approvals,
+      approvals: before.approvals,
     })
     throw error
   }
 }
 
+// Resolves to undefined when the call fails, which is shown as `failed` has it
+type Attempt = <T>(call: () => Promise<T>, failed: typeof fail) => Promise<T | undefined>
+
 interface Interruption {
   readonly view: SpokenView
   readonly output: SpeechOutput
-  readonly attempt: (call: () => Promise<void>) => Promise<boolean>
+  readonly attempt: Attempt
 }
 
 async function interrupt(
@@ -90,7 +102,7 @@ async function interrupt(
     if (view.written().turn === 'none') return
     await session.interrupt()
     view.show({ ...view.written(), approvals: [] })
-  })
+  }, failWithinTurn)
 }
 
 async function answer(
@@ -102,7 +114,7 @@ async function answer(
     await session.answer(approval, choice)
     view.show({ ...withoutApproval(view.written(), approval.id), error: undefined })
   } catch (error) {
-    view.show(failAnswer(view.written(), error))
+    view.show(failWithinTurn(view.written(), error))
   }
 }
 
@@ -125,13 +137,12 @@ export function createConversation(
   let changed: (() => void) | undefined
   const view = createSpokenView(profile, output, () => changed?.())
 
-  const attempt = async (call: () => Promise<void>): Promise<boolean> => {
+  const attempt: Attempt = async (call, failed) => {
     try {
-      await inOrder(call)
-      return true
+      return await inOrder(call)
     } catch (error) {
-      view.show(fail(view.written(), error))
-      return false
+      view.show(failed(view.written(), error))
+      return undefined
     }
   }
 
@@ -142,9 +153,9 @@ export function createConversation(
     await session.leave()
     view.show(emptyView)
   }
-  const sendNow = async (text: string): Promise<void> => {
+  const sendNow = async (text: string): Promise<boolean> => {
     if (!session.isOpen()) await open()
-    await deliver(text, session, view)
+    return deliver(text, session, view)
   }
 
   return {
@@ -156,22 +167,23 @@ export function createConversation(
       const stopHearing = gateway.onEvent('*', (event) => {
         if (session.owns(event)) view.hear(event)
       })
-      void attempt(open)
+      void attempt(open, fail)
       return () => {
         changed = undefined
         stopHearing()
         view.silence()
       }
     },
-    send: (text) => {
+    send: async (text) => {
       // Within the user's click or key press, which is when a browser allows sound
       output.speaker.unlock()
       view.silence()
-      return attempt(() => sendNow(text))
+      const taken = await attempt(() => sendNow(text), fail)
+      return taken ?? false
     },
     startNew: async () => {
       view.silence()
-      await attempt(leave)
+      await attempt(leave, failWithinTurn)
     },
     interrupt: () => interrupt(session, { view, output, attempt }),
     answer: (approval, choice) => answer(session, view, approval, choice),

@@ -265,6 +265,47 @@ it('takes back a message the gateway refused, and can send again', async () => {
   expect(lines()).toStrictEqual(['user: hello'])
 })
 
+it.each([
+  ['an interruption', (on: Talk) => on.interrupt()],
+  [
+    'a message that would have interrupted it',
+    async (on: Talk) => {
+      await expect(on.send('second')).resolves.toBe(false)
+    },
+  ],
+])('follows the turn to its end when Hermes refuses %s', async (_, attempt) => {
+  const on = talk()
+  await on.send('first')
+  on.gateway.say('Half ')
+  on.gateway.failNext('session.interrupt', 'The gateway is busy.')
+  await attempt(on)
+  expect(on.view()).toMatchObject({ state: 'thinking', error: 'The gateway is busy.' })
+  on.gateway.say('a reply.')
+  on.gateway.finish()
+  expect(on.lines()).toStrictEqual(['user: first', 'agent: Half a reply.'])
+  expect(on.view().state).toBe('idle')
+})
+
+it('follows the turn to its end when the new conversation is refused', async () => {
+  const sessions = fakeSessions()
+  let refuses = false
+  const on = talk('coder', fakeGateway(), {
+    read: sessions.read,
+    write: async (profile, id) => {
+      if (refuses) throw new Error('The backend is away.')
+      await sessions.write(profile, id)
+    },
+  })
+  await on.send('first')
+  on.gateway.say('Half ')
+  refuses = true
+  await on.startNew()
+  expect(on.view()).toMatchObject({ state: 'thinking', error: 'The backend is away.' })
+  on.gateway.say('a reply.')
+  on.gateway.finish()
+  expect(on.lines()).toStrictEqual(['user: first', 'agent: Half a reply.'])
+})
+
 it('says why the session did not open, and opens it with the next message', async () => {
   const first = talk()
   await first.send('hello')

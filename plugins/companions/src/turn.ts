@@ -153,17 +153,17 @@ function messageOf(error: unknown): string {
 }
 
 /**
- * Shows why an answer did not reach Hermes, whose turn waits on.
+ * Shows why a call did not reach Hermes, whose turn goes on.
  * @param view - The conversation when it failed.
  * @param error - What the call threw.
  * @returns The conversation, with the error's message.
  */
-export function failAnswer(view: ConversationView, error: unknown): ConversationView {
+export function failWithinTurn(view: ConversationView, error: unknown): ConversationView {
   return { ...view, error: messageOf(error) }
 }
 
 /**
- * Shows why a call failed.
+ * Shows why a call failed, and ends the turn in hand.
  * @param view - The conversation when it failed.
  * @param error - What the call threw.
  * @returns The conversation, idle, with the error's message. A tool call that waits still does.
