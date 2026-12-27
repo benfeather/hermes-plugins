@@ -1396,7 +1396,7 @@ function Subtitle({ reply }) {
 }
 
 // plugins/companions/src/text-box.tsx
-import { useEffect as useEffect5, useState as useState4 } from "react";
+import { useEffect as useEffect5, useRef as useRef4, useState as useState4 } from "react";
 
 // plugins/companions/src/mic-button.tsx
 import { useEffect as useEffect3 } from "react";
@@ -1606,6 +1606,13 @@ function MicFailure({ why }) {
     })
   });
 }
+function useIsCurrent(conversation) {
+  const current = useRef4(conversation);
+  useEffect5(() => {
+    current.current = conversation;
+  }, [conversation]);
+  return () => current.current === conversation;
+}
 function TextBox({ conversation, thinking, waiting }) {
   const [text, setText] = useState4("");
   const [recording, setRecording] = useState4(false);
@@ -1617,11 +1624,12 @@ function TextBox({ conversation, thinking, waiting }) {
   useEffect5(() => {
     conversation.listen(listening);
   }, [conversation, listening]);
+  const isCurrent = useIsCurrent(conversation);
   const send = async (message) => {
     setSending(true);
     const taken = await conversation.send(message);
     setSending(false);
-    if (!taken)
+    if (!taken && isCurrent())
       setText((typedSince) => typedSince || message);
   };
   const sendTyped = () => {
@@ -1854,10 +1862,10 @@ import { useId as useId5, useState as useState12 } from "react";
 
 // plugins/companions/src/settings/file-control.tsx
 import { Button as Button5 } from "@hermes/plugin-sdk";
-import { useRef as useRef4, useState as useState5 } from "react";
+import { useRef as useRef5, useState as useState5 } from "react";
 import { jsx as jsx13, jsxs as jsxs9, Fragment as Fragment5 } from "react/jsx-runtime";
 function FileControl({ what, accept, isOwn, onChange }) {
-  const input = useRef4(null);
+  const input = useRef5(null);
   const [busy, setBusy] = useState5();
   const [error, setError] = useState5();
   const change = async (file) => {
@@ -2332,12 +2340,12 @@ var spokenStyleSection = { title: "Spoken style", Body: SpokenStyleBody };
 import { Button as Button6 } from "@hermes/plugin-sdk";
 
 // plugins/companions/src/settings/use-preview.ts
-import { useEffect as useEffect7, useRef as useRef5 } from "react";
+import { useEffect as useEffect7, useRef as useRef6 } from "react";
 var PREVIEW = "Hello, this is how I will sound when we talk.";
 function usePreview() {
   const { profile, output, isBusy } = useSpeechTools();
-  const mayPlay = useRef5(false);
-  const isPlaying = useRef5(false);
+  const mayPlay = useRef6(false);
+  const isPlaying = useRef6(false);
   useEffect7(() => {
     mayPlay.current = !isBusy;
     return () => {
@@ -2364,7 +2372,7 @@ function usePreview() {
 
 // plugins/companions/src/settings/voice-field.tsx
 import { Input as Input4 } from "@hermes/plugin-sdk";
-import { useId as useId4, useRef as useRef6, useState as useState11 } from "react";
+import { useId as useId4, useRef as useRef7, useState as useState11 } from "react";
 import { jsx as jsx21, jsxs as jsxs16, Fragment as Fragment11 } from "react/jsx-runtime";
 function VoiceField({ provider, voice, onChange, onDone }) {
   const { profile, speechSettings } = useSpeechTools();
@@ -2407,7 +2415,7 @@ function VoiceField({ provider, voice, onChange, onDone }) {
 }
 function useVoiceDraft(kept, keep) {
   const [voice, setVoice] = useState11(kept);
-  const last = useRef6({
+  const last = useRef7({
     voice: kept,
     saved: Promise.resolve()
   });
@@ -2558,7 +2566,7 @@ function SettingsDrawer({ configured }) {
 }
 
 // plugins/companions/src/stage-view.tsx
-import { useEffect as useEffect10, useRef as useRef7, useState as useState14 } from "react";
+import { useEffect as useEffect10, useRef as useRef8, useState as useState14 } from "react";
 
 // plugins/companions/src/backend.ts
 function webappGlobal(name) {
@@ -2667,10 +2675,24 @@ function Backdrop({ path }) {
 
 // plugins/companions/src/use-gestures.ts
 import { useEffect as useEffect9 } from "react";
-var DEFAULT_GESTURES = new Map([
-  ["nod", "/defaults/clips/yes"],
-  ["shake-head", "/defaults/clips/no"]
-]);
+// plugins/companions/dashboard/companions_backend/markers.json
+var markers_default = {
+  emotions: {
+    happy: true,
+    angry: true,
+    sad: true,
+    relaxed: true,
+    surprised: true
+  },
+  nameLimit: 32,
+  gestures: {
+    nod: "yes",
+    "shake-head": "no"
+  }
+};
+
+// plugins/companions/src/use-gestures.ts
+var DEFAULT_GESTURES = new Map(Object.entries(markers_default.gestures).map(([name, clip]) => [name, `/defaults/clips/${clip}`]));
 function pathOf(clips, name) {
   const own = clips.find(({ use }) => ("gesture" in use) && use.gesture === name);
   return own?.path ?? DEFAULT_GESTURES.get(name);
@@ -2690,7 +2712,7 @@ function useGestures(stage, { followGestures, clips }) {
 // plugins/companions/src/stage-view.tsx
 import { jsx as jsx25, jsxs as jsxs19, Fragment as Fragment13 } from "react/jsx-runtime";
 function useStage(createStage) {
-  const container = useRef7(null);
+  const container = useRef8(null);
   const [stage, setStage] = useState14();
   useEffect10(() => {
     if (container.current === null)
@@ -2780,7 +2802,7 @@ function StageView({
 }
 
 // plugins/companions/src/use-companion.ts
-import { useCallback, useEffect as useEffect11, useMemo as useMemo3, useRef as useRef8, useState as useState15 } from "react";
+import { useCallback, useEffect as useEffect11, useMemo as useMemo3, useRef as useRef9, useState as useState15 } from "react";
 
 // plugins/companions/src/clip-store.ts
 function malformed() {
@@ -2850,7 +2872,7 @@ function useShown(known) {
 }
 function useCompanion(profile, store) {
   const [known, setKnown] = useState15();
-  const shown = useRef8(profile);
+  const shown = useRef9(profile);
   useEffect11(() => {
     shown.current = profile;
     let current = true;
@@ -3138,7 +3160,7 @@ function send(view, said) {
 function messageOf(error) {
   return error instanceof Error ? error.message : String(error);
 }
-function failAnswer(view, error) {
+function failWithinTurn(view, error) {
   return { ...view, error: messageOf(error) };
 }
 function fail(view, error) {
@@ -3262,16 +3284,16 @@ function createProfileSession(profile, gateway, sessions) {
 }
 
 // plugins/companions/src/speech/markers.ts
-var EMOTIONS = ["happy", "angry", "sad", "relaxed", "surprised"];
+function isEmotion(name) {
+  return Object.hasOwn(markers_default.emotions, name);
+}
+var EMOTIONS = Object.keys(markers_default.emotions).filter((name) => isEmotion(name));
 var KINDS = {
-  face: (name) => {
-    const emotion = EMOTIONS.find((known) => known === name);
-    return emotion && { emotion };
-  },
+  face: (name) => isEmotion(name) ? { emotion: name } : undefined,
   gesture: (gesture) => ({ gesture })
 };
-var MARKER = new RegExp(String.raw`(?<![\p{L}\p{N}_\x60])\[(?<kind>${Object.keys(KINDS).join("|")}): ?(?<name>[\w\-]{1,32})\](?![\(\x60])(?<space>\s*)`, "giu");
-var UNFINISHED = /\[[a-z]{0,8}(?:: ?[\w-]{0,32}(?:\]\s*)?)?$/iu;
+var MARKER = new RegExp(String.raw`(?<![\p{L}\p{N}_\x60])\[(?<kind>${Object.keys(KINDS).join("|")}): ?(?<name>[\w\-]{1,${markers_default.nameLimit}})\](?![\(\x60])(?<space>\s*)`, "giu");
+var UNFINISHED = new RegExp(String.raw`\[[a-z]{0,8}(?:: ?[\w\-]{0,${markers_default.nameLimit}}(?:\]\s*)?)?$`, "iu");
 function spaceLeft(before, space) {
   if (before === "")
     return "";
@@ -3317,8 +3339,8 @@ function createMarkerStream() {
     raw = "";
     given = 0;
   };
-  const readOn = (event, ended) => {
-    const { text, marks } = readMarkers(raw, ended);
+  const readOn = (event, whole) => {
+    const { text, marks } = readMarkers(raw, whole);
     const piece = text.slice(given);
     given = text.length;
     if (piece === "")
@@ -3336,7 +3358,8 @@ function createMarkerStream() {
         reset();
       if (!TEXT_ENDS.has(event.type))
         return [{ event, marks: [] }];
-      const last = raw === "" ? [] : readOn({ ...event, payload: {} }, true);
+      const interrupted = event.payload?.["status"] === "interrupted";
+      const last = raw === "" ? [] : readOn({ ...event, payload: {} }, !interrupted);
       const whole = unmarkedWhole(event);
       const marks = raw === "" ? whole.marks : readMarkers(raw, true).marks;
       reset();
@@ -3681,7 +3704,7 @@ function createQueue2() {
     last = promise;
     await before;
     try {
-      await call();
+      return await call();
     } finally {
       resolve();
     }
@@ -3689,18 +3712,26 @@ function createQueue2() {
 }
 async function deliver(text, session, view) {
   const said = { role: "user", text };
-  const { turn, approvals } = view.written();
-  const interrupting = turn !== "none";
+  const before = view.written();
   view.silence();
-  view.show(send(view.written(), said));
+  view.show(send(before, said));
+  if (before.turn !== "none") {
+    try {
+      await session.interrupt();
+    } catch (error) {
+      view.show(failWithinTurn(before, error));
+      return false;
+    }
+  }
   try {
-    await session.deliver(text, interrupting);
+    await session.deliver(text, false);
+    return true;
   } catch (error) {
     const written = view.written();
     view.show({
       ...written,
       entries: written.entries.filter((entry) => entry !== said),
-      approvals
+      approvals: before.approvals
     });
     throw error;
   }
@@ -3713,14 +3744,14 @@ async function interrupt(session, { view, output, attempt }) {
       return;
     await session.interrupt();
     view.show({ ...view.written(), approvals: [] });
-  });
+  }, failWithinTurn);
 }
 async function answer(session, view, ...[approval, choice]) {
   try {
     await session.answer(approval, choice);
     view.show({ ...withoutApproval(view.written(), approval.id), error: undefined });
   } catch (error) {
-    view.show(failAnswer(view.written(), error));
+    view.show(failWithinTurn(view.written(), error));
   }
 }
 function createConversation(profile, gateway, sessions, output) {
@@ -3728,13 +3759,12 @@ function createConversation(profile, gateway, sessions, output) {
   const inOrder = createQueue2();
   let changed;
   const view = createSpokenView(profile, output, () => changed?.());
-  const attempt = async (call) => {
+  const attempt = async (call, failed) => {
     try {
-      await inOrder(call);
-      return true;
+      return await inOrder(call);
     } catch (error) {
-      view.show(fail(view.written(), error));
-      return false;
+      view.show(failed(view.written(), error));
+      return;
     }
   };
   const open = async () => {
@@ -3747,7 +3777,7 @@ function createConversation(profile, gateway, sessions, output) {
   const sendNow = async (text) => {
     if (!session.isOpen())
       await open();
-    await deliver(text, session, view);
+    return deliver(text, session, view);
   };
   return {
     profile,
@@ -3759,21 +3789,22 @@ function createConversation(profile, gateway, sessions, output) {
         if (session.owns(event))
           view.hear(event);
       });
-      attempt(open);
+      attempt(open, fail);
       return () => {
         changed = undefined;
         stopHearing();
         view.silence();
       };
     },
-    send: (text) => {
+    send: async (text) => {
       output.speaker.unlock();
       view.silence();
-      return attempt(() => sendNow(text));
+      const taken = await attempt(() => sendNow(text), fail);
+      return taken ?? false;
     },
     startNew: async () => {
       view.silence();
-      await attempt(leave);
+      await attempt(leave, failWithinTurn);
     },
     interrupt: () => interrupt(session, { view, output, attempt }),
     answer: (approval, choice) => answer(session, view, approval, choice),
@@ -4023,6 +4054,7 @@ function createSpeaker() {
       throw new Error("The browser blocks sound until you click or type in the page.");
     }
     delay.delayTime.value = latencyOf(context);
+    playing?.stop();
     const source = new AudioBufferSourceNode(context, { buffer });
     source.connect(context.destination);
     source.connect(delay);
@@ -68282,8 +68314,8 @@ function armOffset({ shoulder, elbow, reach, profile }) {
   const needed = profile.filter(({ drop }) => drop > elbow / 2 && drop < reach).map(({ drop, halfWidth }) => Math.atan((halfWidth - shoulder) / drop + CLEARANCE));
   return Math.min(Math.max(HANG, ...needed) - HANG, MOST);
 }
-function spreadArms(clip, arms, angle) {
-  const spread = (track) => {
+function offsetArms(clip, arms, angle) {
+  const offset = (track) => {
     const arm = arms.find(({ node }) => track.name === `${node}.quaternion`);
     const turned = track.clone();
     if (!arm)
@@ -68294,7 +68326,7 @@ function spreadArms(clip, arms, angle) {
       pose.fromArray(turned.values, at).premultiply(outward).toArray(turned.values, at);
     return turned;
   };
-  return new AnimationClip(clip.name, clip.duration, clip.tracks.map(spread), clip.blendMode);
+  return new AnimationClip(clip.name, clip.duration, clip.tracks.map(offset), clip.blendMode);
 }
 function placeOf(vrm, bone) {
   return vrm.humanoid.getNormalizedBoneNode(bone)?.getWorldPosition(new Vector3);
@@ -68322,7 +68354,7 @@ function clipFitter(vrm) {
     const arm = vrm.humanoid.getNormalizedBoneNode(bone);
     return arm ? [{ node: arm.name, side: Math.sign(arm.position.x) }] : [];
   });
-  return (clip) => spreadArms(clip, arms, angle);
+  return (clip) => offsetArms(clip, arms, angle);
 }
 
 // node_modules/.bun/@pixiv+three-vrm-animation@3.7.0+6c0c0a5bad5ec5f5/node_modules/@pixiv/three-vrm-animation/lib/three-vrm-animation.module.js
@@ -76634,7 +76666,7 @@ function soften(spring, length) {
 var FORCE = 0.1;
 var LAG_ACROSS = 1.6;
 var LAG_DOWN = 0.9;
-var breeze = (time, place) => {
+var lightWind = (time, place) => {
   const local = time - place.x * LAG_ACROSS + place.y * LAG_DOWN;
   const gust = 0.5 + 0.5 * Math.sin(local * 0.9 + 1.3 * Math.sin(local * 0.37));
   const flutter = 0.3 * Math.sin(local * 4.3 + Math.sin(local * 1.7));
@@ -76664,7 +76696,7 @@ function blow({ joint, gravity, pull }, time, wind) {
   joint.settings.gravityDir.copy(gravity).addScaledVector(wind(time, place), pull);
   joint.settings.gravityPower = 1;
 }
-function createSecondaryMotion(vrm, wind = breeze) {
+function createSecondaryMotion(vrm, wind = lightWind) {
   const { scene, springBoneManager: springs } = vrm;
   if (!springs)
     return { update: () => {} };
