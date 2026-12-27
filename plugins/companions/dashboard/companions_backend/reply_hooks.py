@@ -80,7 +80,7 @@ def _keep(session_id: str, replies: Sequence[Reply]) -> None:
     """Keep the replies, or go on without: the turn matters more than its markers."""
     try:
         keep_replies(session_id, replies)
-    except Exception as error:
+    except Exception as error:  # noqa: BLE001 -- whatever fails, the reply is still stored
         _log.warning("A reply's markers were not kept: %s", type(error).__name__)
 
 
@@ -91,7 +91,7 @@ def _with_markers(
     and store the response with its markers."""
     try:
         return with_markers(request, kept_replies(session_id))
-    except Exception as error:
+    except Exception as error:  # noqa: BLE001 -- whatever fails, the model is still called
         _log.warning("Earlier markers were not sent: %s", type(error).__name__)
         return request
 

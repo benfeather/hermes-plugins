@@ -3,8 +3,8 @@
 calls the `terminal` tool for a message with "use a tool", and with a command that Hermes asks the
 user's approval for in one with "ask me first". It answers one with "use markdown" in Markdown, one
 with "show emotions" with a marker for each emotion and one with "make gestures" with a marker for each
-default gesture, and fails for one with "fail now". `GET /asked` gives what the assistant said in each
-request it streamed an answer to, the oldest first."""
+default gesture, and fails for one with "fail now". `GET /asked` lists the
+messages of each request it streamed an answer to, the oldest first."""
 
 import json
 import time
@@ -45,7 +45,7 @@ GESTURES = (
 PIECE = 5
 
 
-asked_with: list[list[object]] = []
+asked_with: list[list[dict[str, object]]] = []
 
 
 def chunk(delta: dict[str, object], finish: str | None = None) -> bytes:
@@ -86,9 +86,7 @@ class Handler(BaseHTTPRequestHandler):
             choice = {"index": 0, "message": message, "finish_reason": "stop"}
             self.send_json(200, {"object": "chat.completion", "choices": [choice]})
         else:
-            asked_with.append(
-                [one.get("content") for one in messages if one["role"] == "assistant"]
-            )
+            asked_with.append(messages)
             asks = ASKED_COMMAND if "ask me first" in asked else None
             command = COMMAND if "use a tool" in asked else asks
             marked = EMOTIONS if "show emotions" in asked else None

@@ -199,6 +199,8 @@ The page takes the markers out of what it shows and says, and the plugin takes t
 - **Text before a tool call** is stored with its markers when signed reasoning follows it, since the model's API refuses a changed conversation, and in a runtime that calls the model itself, such as the Codex app server.
 - **A draft** that Hermes has the model go on from, such as a reply cut off at its length limit.
 
+The model is still sent its earlier replies with their markers, since it stops writing any once it sees none of its own. To do so, the plugin keeps what the model wrote with markers in its own database, `plugin-data/companions/data.db` under the default Hermes root. It stays there when the session is deleted. A reply that the plugin can't match for certain, such as one that was edited or compressed, is sent as Hermes stores it.
+
 ### Gestures
 
 The avatar can nod, shake its head, or make any other gesture while it speaks. The companion's section of the system prompt lists the gestures that the companion has, and asks the model to mark a sentence with one now and then: `[gesture:nod]`. The avatar plays it once, as that sentence starts to be heard. A name that the companion does not have is ignored.
@@ -207,7 +209,7 @@ The avatar can nod, shake its head, or make any other gesture while it speaks. T
 - **Your own:** under **Clips** in the settings, upload a `.vrma` file, or a Mixamo `.fbx`, as a gesture and name it. The model picks a gesture by its name alone, so name it after what it shows, in up to 32 characters: a longer name is not offered.
 - **From the next conversation:** Hermes writes a session's system prompt once, so the model learns of a new gesture when you start a new conversation. A deleted one is not played from then on.
 
-Gesture markers are taken out like those of emotions, and can still show in the normal chat in the same cases.
+Gesture markers are taken out, and sent back to the model, like those of emotions, and can still show in the normal chat in the same cases.
 
 ### Licences of the bundled files
 

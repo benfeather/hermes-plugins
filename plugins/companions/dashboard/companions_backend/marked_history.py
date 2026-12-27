@@ -13,6 +13,7 @@ SIGNED_TYPES = ("thinking", "redacted_thinking")
 TEXT_TYPES = ("text", "output_text")
 
 type _Entry = Mapping[str, object]
+_NO_ENTRY: _Entry = {}
 type _Change = Callable[[str], str]
 
 
@@ -47,12 +48,13 @@ def _changed_history(history: Sequence[object], change: _Change) -> list[object]
     Anthropic have them in messages, and Responses in items of the same form."""
     changed: list[object] = []
     for entry in history:
-        fields = cast("_Entry", entry if isinstance(entry, dict) else {})
+        fields = cast("_Entry", entry) if isinstance(entry, dict) else _NO_ENTRY
         if fields.get("role") == "assistant" and "content" in fields:
             content = _changed_content(fields["content"], change)
-            changed.append({**fields, "content": content})
+            restored: _Entry = {**fields, "content": content}
+            changed.append(restored)
         else:
-            changed.append(entry)
+            changed.append(cast("object", entry))
     return changed
 
 

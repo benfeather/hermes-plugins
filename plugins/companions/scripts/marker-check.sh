@@ -34,13 +34,15 @@ offered() {
   done
   grep --only-matching '\[gesture:[a-z0-9-]*\]' <<<"$prompt" | sort --unique | tr '\n' ' '
 }
-# What the assistant said in each request the model had so far, the oldest first
+# What the assistant said in each request the model had, the oldest first, in the latest conversation that
+# starts with those words. Hermes also has the model work on earlier ones in the background
 asked() {
   docker exec "${COMPOSE_PROJECT_NAME:-hermes-plugins-dev}-slow-model" python3 -c \
-    'import urllib.request as r; print(r.urlopen("http://localhost:8000/asked").read().decode())' | jq --compact-output .asked
+    'import urllib.request as r; print(r.urlopen("http://localhost:8000/asked").read().decode())' |
+    jq --compact-output --arg start "$1" '[.asked[] |
+      select([.[] | select(.role == "user")][0].content | tostring | startswith($start)) |
+      map(select(.role == "assistant").content)] | .[rindex([[]]) // 0:]'
 }
-# Whether each request of a list goes on from the one before
-goes_on='. as $all | all(range(1; length); . as $i | $all[$i][:($all[$i - 1] | length)] == $all[$i - 1])'
 over() { holds "document.querySelector('.companions').dataset.state === 'idle' &&
   document.querySelector('.companions-transcript li:last-child')?.dataset.role === 'agent'" 60; }
 
@@ -102,7 +104,6 @@ check "the stored reply has no gesture marker: $stored" \
 before=$(offered)
 check "the prompt lists the default gestures: $before" "$([[ $before == '[gesture:nod] [gesture:shake-head] ' ]] && echo true)"
 
-earlier=$(asked | jq length)
 send_message 'show emotions, then use a tool'
 check 'a second reply calls a tool' \
   "$(holds "document.querySelector('.companions-transcript li[data-role=tool]')" 60)"
@@ -110,12 +111,13 @@ check 'and ends' "$(over)"
 send_message 'hello'
 check 'a third message is answered' "$(holds "document.querySelectorAll(
   '.companions-transcript li[data-role=agent]').length >= 4" 60)"
-asked=$(asked | jq --compact-output ".[$earlier - 1:]")
+asked=$(asked 'make gestures')
 check "the model is sent both replies with their markers: $(jq --compact-output '.[-1] | map(.[:40])' <<<"$asked")" \
   "$(jq '.[-1] | length == 3 and (.[0] | contains(" [gesture:nod] Yes")) and
     (.[0] | contains("[gesture:backflip] We can")) and
     (.[1] | startswith("[face:happy] Oh good") and contains("[face:smug] I knew"))' <<<"$asked")"
-check 'and the same history in every request' "$(jq "length == 4 and ($goes_on)" <<<"$asked")"
+check 'and the same history in every request' "$(jq 'length == 4 and
+  (.[-1] as $last | all(.[]; . == $last[:length]))' <<<"$asked")"
 stored=$(page "markerCheck.stored('default')" .)
 check 'the stored session has none of them' \
   "$(jq 'length >= 3 and all(.[]; tostring | test("\\[(face|gesture):") | not)' <<<"$stored")"
@@ -125,7 +127,7 @@ chat() { docker compose --file "$here/../../../dev-stack/compose.yaml" exec -T -
 chat --query 'show emotions'
 chat --resume latest --query 'hello'
 check 'a chat outside the page is sent its markers as they were stored' \
-  "$(asked | jq '.[-1] | length == 1 and (.[0] | startswith("[face:happy] Oh good"))')"
+  "$(asked 'show emotions' | jq '.[-1] | length == 1 and (.[0] | startswith("[face:happy] Oh good"))')"
 
 button 'Companion settings'
 agent-browser wait --fn "document.querySelector('.companions-new-clip input[type=file]')" >/dev/null
