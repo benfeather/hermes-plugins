@@ -224,6 +224,8 @@ The default avatar and clips are CC0 1.0, not under this repository's MIT licenc
 
 The clips were converted to VRM Animation by [Sanami/open-vrma](https://huggingface.co/datasets/Sanami/open-vrma), also under CC0. The code that reads Mixamo files, `src/stage/mixamo/`, comes from pixiv under the MIT licence in its `LICENSE` file.
 
+The Webapp bundle, `desktop/plugin.js`, holds three.js, three-vrm, three-vrm-animation, fflate and that Mixamo code, all under the MIT licence. Their notices are in `desktop/THIRD-PARTY-LICENSES.txt`, so every installed copy has them beside the bundle. `bun run build` writes the file from the `LICENSE` files of what the bundle includes, and `bun run build:check` fails when it is stale.
+
 ### Read a session's system prompt
 
 To see whether a session has the section, export the session and print its prompt. For the current conversation of the `coder` profile's companion, take the newest ID that `hermes -p coder sessions list` prints:
