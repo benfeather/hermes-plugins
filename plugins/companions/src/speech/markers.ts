@@ -1,6 +1,13 @@
+// Reads the markers a reply carries, written `[kind:name]`: `[face:happy] It works.`
+//
 // Hermes' TTS normalisation (`prepare_spoken_text`) and Markdown both leave that form alone: brackets
 // make a link only with a `(` or a definition after them, and a colon between two letters is neither
 // spaced out nor read as a pause. Hermes' own `::name` directives lose the space before them there. The
+// kind in front sets a marker apart from the brackets of prose and code. One that follows a letter or a
+// digit is code that takes a slice, one in backticks is quoted, and one before a `(` is a link: all
+// three are text.
+//
+// The backend's `markers.py` takes the same markers out of the stored reply.
 
 /** The emotions a marker can name, which are VRM's expression presets. A face without one is neutral. */
 export const EMOTIONS = ['happy', 'angry', 'sad', 'relaxed', 'surprised'] as const

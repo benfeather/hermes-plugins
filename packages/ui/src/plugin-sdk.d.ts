@@ -1,4 +1,5 @@
 // The Webapp supplies its plugin SDK at runtime and npm has no package for it, so this declares the
+// part of it the plugins use. The root tsconfig loads it through `types`, as `@hermes-plugins/ui/sdk`.
 declare module '@hermes/plugin-sdk' {
   import type {
     ButtonHTMLAttributes,

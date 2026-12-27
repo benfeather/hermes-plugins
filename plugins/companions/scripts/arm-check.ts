@@ -6,6 +6,11 @@
 //
 // `--no-offset` plays the clips as they are, without the arm offset, to show what it fixes.
 //
+// The limit is 1 cm, for the bone and not the skin. A bone should stay outside the body, at 0 or less,
+// and 1 cm is the measurement's own error: the body is cut in slices 2 cm high and 10 degrees wide,
+// each as wide as its farthest point, which makes it up to about that much fatter than the mesh. The
+// thinnest forearm among these models is 4 cm across, so an arm at the limit still shows. Folded arms
+// rest on the chest by design, but they lie on it and need no limit of their own.
 import { readdirSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import { parseArgs } from 'node:util'
