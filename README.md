@@ -192,12 +192,18 @@ The section is added by the profile that the session runs in, so install and ena
 
 The avatar's face shows how a sentence is meant. The companion's section of the system prompt asks the model to mark a sentence with an emotion: `[face:happy]`, `[face:angry]`, `[face:sad]`, `[face:relaxed]` or `[face:surprised]`. The face holds it while that sentence is heard, then eases back to neutral. A model that ignores the instruction leaves the face neutral, and so does an avatar without that expression.
 
-The page takes the markers out of what it shows and says, and the plugin takes them out of the replies that Hermes stores. A marker can still show in the normal chat, never on the Companions page, in these cases:
+The page takes the markers out of what it shows and says, and the plugin takes them out of the replies that Hermes stores. A marker can still show in the normal chat in these cases:
 
 - **An interrupted reply** is stored as it was streamed. No Hermes hook sees it.
 - **A reply that is still arriving**, in a companion's session that is open in the normal chat. The stored reply replaces it.
 - **Text before a tool call** is stored with its markers when signed reasoning follows it, since the model's API refuses a changed conversation, and in a runtime that calls the model itself, such as the Codex app server.
 - **A draft** that Hermes has the model go on from, such as a reply cut off at its length limit.
+- **A reply that is only a marker** is stored with it, since Hermes ignores a rewrite that leaves no text.
+
+The Companions page takes the markers out of those replies too. It shows one in two cases:
+
+- **A marker glued to a word**, such as `edges[face:surprised]`, is left as text, here and in the normal chat, since code is written like that.
+- **A marker that an interruption cut off**, such as `[face:ha`, is dropped while the reply arrives. Hermes stores it, so it shows when the page opens the conversation again.
 
 The model is still sent its earlier replies with their markers, since it stops writing any once it sees none of its own. To do so, the plugin keeps what the model wrote with markers in its own database, `plugin-data/companions/data.db` under the default Hermes root. It is deleted with its session, and kept while the session is only archived. A reply that the plugin can't match for certain, such as one that was edited or compressed, is sent as Hermes stores it.
 
@@ -210,6 +216,17 @@ The avatar can nod, shake its head, or make any other gesture while it speaks. T
 - **From the next conversation:** Hermes writes a session's system prompt once, so the model learns of a new gesture when you start a new conversation. A deleted one is not played from then on.
 
 Gesture markers are taken out, and sent back to the model, like those of emotions, and can still show in the normal chat in the same cases.
+
+### Delete a profile
+
+Hermes tells no plugin that it deleted a profile, so the plugin keeps what it stored for that profile: its avatar, backdrop, clips, voices and spoken-style setting, and the replies with markers of its sessions. A new profile of the same name starts with those settings.
+
+To leave nothing behind, do this before you delete the profile, here `coder`:
+
+1. In the settings of its companion, reset the avatar and the backdrop, delete the clips, empty the **Voice** field, and turn off **Ask for spoken-style replies**.
+2. Delete each of its sessions with `hermes -p coder sessions delete <id>`, while `companions` is enabled for that profile. The plugin then deletes the replies that it kept of the session.
+
+If the profile is already gone, create one of the same name and do step 1 there. The kept replies of its sessions can then go only with everything else that the plugin stores: stop Hermes, and delete `plugin-data/companions/` under the default Hermes root. That removes the settings and uploads of every profile.
 
 ### Licences of the bundled files
 
@@ -279,7 +296,19 @@ AGENT_BROWSER_HEADED=1 plugins/companions/scripts/marker-check.sh
 
 `slow-model.sh` gives the stack a model that streams slowly enough to watch, and `slow-model.sh --stop` gives the mock one back. Several checks run it themselves.
 
-The other files in `plugins/companions/scripts/` are parts of these checks: `webapp.sh` and `speech-settings.sh` drive the page, `slow-model.py` is the slow model, `made-up-fbx.ts` makes the files that `clip-check.sh` uploads, and each `<name>-check.ts` runs in the page for its `.sh`.
+### Measure how well models write markers
+
+`marker-rates.ts` measures how often each model writes the markers, whether it writes them correctly, and whether the emotion fits the sentence. It prints a table, and needs a running dev stack:
+
+```sh
+OPENROUTER_API_KEY=... bun plugins/companions/scripts/marker-rates.ts
+```
+
+**It spends real money on OpenRouter:** about 95 model calls for each model. Nothing in the gate runs it. `marker-rates-prompts.json` holds the messages that it sends, and `marker-rates-stack.ts` connects it to the stack and to OpenRouter.
+
+### Other scripts
+
+The other files in `plugins/companions/scripts/` are parts of the checks: `webapp.sh` and `speech-settings.sh` drive the page, `slow-model.py` is the slow model, `made-up-fbx.ts` makes the files that `clip-check.sh` uploads, and each `<name>-check.ts` runs in the page for its `.sh`.
 
 ### Change the default avatar
 
