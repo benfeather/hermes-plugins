@@ -15,7 +15,8 @@ export interface UnmarkedEvent {
 export interface MarkerStream {
   /**
    * Gives the events to hear in place of one from the gateway: none while a piece of the reply may be
-   * the start of a marker, and what was held back before the event that ends the text.
+   * the start of a marker, and what was held back before the event that ends the text. An interruption
+   * may have cut a marker off there, so it drops that instead.
    */
   readonly read: (event: GatewayEvent) => readonly UnmarkedEvent[]
   /** Drops the text in hand. */
@@ -47,8 +48,8 @@ export function createMarkerStream(): MarkerStream {
     raw = ''
     given = 0
   }
-  const readOn = (event: GatewayEvent, ended: boolean): readonly UnmarkedEvent[] => {
-    const { text, marks } = readMarkers(raw, ended)
+  const readOn = (event: GatewayEvent, whole: boolean): readonly UnmarkedEvent[] => {
+    const { text, marks } = readMarkers(raw, whole)
     const piece = text.slice(given)
     given = text.length
     if (piece === '') return []
@@ -63,7 +64,8 @@ export function createMarkerStream(): MarkerStream {
       }
       if (event.type === 'message.start') reset()
       if (!TEXT_ENDS.has(event.type)) return [{ event, marks: [] }]
-      const last = raw === '' ? [] : readOn({ ...event, payload: {} }, true)
+      const interrupted = event.payload?.['status'] === 'interrupted'
+      const last = raw === '' ? [] : readOn({ ...event, payload: {} }, !interrupted)
       const whole = unmarkedWhole(event)
       const marks = raw === '' ? whole.marks : readMarkers(raw, true).marks
       reset()

@@ -40,6 +40,17 @@ it.each(['message.interim', 'message.complete', 'tool.start'])(
   },
 )
 
+it('drops the start of a marker that an interruption cuts off, and keeps the text before it', () => {
+  const interrupted = { type: 'message.complete', payload: { status: 'interrupted' } }
+  expect(heard([delta('[face:sad] Good. [face:ha'), interrupted])).toStrictEqual({
+    events: [
+      ['message.delta', 'Good. '],
+      ['message.complete', undefined],
+    ],
+    marks: [{ at: 0, emotion: 'sad' }],
+  })
+})
+
 it('reads the markers of a text that arrives whole', () => {
   expect(
     heard([{ type: 'message.complete', payload: { text: 'Hi. [face:sad] No.' } }]),
