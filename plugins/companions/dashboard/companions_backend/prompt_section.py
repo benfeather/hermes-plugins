@@ -83,7 +83,6 @@ def _stored_section(conversation_id: str) -> str | None:
 
 
 def _companion_of(session_id: str) -> str | None:
-    """The profile whose companion talks in that session now."""
     with database() as db:
         found = db.execute(
             "SELECT profile FROM current_session WHERE session_id = ?", (session_id,)

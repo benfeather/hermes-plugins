@@ -37,10 +37,8 @@ export interface Speaking {
 /** Moves a face on by some seconds towards an emotion, or back to neutral with none. */
 export type Emotions = (delta: number, emotion: Emotion | undefined) => void
 
-// Seconds in which most of an emotion comes and goes. A face takes longer to fall than to light up
 const RISE = 0.12
 const FALL = 0.3
-// Short of the whole expression, which leaves the mouth's own shapes room to be read over it
 const STRENGTH = 0.7
 
 /**

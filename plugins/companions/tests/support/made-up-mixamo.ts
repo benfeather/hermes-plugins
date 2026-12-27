@@ -5,13 +5,10 @@ type Triple = readonly [number, number, number]
 interface RigBone {
   readonly name: string
   readonly parent?: string
-  /** From its parent, in centimetres, along the parent's own axes. */
   readonly at: Triple
-  /** Its turn at rest, in degrees. */
   readonly rest?: Triple
 }
 
-/** What a bone does halfway through the clip. It starts and ends at rest. */
 interface Move {
   readonly bone: string
   readonly property: 'Lcl Translation' | 'Lcl Rotation'

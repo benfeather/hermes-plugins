@@ -2,7 +2,6 @@ import { expect, it } from 'vitest'
 
 import { createBlink } from '../src/stage/blink.ts'
 
-// Evenly spread, and the same on every run
 function chance(): () => number {
   let seed = 0
   return () => {
@@ -11,7 +10,6 @@ function chance(): () => number {
   }
 }
 
-// When each blink starts and ends over ten minutes, and how far it shuts the eyes
 function blinks(rate: number): { start: number; end: number; most: number }[] {
   const blink = createBlink(chance())
   const seen: { start: number; end: number; most: number }[] = []

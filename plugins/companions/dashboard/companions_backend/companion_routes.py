@@ -98,7 +98,6 @@ def read_file(name: str) -> FileResponse:
     if found is None:
         raise HTTPException(404, "There is no uploaded file of that name.")
     path, media_type = found
-    # Another upload gets another name, so what a name holds never changes
     return FileResponse(
         path,
         media_type=media_type,

@@ -39,8 +39,6 @@ def is_gesture_name(name: str) -> bool:
 
 
 def _forget(db: sqlite3.Connection, condition: str, *values: str) -> list[Path]:
-    """Delete the rows of some clips. Their files must outlive the transaction, which may yet roll
-    back."""
     rows = cast(
         "list[tuple[str]]",
         db.execute(

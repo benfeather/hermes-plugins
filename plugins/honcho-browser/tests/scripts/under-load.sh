@@ -22,7 +22,6 @@ trap stop_load EXIT
 failed=0
 for ((run = 1; run <= runs; run++)); do
   for ((i = 0; i < processes; i++)); do
-    # The alarm ends each process within a minute even if this script is killed outright.
     perl -e 'alarm 60; 1 while 1' &
     pids+=($!)
   done

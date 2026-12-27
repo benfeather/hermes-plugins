@@ -11,10 +11,7 @@ const TORSO_BONES = [
   'rightUpperLeg',
 ] as const
 
-// The share of a vertex's weight the torso must carry. Around the armpit, the skin and the sleeve
-// that the arm moves too make way for it, so they are no part of what it must clear.
 const OWN_WEIGHT = 0.8
-// How far apart the points over a triangle are, in metres
 const GRAIN = 0.01
 
 function weightOn(joints: ReadonlySet<Object3D>, mesh: SkinnedMesh, vertex: number): number {
@@ -42,7 +39,6 @@ function pointsOver([a, b, c]: readonly [Vector3, Vector3, Vector3]): Vector3[] 
   ).flat()
 }
 
-// Points over a mesh's triangles that lie wholly on some joints
 function pointsOn(joints: ReadonlySet<Object3D>, mesh: SkinnedMesh): Vector3[] {
   const { index } = mesh.geometry
   const own = new Map<number, Vector3 | undefined>()

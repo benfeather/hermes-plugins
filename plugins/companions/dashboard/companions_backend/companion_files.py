@@ -23,8 +23,6 @@ class CompanionFile:
 
 
 def _forget(db: sqlite3.Connection, profile: str, kind: Kind) -> list[Path]:
-    """Delete the row of a profile's file. The file itself must outlive the transaction, which may
-    yet roll back."""
     rows = cast(
         "list[tuple[str]]",
         db.execute(

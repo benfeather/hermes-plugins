@@ -3,7 +3,6 @@ import { expect, it } from 'vitest'
 import type { Rest } from '../src/backend.ts'
 import { createCurrentSessions } from '../src/current-sessions.ts'
 
-// The backend's route, over the paths it was asked for
 function backend(): { readonly rest: Rest; readonly held: Map<string, unknown> } {
   const held = new Map<string, unknown>()
   return {

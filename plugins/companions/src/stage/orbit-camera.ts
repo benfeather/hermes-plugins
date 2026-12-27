@@ -16,7 +16,6 @@ export interface OrbitCamera {
   readonly dispose: () => void
 }
 
-// The avatar is seen from any side but the back, from a little above to a little below
 const MAX_TURN = Math.PI / 2
 const HIGHEST = Math.PI * 0.35
 const LOWEST = Math.PI * 0.55

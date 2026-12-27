@@ -1,5 +1,3 @@
-// Takes the markers out of a session's events before the conversation hears them, so that what is shown
-// and what is said are the same text.
 import type { GatewayEvent } from '@hermes/plugin-sdk'
 
 import { stringOf } from '../transcript.ts'
@@ -31,7 +29,6 @@ const TEXT_ENDS: ReadonlySet<string> = new Set([
   'error',
 ])
 
-// An event that brings a text of its own, whole
 function unmarkedWhole(event: GatewayEvent): UnmarkedEvent {
   const raw = stringOf(event.payload ?? {}, 'text')
   if (raw === '') return { event, marks: [] }
@@ -50,7 +47,6 @@ export function createMarkerStream(): MarkerStream {
     raw = ''
     given = 0
   }
-  // The piece of the text in hand that was not given before
   const readOn = (event: GatewayEvent, ended: boolean): readonly UnmarkedEvent[] => {
     const { text, marks } = readMarkers(raw, ended)
     const piece = text.slice(given)
@@ -62,7 +58,6 @@ export function createMarkerStream(): MarkerStream {
   return {
     read: (event) => {
       if (event.type === 'message.delta') {
-        // A reply may open with blank lines, which the conversation drops
         raw = (raw + stringOf(event.payload ?? {}, 'text')).trimStart()
         return readOn(event, false)
       }
@@ -70,7 +65,6 @@ export function createMarkerStream(): MarkerStream {
       if (!TEXT_ENDS.has(event.type)) return [{ event, marks: [] }]
       const last = raw === '' ? [] : readOn({ ...event, payload: {} }, true)
       const whole = unmarkedWhole(event)
-      // What was streamed is what is said, though the event may bring the text again
       const marks = raw === '' ? whole.marks : readMarkers(raw, true).marks
       reset()
       return [...last, { event: whole.event, marks }]

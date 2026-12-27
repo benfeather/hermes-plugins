@@ -27,7 +27,6 @@ interface Page {
   readonly stage: FakeStage
   readonly gateway: FakeGateway
   readonly output: FakeVoice
-  /** The transcript after each piece of the reply. */
   readonly seen: readonly string[]
 }
 
@@ -35,7 +34,6 @@ beforeEach(() => {
   localStorage.clear()
 })
 
-// Asks something on a page, and streams a reply to it
 async function answered(pieces: readonly string[]): Promise<Page> {
   const seen: string[] = []
   const page = { stage: fakeStage(), gateway: fakeGateway(), output: fakeVoice() }
@@ -54,7 +52,6 @@ const transcript = (): string => screen.getByRole('region', { name: 'Transcript'
 const subtitle = (): string | undefined =>
   document.querySelector('.companions-subtitle')?.textContent
 
-// Hears the rest of a reply: each sentence with the emotion on the face while it sounds
 async function hearAll({ stage, output }: Page): Promise<readonly unknown[]> {
   const heard: unknown[] = []
   await act(output.make)

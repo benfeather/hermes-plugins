@@ -40,7 +40,6 @@ GESTURES = (
     "since very early this morning. [face:sad] [gesture:shake-head] No, the old server did not come "
     "back after the storm. [gesture:backflip] We can all do without it for another day or two."
 )
-# Pieces this short split every marker between two events
 PIECE = 5
 
 

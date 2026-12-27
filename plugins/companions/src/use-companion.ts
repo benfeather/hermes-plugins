@@ -48,7 +48,6 @@ async function readFrom(store: CompanionStore, profile: string): Promise<Known> 
   }
 }
 
-// It stays the same companion while its files do, since the stage loads another one from scratch
 function useShown(known: Known | undefined): Companion | undefined {
   const isKnown = known !== undefined
   const avatar = known?.settings?.avatar?.path
@@ -74,7 +73,6 @@ export function useCompanion(
   store: CompanionStore,
 ): ConfiguredCompanion {
   const [known, setKnown] = useState<Known>()
-  // The profile on the page, which an upload may outlast
   const shown = useRef(profile)
   useEffect(() => {
     shown.current = profile
@@ -89,7 +87,6 @@ export function useCompanion(
     }
   }, [profile, store])
 
-  // Two changes may be in hand at once, so each keeps what the other changed
   const keep = useCallback((from: string, changed: Partial<Read>): void => {
     if (shown.current === from)
       setKnown((last) => ({ ...(last?.profile === from && last), profile: from, ...changed }))

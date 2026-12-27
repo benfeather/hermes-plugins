@@ -5,7 +5,6 @@
 set -euo pipefail
 
 here=$(cd "$(dirname "$0")" && pwd)
-# Named by port, so that checks of two stacks at once do not share a browser
 export AGENT_BROWSER_SESSION=companions-stage-check-${HERMES_PORT:-19120}
 url=http://localhost:${HERMES_PORT:-19120}
 trap 'agent-browser close >/dev/null 2>&1 || true' EXIT
@@ -23,7 +22,6 @@ button() {
 shows() { agent-browser snapshot -i | grep --quiet --ignore-case -- "$1"; }
 value() { agent-browser eval "$1.then(JSON.stringify)" | jq --raw-output "fromjson | $2"; }
 
-# Orbits the camera with the mouse from one x to another, and lets the head catch up
 orbit() {
   agent-browser mouse move "$1" 400 >/dev/null
   agent-browser mouse down >/dev/null
@@ -83,7 +81,6 @@ for profile in default coder; do
   check "$profile's hair moves" "$(value 'stageCheck.hairMoved()' '. > 0.001')"
 done
 check 'the avatar blinks' "$(value 'stageCheck.blinks()' .)"
-# The sine of the difference, as a heading wraps at half a turn
 orbit 700 900
 right=$(value 'stageCheck.heading()' .)
 orbit 900 500

@@ -1,5 +1,4 @@
-// A stand-in for the gateway behind the Webapp's plugin SDK: sessions held in memory, whose turns the
-// test plays by hand, with Hermes' answers and its order of events.
+// A stand-in for the gateway behind the Webapp's plugin SDK.
 import type { GatewayEvent, host } from '@hermes/plugin-sdk'
 
 /** The fields of an event, or of a stored message. */
@@ -11,13 +10,9 @@ interface Session {
   readonly profile: string
   readonly messages: Payload[]
   liveId: string | undefined
-  /** The running turn's reply so far, or undefined between turns. */
   said: string | undefined
-  /** An interrupted turn ends only when the agent notices, after the call has answered. */
   interrupted: boolean
-  /** The approvals its turn waits for, oldest first, as their events carried them. */
   approvals: Payload[]
-  /** The tool calls of the running turn that have no result, by their IDs. */
   readonly calls: Map<string, string>
 }
 
@@ -105,7 +100,6 @@ function settle(state: State, session: Session, id: unknown): void {
   emitTo(state, session, 'approval.settled', { prompt_id: id })
 }
 
-// The calls that wait for a result, as a model's message holds them
 function openCalls({ calls }: Session): readonly Payload[] {
   const made = [...calls].map(([id, name]) => ({ id, type: 'function', function: { name } }))
   return made.length === 0 ? [] : [{ role: 'assistant', content: '', tool_calls: made }]
@@ -148,7 +142,6 @@ const methods: Readonly<Record<string, (state: State, params: Payload) => unknow
     if (session === undefined) throw refusal('not_found', 4001)
     return {
       session_id: goLive(state, session),
-      // As stored, where only the display projection has a `text`
       messages: [
         ...session.messages.map(({ text, ...row }) => ({ ...row, content: text })),
         ...openCalls(session),

@@ -3,9 +3,7 @@
 import type { Mesh, Object3D, Scene } from 'three'
 
 interface Frame {
-  /** The loudness the lip sync was given, as the root mean square of its samples. */
   readonly loudness: number
-  /** How far the mouth's widest shape is, from 0 to 1. */
   readonly mouth: number
 }
 
@@ -42,7 +40,6 @@ let playing = 0
 const starts: number[] = []
 const stops: number[] = []
 const lines: string[] = []
-// When the avatar was talking in silence, or silent while a sound played, for some frames
 const mismatches: string[] = []
 const frames: Frame[] = []
 
@@ -52,7 +49,6 @@ const reset = (): void => {
   for (const list of [starts, stops, lines, mismatches, frames]) list.length = 0
 }
 
-// Runs a note after each call of a method that every object of a kind shares
 const noteCalls = <Kind extends object>(
   kind: Kind,
   method: string & keyof Kind,
@@ -126,14 +122,11 @@ const since = (time: number | undefined): number | null =>
 const mean = (values: readonly number[]): number =>
   values.reduce((sum, value) => sum + value, 0) / values.length
 
-// The mouth's mean opening over the frames whose loudness is in some range
 const opening = (within: (loudness: number) => boolean): number =>
   mean(frames.filter((frame) => within(frame.loudness)).map(({ mouth }) => mouth))
 
 const speechCheck = {
-  // Milliseconds from the last Enter to its first sound, and to the end of its reply
   times: () => ({ firstAudio: since(starts[0]), complete: since(completed) }),
-  // Milliseconds from the last Enter to when it cut off the sound before it
   silenced: () => since(stops[0]),
   playing: () => playing > 0,
   lines: () => lines,

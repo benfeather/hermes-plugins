@@ -11,8 +11,6 @@ source "$here/webapp.sh"
 # shellcheck source-path=SCRIPTDIR source=speech-settings.sh
 source "$here/speech-settings.sh"
 
-# Whether the prompt of a session of `default` has a text, which is that of the spoken-style part unless
-# another is given, once its first turn has stored one
 has_section() {
   local answer="" text=${2:-read aloud by a text-to-speech voice}
   for _ in {1..10}; do
@@ -36,7 +34,6 @@ talk() {
   send_message "$1"
   check "the companion answers \"$1\"" "$(holds "$answered")"
 }
-# Starts a normal Webapp chat, and sets `chat` to its session
 normal_chat() {
   local before
   before=$(sessions)

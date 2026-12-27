@@ -1,4 +1,3 @@
-// The measurement behind arm-check.ts: how deep an avatar's arms reach into its body.
 import type { VRM, VRMHumanBoneName } from '@pixiv/three-vrm'
 import { AnimationMixer, Vector3 } from 'three'
 import type { AnimationClip, Object3D } from 'three'
@@ -10,7 +9,6 @@ const SECTORS = 36
 const FRAME = 1 / 30
 const STEPS = 10
 
-// How far inside a solid a point is, in metres. Outside it, the depth is negative.
 type DepthOf = (point: Vector3) => number
 
 const sliceOf = (y: number): number => Math.floor(y / SLICE)
@@ -26,7 +24,6 @@ function middleOf(values: readonly number[]): number {
   return (least + most) / 2
 }
 
-// The nearest sector that the surface reaches, counting round one way
 function reachFrom(radii: readonly number[], sector: number, way: 1 | -1): number {
   for (let away = 0; away < SECTORS; away += 1) {
     const radius = radii[(sector + way * away + SECTORS) % SECTORS] ?? 0
@@ -43,14 +40,11 @@ function outlineOf(points: readonly Vector3[]): DepthOf {
     const sector = sectorOf(point.x - x, point.z - z)
     radii[sector] = Math.max(radii[sector] ?? 0, Math.hypot(point.x - x, point.z - z))
   }
-  // A hole in the mesh is closed by its wider edge, so it never reads as clear
   const closed = radii.map((_, i) => Math.max(reachFrom(radii, i, 1), reachFrom(radii, i, -1)))
   return (point) =>
     (closed[sectorOf(point.x - x, point.z - z)] ?? 0) - Math.hypot(point.x - x, point.z - z)
 }
 
-// The solid inside a surface: at each height, the outline of its farthest points. Above and below it
-// is infinitely far outside.
 function solidOf(points: readonly Vector3[]): DepthOf {
   const slices = Map.groupBy(points, (point) => sliceOf(point.y))
   const outlines = new Map([...slices].map(([slice, held]) => [slice, outlineOf(held)]))
@@ -59,7 +53,6 @@ function solidOf(points: readonly Vector3[]): DepthOf {
 
 const placeOf = (node: Object3D): Vector3 => node.getWorldPosition(new Vector3())
 
-// The body as solids that each move with one bone: the trunk cut at its joints, and the two thighs
 function bodyOf(vrm: VRM): DepthOf {
   const surface = torsoSurface(vrm)
   const nodeOf = (bone: VRMHumanBoneName): Object3D | null =>
@@ -80,7 +73,6 @@ function bodyOf(vrm: VRM): DepthOf {
       const bottom = i === 0 ? crotch : placeOf(node).y
       const next = trunk[i + 1]
       const top = next ? placeOf(next).y : Infinity
-      // Neighbours overlap by a slice, so a bend opens no gap between them
       return solid(node, ({ y }) => y >= bottom - SLICE && y < top + SLICE)
     }),
     ...thighs.map((node) => {
@@ -91,7 +83,6 @@ function bodyOf(vrm: VRM): DepthOf {
   return (point) => Math.max(...solids.map((depthOf) => depthOf(point)))
 }
 
-// Points along both arms' bones. The upper half of the upper arm is left out: it joins the torso.
 function armPoints(vrm: VRM): Vector3[] {
   return (['left', 'right'] as const).flatMap((side) => {
     const joints = (['UpperArm', 'LowerArm', 'Hand', 'MiddleDistal'] as const)

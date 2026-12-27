@@ -58,7 +58,6 @@ it("replaces a state's clip on its profile's stage only, and brings the default 
       DEFAULT_IDLE,
     ])
   })
-  // The other states keep their defaults, `listening` too, though its default is the idle clip
   expect(stage.shown[1]?.clips).toStrictEqual({
     ...defaultCompanion.clips,
     idle: '/clip-files/calm.vrma',

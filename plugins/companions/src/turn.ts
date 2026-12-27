@@ -1,4 +1,3 @@
-// How a conversation follows the gateway's events, as pure steps from one view of it to the next.
 import type { GatewayEvent } from '@hermes/plugin-sdk'
 
 import { parseApproval } from './approval.ts'
@@ -55,7 +54,6 @@ function withToolsEnded(entries: readonly Entry[]): readonly Entry[] {
   )
 }
 
-// The agent's text so far in the open entry, in full
 function withText(view: ConversationView, text: string): ConversationView {
   const before = view.open ? view.entries.slice(0, -1) : view.entries
   return { ...view, entries: [...before, { role: 'agent', text }], reply: text, open: true }
@@ -63,7 +61,6 @@ function withText(view: ConversationView, text: string): ConversationView {
 
 const hearText: Step = (view, payload) => {
   const text = (view.open ? view.reply : '') + stringOf(payload, 'text')
-  // A reply may open with blank lines, which are nothing to say yet
   return text.trim() === '' ? view : withText(view, text)
 }
 
@@ -108,7 +105,6 @@ const complete: Step = (view, payload) => {
   // An interrupted turn's text may be Hermes' account of the interruption
   if (payload['status'] === 'interrupted' || text.trim() === '') return endTurn(view)
   const delivered = payload['response_previewed'] === true || payload['response_reused'] === true
-  // The stored reply is this text, which a plugin may have rewritten since it streamed
   return endTurn(view.open || !delivered ? withText(view, text) : view)
 }
 
@@ -137,7 +133,6 @@ export function hear(view: ConversationView, event: GatewayEvent): ConversationV
   if (event.type === 'approval.settled') {
     return withoutApproval(view, stringOf(payload, 'prompt_id'))
   }
-  // A turn can fail before it starts, so only a failure is heard while one is awaited
   const heard = view.turn === 'running' || payload['status'] === 'error'
   return heard ? (steps[event.type]?.(view, payload) ?? view) : view
 }

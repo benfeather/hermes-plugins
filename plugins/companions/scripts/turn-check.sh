@@ -13,7 +13,6 @@ source "$here/webapp.sh"
 page() { agent-browser eval "JSON.stringify($1)" | jq --raw-output fromjson; }
 state_is() { echo "document.querySelector('.companions').dataset.state === '$1'"; }
 last_is() { echo "document.querySelector('.companions-transcript li:last-child')?.dataset.role === '$1'"; }
-# The text box's indicator: its dots, and the words a screen reader is told
 thinking="document.querySelector('.companions-text-box .companions-thinking-dots') !== null &&
   document.querySelector('.companions-text-box [role=status]').textContent === 'The agent is thinking'"
 moving="document.querySelector('.companions-thinking').getAnimations({ subtree: true }).length"
@@ -54,7 +53,6 @@ send_message 'second'
 check 'a message sent during a reply is answered in its own turn' \
   "$(holds "$(last_is agent) && document.querySelectorAll('.companions-transcript li').length === 4")"
 check 'and that turn ends' "$(holds "$(state_is idle)")"
-# The page drops the rest of an interrupted reply, so only the stored one tells that it stopped
 check 'Hermes stored the first reply cut short' \
   "$(agent-browser eval "chatCheck.answers('default').then(([first, second]) => first < second / 2)")"
 

@@ -16,7 +16,6 @@ load_page_half() {
   agent-browser eval "$(bun build --no-bundle "$here/chat-check.ts"); undefined" >/dev/null
 }
 
-# Sends a message, waits for its reply to end, and checks where Hermes keeps it. Sets `session`
 session=
 talk() {
   local profile=$1 text=$2

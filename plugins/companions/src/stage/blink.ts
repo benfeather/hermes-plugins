@@ -1,13 +1,11 @@
 /** Moves the blinking on by some seconds, and gives how far shut the eyes are, from 0 to 1. */
 export type Blink = (delta: number) => number
 
-// Seconds the lids take to fall, stay shut and rise
 const FALL = 0.06
 const SHUT = 0.04
 const RISE = 0.12
 const BLINK = FALL + SHUT + RISE
 
-// Seconds the eyes stay open between blinks
 const SHORTEST_GAP = 1.2
 const LONGEST_GAP = 6.5
 
@@ -23,9 +21,7 @@ function lids(time: number): number {
  * @returns The blinking, eyes open.
  */
 export function createBlink(random: () => number): Blink {
-  // Squared, so that most gaps are short and a few are long
   const gap = (): number => SHORTEST_GAP + random() ** 2 * (LONGEST_GAP - SHORTEST_GAP)
-  // Negative while the eyes wait open
   let time = -gap()
   return (delta) => {
     time += delta

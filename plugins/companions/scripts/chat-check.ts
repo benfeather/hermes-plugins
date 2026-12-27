@@ -30,7 +30,6 @@ const states: string[] = []
 
 const chatCheck = {
   current,
-  // Whether the session holds the user's text, and an answer.
   stored: async (profile: string, id: string, text: string): Promise<Json> => {
     const found = await messages(profile, id)
     return {
@@ -38,24 +37,20 @@ const chatCheck = {
       answered: found.some((row) => row['role'] === 'assistant'),
     }
   },
-  // The length of each answer the profile's current session holds, oldest first
   answers: async (profile: string): Promise<readonly number[]> => {
     const found = await messages(profile, await current(profile))
     return found
       .filter((row) => row['role'] === 'assistant')
       .map((row) => String(row['content']).length)
   },
-  // What each tool call of the profile's current session gave back, oldest first
   results: async (profile: string): Promise<readonly string[]> => {
     const found = await messages(profile, await current(profile))
     return found.filter((row) => row['role'] === 'tool').map((row) => String(row['content']))
   },
-  // Whether the profile's session list, which the Webapp's sidebar shows, has the session.
   listed: async (profile: string, id: string): Promise<boolean> => {
     const body = await getJson(`/api/profiles/sessions?${query(profile)}&limit=50`)
     return listOf(body, 'sessions').some((row) => row['id'] === id && row['profile'] === profile)
   },
-  // Each state the page has been in since `watch`.
   states: (): readonly string[] => states,
   watch: (): void => {
     const page = document.querySelector<HTMLElement>('.companions')

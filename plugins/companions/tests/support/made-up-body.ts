@@ -57,8 +57,6 @@ const PARENTS: Partial<Record<VRMHumanBoneName, VRMHumanBoneName>> = {
   rightHand: 'rightLowerArm',
 }
 
-// A box from the thighs to the shoulders, moved whole by the hips. Its sides are two triangles each,
-// so what lies between their corners has to be read off the triangles.
 function torso(halfWidth: number, bones: readonly Bone[]): SkinnedMesh {
   const geometry = new BoxGeometry(halfWidth * 2, 0.9, 0.2).translate(0, 1, 0)
   const { count } = geometry.getAttribute('position')

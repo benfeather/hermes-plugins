@@ -5,7 +5,6 @@ import type { StyleRule } from '@hermes-plugins/ui'
 export const APPROVAL_CLASS = 'companions-approval'
 
 const rules: readonly StyleRule[] = [
-  // The box has the focus only so that a key in flight presses no answer
   ['&:focus', 'outline:none'],
   ['p', 'margin:0;overflow-wrap:anywhere'],
   [

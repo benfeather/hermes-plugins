@@ -42,7 +42,6 @@ use_mock_model() {
   hermes "$@" config set model.api_key mock-provider-no-key >/dev/null
 }
 
-# Neither provider needs a key: Edge's voices are free, and faster-whisper runs in the container.
 use_keyless_speech() {
   hermes "$@" config set tts.provider edge >/dev/null
   hermes "$@" config set stt.provider local >/dev/null
@@ -57,7 +56,6 @@ setup_profile() {
   use_keyless_speech "$@"
 }
 
-# Each `hermes` call takes seconds, and the profiles share no config, so they are set up together
 setup_profile "$HERMES_HOME" &
 default_setup=$!
 setup_profile "$profile_home" -p "$profile"

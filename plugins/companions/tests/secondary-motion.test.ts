@@ -8,10 +8,8 @@ import type { SpringModel } from './support/spring-model.ts'
 
 const still = (): Vector3 => new Vector3()
 
-// Turns the head to and fro for some seconds, seen at a frame rate
 function nod(model: SpringModel, rate: number, seconds: number): Vector3 {
   const motion = createSecondaryMotion(model)
-  // Both rates start from one pose
   motion.update(0)
   for (let frame = 1; frame <= seconds * rate; frame += 1) {
     model.head.rotation.z = Math.sin((frame / rate) * 5) * 0.5
@@ -20,7 +18,6 @@ function nod(model: SpringModel, rate: number, seconds: number): Vector3 {
   return model.tip()
 }
 
-// How far the tip travels over some seconds under a head that does not move
 function travel(model: SpringModel, update: (delta: number) => void, seconds: number): number {
   let travelled = 0
   let last = model.tip()
@@ -33,7 +30,6 @@ function travel(model: SpringModel, update: (delta: number) => void, seconds: nu
   return travelled
 }
 
-// Seconds until a lock left behind by a turn of the head hangs still
 function settling(model: SpringModel, update: (delta: number) => void): number {
   update(1 / 60)
   model.head.rotation.z = 0.5

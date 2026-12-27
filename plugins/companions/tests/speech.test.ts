@@ -10,9 +10,7 @@ const TWO = 'The second one follows it.'
 const THREE = 'The third one is the last.'
 
 interface Spoken extends Omit<Speech, 'read'>, FakeVoice {
-  /** Reads on in a text without markers. */
   readonly read: (text: string, ended: boolean) => void
-  /** The sentence shown at each change. */
   readonly shown: readonly (string | undefined)[]
 }
 

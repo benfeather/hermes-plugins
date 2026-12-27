@@ -28,7 +28,6 @@ class CurrentSession(BaseModel):
 
 
 def gltf_file(path: str) -> FileResponse:
-    # A swapped asset keeps its URL, so the browser asks again instead of trusting its cache
     return FileResponse(
         path, media_type="model/gltf-binary", headers={"Cache-Control": "no-cache"}
     )

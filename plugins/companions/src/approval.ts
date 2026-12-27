@@ -1,4 +1,3 @@
-// The gateway's requests for the user's permission to run a tool, read into the page's own terms.
 import { rowOf, rowsOf } from './rows.ts'
 import { stringOf } from './transcript.ts'
 import type { Row } from './transcript.ts'
@@ -50,7 +49,7 @@ function undoOf(reversible: unknown): string {
   return reversible ? 'Yes' : 'No'
 }
 
-// What a call to a connected app will do. Hermes says what it could not read, and so does the page
+// Hermes says what it could not read.
 function effectFacts(effect: Row): readonly Fact[] {
   return [
     {

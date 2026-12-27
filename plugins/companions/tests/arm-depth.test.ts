@@ -4,9 +4,7 @@ import { armDepthMeter } from '../src/stage/arm-depth.ts'
 import { clipFitter } from '../src/stage/arm-offset.ts'
 import { hangingArms, madeUpBody } from './support/made-up-body.ts'
 
-// The limit arm-check.ts holds the real models to
 const LIMIT = 0.01
-// As close as the default clips hold an arm
 const HANGING = (7 * Math.PI) / 180
 
 it('reads arms that hang inside a wide body as deep, and beside a slim one as clear', () => {

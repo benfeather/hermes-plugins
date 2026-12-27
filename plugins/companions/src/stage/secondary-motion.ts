@@ -15,24 +15,20 @@ export interface SecondaryMotion {
   readonly update: (delta: number) => void
 }
 
-/** A joint the wind blows on, and what pulls it when the air is still. */
 interface Blown {
   readonly joint: VRMSpringBoneJoint
   readonly gravity: Vector3
   readonly pull: number
 }
 
-/** A joint's bone, and its turn after each of the last two steps. */
 interface Shown {
   readonly bone: Object3D
   readonly before: Quaternion
   readonly after: Quaternion
 }
 
-// The most a slow frame moves the simulation on by, in seconds
 const LONGEST_CATCH_UP = 0.1
 
-// Bones of the body itself, which some models give springs: neither the wind nor the tuning suits them
 const FLESH = /breast|bust|oppai|mune|胸|乳/iu
 
 function tune(joint: VRMSpringBoneJoint): void {
@@ -108,7 +104,6 @@ export function createSecondaryMotion(
       shown ??= seat()
       owed += Math.min(delta, LONGEST_CATCH_UP)
       for (; owed >= SPRING_STEP; owed -= SPRING_STEP) step(shown)
-      // Drawn part way between two steps, or hair would judder on a screen faster than the steps
       for (const { bone, before, after } of shown) {
         bone.quaternion.slerpQuaternions(before, after, owed / SPRING_STEP)
         bone.updateMatrix()

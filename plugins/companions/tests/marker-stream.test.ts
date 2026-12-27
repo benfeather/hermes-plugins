@@ -5,7 +5,6 @@ import { createMarkerStream, withoutMarkers } from '../src/speech/marker-stream.
 
 const delta = (text: string): GatewayEvent => ({ type: 'message.delta', payload: { text } })
 
-// The types and texts of the events that come out for those that go in, and their last marks
 function heard(events: readonly GatewayEvent[]): unknown {
   const stream = createMarkerStream()
   const out = events.flatMap((event) => stream.read(event))

@@ -137,7 +137,6 @@ def _answer(answer: str) -> Mapping[str, object]:
 
 
 def _take_audio(paths: list[str]) -> bytes:
-    """Read the files Hermes wrote, and remove them."""
     files = [Path(path) for path in paths]
     try:
         return b"".join(file.read_bytes() for file in files)
@@ -231,7 +230,6 @@ class ProfileTts:
                 return []
             return _plugin_voices(self.provider)
         except Exception:
-            # An ID can still be typed, whatever a provider or its network does
             logger.warning(
                 "Could not list the voices of %s", self.provider, exc_info=True
             )

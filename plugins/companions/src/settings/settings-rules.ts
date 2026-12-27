@@ -8,7 +8,6 @@ export const settingsRules: readonly StyleRule[] = [
     'position:absolute;inset:0;width:100%;height:100%;max-width:none;object-fit:cover',
   ],
   [
-    // A column from below the picker to above the text box, which lets the pointer through to the stage
     '.companions-configure',
     'position:absolute;top:3.25rem;bottom:5rem;left:.75rem;z-index:1;width:min(20rem,100% - 1.5rem);' +
       'pointer-events:none;display:flex;flex-direction:column;align-items:flex-start;gap:.5rem',

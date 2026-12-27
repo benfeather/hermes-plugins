@@ -24,7 +24,6 @@ head -c 11000000 /dev/zero >"$made/large.vrma"
 bun "$here/made-up-fbx.ts" "$made"
 
 page() { agent-browser eval "Promise.resolve($1).then(JSON.stringify)" | jq --compact-output "fromjson | $2"; }
-# An answer that is an error ends the script with what it says
 api() {
   page "fetch('/api/plugins/companions$1', {method: '${2:-GET}'}).then(async (r) => {
     if (!r.ok) throw new Error(r.status + ' ' + (await r.text())); return r.json() })" "${3:-.}"
@@ -50,7 +49,6 @@ use_for() {
   until_shows "option \"$2\""
   agent-browser find role option click --name "$2" >/dev/null
 }
-# Loads the page's half of this script, which must be there before the stage is
 follow_forearm() {
   agent-browser eval "$(bun build --no-bundle "$here/clip-check.ts"); undefined" >/dev/null
 }
@@ -66,11 +64,9 @@ plays_once() {
   check 'and nothing jumped' "$(jq '.step < .farthest / 4' <<<"$moved")"
 }
 has_row() { holds "$panel?.querySelector('li[aria-label=\"$1\"]')"; }
-# Forgets the files fetched so far. Hermes alone fills the browser's list of them, which then stops
 forget_fetches() {
   agent-browser eval 'performance.setResourceTimingBufferSize(5000); performance.clearResourceTimings()' >/dev/null
 }
-# Whether the page has since fetched that file and is no longer loading an avatar
 plays() {
   holds "performance.getEntriesByType('resource').some(({ name }) => name.endsWith('$1')) &&
     document.querySelector('.companions-status').textContent === ''"
@@ -98,7 +94,6 @@ delete_all
 follow_forearm
 open_companions
 pick_profile coder
-# An earlier check may have left a turn in hand, and the thinking clip is the one the gesture plays
 button 'New conversation'
 open_drawer
 new_name fold
@@ -106,14 +101,11 @@ refuses "$made/text.vrma" 'not a VRM animation'
 refuses "$made/large.vrma" '10 MB'
 refuses "$made/plain.vrma" 'not a VRM animation'
 for other in "$made/other.fbx" "$@"; do
-  # Another kind of refusal in between, so that the message seen is this file's own
   refuses "$made/text.vrma" 'not a VRM animation'
   refuses "$(realpath "$other")" 'not a Mixamo animation'
 done
 check 'and the profile has no clip' "$(is "$(api /clips/coder)" '[]')"
 
-# The idle clip itself swings the forearm by about 0.1 radians, and folding turns it by 1.3.
-# Its last pose is as far from the idle one as any, so a cut back to idle would show
 upload "$clips/folded-arms.vrma"
 check 'the gesture is listed by its name' "$(has_row fold)"
 plays_once fold
@@ -157,7 +149,6 @@ check 'and the FBX, as both' \
   "$(is "$(served "$wave") $(served "$talking")" "$(sha "$made/wave.fbx") $(sha "$made/wave.fbx")")"
 open_drawer
 check 'and is still listed' "$(has_row fold)"
-# The idle clip swings the forearm itself here, so only a turn as large as the gesture's counts
 agent-browser eval 'clipCheck.start(); undefined' >/dev/null
 button 'Play wave'
 check 'the FBX still plays' "$(holds 'clipCheck.away() > 1.2')"

@@ -39,7 +39,6 @@ export interface Conversation {
   readonly listen: (address: Address | undefined) => void
 }
 
-// Runs calls one at a time, each once those before it have ended, whether or not they failed
 function createQueue(): (call: () => Promise<void>) => Promise<void> {
   let last: Promise<unknown> = Promise.resolve()
   return async (call) => {
@@ -55,7 +54,6 @@ function createQueue(): (call: () => Promise<void>) => Promise<void> {
   }
 }
 
-// Shows a message and hands it to the session, or takes it back when the gateway refuses it
 async function deliver(text: string, session: ProfileSession, view: SpokenView): Promise<void> {
   const said: Said = { role: 'user', text }
   const { turn, approvals } = view.written()
@@ -95,7 +93,6 @@ async function interrupt(
   })
 }
 
-// Not in order after the other calls: one that waits for the turn would wait for this
 async function answer(
   session: ProfileSession,
   view: SpokenView,

@@ -4,7 +4,6 @@ import { expect, it } from 'vitest'
 import { armOffset, spreadArms } from '../src/stage/arm-offset.ts'
 import type { Build } from '../src/stage/arm-offset.ts'
 
-// A torso of one width from the armpits to below the hands
 function build(shoulder: number, halfWidth: number, reach = 0.5): Build {
   const profile = Array.from({ length: 80 }, (_, i) => ({ drop: i / 100, halfWidth }))
   return { shoulder, elbow: 0.2, reach, profile }
@@ -48,7 +47,6 @@ it('never raises the arms far, however wide the body', () => {
   expect(armOffset(build(0.1, 2))).toBeLessThan(Math.PI / 4)
 })
 
-// Where the arm points, once a clip that holds it straight down is spread
 function pointing(side: 1 | -1, angle: number): Vector3 {
   const down = new Quaternion().setFromAxisAngle(new Vector3(0, 0, -side), Math.PI / 2)
   const held = [...down.toArray(), ...down.toArray()]

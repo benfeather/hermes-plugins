@@ -27,7 +27,6 @@ export function ClipRow({ clip }: { readonly clip: Clip }): ReactNode {
   const pickKind = (kind: UseDraft['kind']): void => {
     const next = { ...draft, kind }
     setDraft(next)
-    // A gesture is kept once it has its name
     if (kind === 'gesture' || kind === kept.kind) return
     void run(async () => {
       try {

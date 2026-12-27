@@ -22,7 +22,6 @@ Object.defineProperty(WebSocket.prototype, 'send', {
   },
 })
 
-// The range of a speaking voice, in Hz, and how alike two of its periods are
 const [LOWEST, HIGHEST] = [70, 450]
 const VOICED = 0.8
 const WINDOW_SECONDS = 0.04
@@ -38,8 +37,6 @@ const likeness = (samples: Float32Array, lag: number): number => {
 const isLoud = (samples: Float32Array): boolean =>
   Math.hypot(...samples) / Math.sqrt(samples.length) > 0.02
 
-// The pitch of one window, by the shortest shift that lays it over itself. None in silence and in
-// sounds with no pitch, such as an S
 const pitchesOf = (samples: Float32Array, rate: number): readonly number[] => {
   const shortest = Math.ceil(rate / HIGHEST)
   const scores = Array.from({ length: Math.floor(rate / LOWEST) - shortest }, (_, index) =>
@@ -51,7 +48,6 @@ const pitchesOf = (samples: Float32Array, rate: number): readonly number[] => {
 }
 
 const medianPitch = (sound: AudioBuffer): number => {
-  // Every fourth sample keeps a voice's pitch, and is quick to compare
   const samples = sound.getChannelData(0).filter((_, index) => index % 4 === 0)
   const rate = sound.sampleRate / 4
   const size = Math.round(rate * WINDOW_SECONDS)
@@ -70,12 +66,10 @@ const voiceCheck = {
     handed = 0
   },
   heard: (): boolean => sounds.length > 0,
-  // The median pitch of the first sound since the last reset, in Hz
   pitch: (): number | null => {
     const first = sounds.at(0)
     return first === undefined ? null : medianPitch(first)
   },
-  // How many sessions and messages the page has handed the gateway since the last reset
   handed: (): number => handed,
 }
 Object.assign(window, { voiceCheck })

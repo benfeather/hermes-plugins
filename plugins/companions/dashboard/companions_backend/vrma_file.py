@@ -71,7 +71,6 @@ def check_vrma(file: BinaryIO) -> None:
             f"This is a VRM animation {clip.spec_version}. Only 1.0 works."
         )
     bones = clip.bone_nodes()
-    # The stage plays the first animation of a file
     channels = [channel for each in gltf.animations[:1] for channel in each.channels]
     moves = {each.target.path for each in channels if each.target.node in bones}
     if not moves:

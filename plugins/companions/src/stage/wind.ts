@@ -7,7 +7,6 @@ import { Vector3 } from 'three'
 export type Wind = (time: number, place: Vector3) => Vector3
 
 const FORCE = 0.1
-// How far behind the wind runs at a place, in seconds a metre, so locks do not move as one
 const LAG_ACROSS = 1.6
 const LAG_DOWN = 0.9
 

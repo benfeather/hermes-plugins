@@ -48,11 +48,9 @@ refuses() {
   check "a $1 file is refused, saying why" \
     "$(holds "$panel.querySelector('[role=alert]')?.textContent.includes('$2')")"
 }
-# Forgets the files fetched so far. Hermes alone fills the browser's list of them, which then stops
 forget_fetches() {
   agent-browser eval 'performance.setResourceTimingBufferSize(5000); performance.clearResourceTimings()' >/dev/null
 }
-# Whether the page has since fetched that file and is no longer loading an avatar
 shows_avatar() {
   holds "performance.getEntriesByType('resource').some(({ name }) => name.endsWith('$1')) &&
     document.querySelector('.companions-status').textContent === ''"

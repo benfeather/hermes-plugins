@@ -1,6 +1,3 @@
-// Finds the mouth shape of a sound. Loudness opens the mouth, and the sound's two lowest formants, the
-// resonances of the throat and mouth, say which vowel it opens into.
-
 /** A moment of sound, as an `AnalyserNode` gives it. */
 export interface Spectrum {
   /** The waveform. */
@@ -23,7 +20,6 @@ export type LipSync = (delta: number, heard: Spectrum | undefined) => MouthShape
 
 const CLOSED: MouthShape = { aa: 0, ih: 0, ou: 0, ee: 0, oh: 0 }
 
-// Each vowel's formants in Hz, between a man's and a woman's
 const FORMANTS: Readonly<Record<Vowel, readonly [first: number, second: number]>> = {
   aa: [850, 1200],
   ih: [400, 2000],
@@ -32,15 +28,12 @@ const FORMANTS: Readonly<Record<Vowel, readonly [first: number, second: number]>
   oh: [500, 900],
 }
 
-// Where each formant is looked for, in Hz. They overlap, as the second one of "oh" is low
 const FIRST_FORMANT = [200, 1100] as const
 const SECOND_FORMANT = [900, 3000] as const
 
-// The loudness at which the mouth starts to open and is wide open, in decibels
 const QUIET = -50
 const LOUD = -12
 
-// Seconds the mouth takes to go most of the way into a shape, and out of it
 const OPENING = 0.03
 const CLOSING = 0.08
 
@@ -52,7 +45,6 @@ function openness(samples: Float32Array): number {
   return part ** 2 * (3 - 2 * part)
 }
 
-// The loudest frequency in a range, over a few steps at a time: alone, a step may miss the voice's tone
 function loudest(
   { levels, sampleRate }: Spectrum,
   [lowest, highest]: readonly [number, number],
@@ -71,7 +63,6 @@ function loudest(
   return frequency
 }
 
-// How much a sound is like each vowel, in shares of 1 that favour the closest
 function likeness(sound: Spectrum): MouthShape {
   const first = loudest(sound, FIRST_FORMANT)
   const second = loudest(sound, SECOND_FORMANT)

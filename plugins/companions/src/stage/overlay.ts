@@ -38,7 +38,6 @@ export function createOverlay(vrm: Pick<VRM, 'humanoid' | 'scene'>): Overlay {
   const turned = new Map<Object3D, Quaternion>()
   let hipsPlace: Vector3 | undefined
 
-  // About an axis of the bone's parent
   const turnBone = (bone: Object3D, axis: Vector3, radians: number): void => {
     if (!turned.has(bone)) turned.set(bone, bone.quaternion.clone())
     bone.quaternion.premultiply(new Quaternion().setFromAxisAngle(axis, radians))

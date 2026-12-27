@@ -73,7 +73,6 @@ export interface VoiceDraft {
  */
 export function useVoiceDraft(kept: string, keep: (voice: string) => Promise<void>): VoiceDraft {
   const [voice, setVoice] = useState(kept)
-  // A press of the preview button also leaves the field, so two saves of one voice come at once
   const last = useRef<{ readonly voice?: string; readonly saved: Promise<void> }>({
     voice: kept,
     saved: Promise.resolve(),
@@ -88,7 +87,6 @@ export function useVoiceDraft(kept: string, keep: (voice: string) => Promise<voi
       try {
         await mine.saved
       } catch (error) {
-        // So the next try asks again
         if (last.current === mine) last.current = { saved: Promise.resolve() }
         throw error
       }

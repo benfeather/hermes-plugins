@@ -116,7 +116,6 @@ def read_clip_file(name: str) -> FileResponse:
     path = stored_clip(name)
     if path is None:
         raise HTTPException(404, "There is no uploaded clip of that name.")
-    # Another upload gets another name, so what a name holds never changes
     return FileResponse(
         path,
         media_type="application/octet-stream",

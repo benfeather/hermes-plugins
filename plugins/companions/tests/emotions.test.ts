@@ -14,11 +14,9 @@ const FRAME = 1 / 60
 
 interface Acting {
   readonly vrm: VRM
-  /** Moves the face on by some seconds, and gives what an expression showed at each frame. */
   readonly act: (seconds: number, emotion?: Emotion, heard?: Spectrum) => (name: string) => number[]
 }
 
-// A face whose model has some of the emotions, each of which stills the mouth and the eyelids
 function acting(emotions: readonly Emotion[]): Acting {
   const { vrm } = standingBody('1')
   const manager = vrm.expressionManager!
@@ -28,7 +26,6 @@ function acting(emotions: readonly Emotion[]): Acting {
     expression.overrideBlink = 'block'
     manager.registerExpression(expression)
   }
-  // What the drawn face shows of an expression, after the others have had their say
   const shown = new Map<string, number>()
   for (const expression of manager.expressions) {
     expression.applyWeight = ({ multiplier = 1 } = {}) => {
