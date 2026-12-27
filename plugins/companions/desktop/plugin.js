@@ -2970,6 +2970,41 @@ function parseProfiles(data) {
 // plugins/companions/src/use-conversation.ts
 import { useMemo as useMemo4, useSyncExternalStore } from "react";
 
+// plugins/companions/src/speech/markers.ts
+function isEmotion(name) {
+  return Object.hasOwn(markers_default.emotions, name);
+}
+var EMOTIONS = Object.keys(markers_default.emotions).filter((name) => isEmotion(name));
+var KINDS = {
+  face: (name) => isEmotion(name) ? { emotion: name } : undefined,
+  gesture: (gesture) => ({ gesture })
+};
+var MARKER = new RegExp(String.raw`(?<![\p{L}\p{N}_\x60])\[(?<kind>${Object.keys(KINDS).join("|")}): ?(?<name>[\w\-]{1,${markers_default.nameLimit}})\](?![\(\x60])(?<space>\s*)`, "giu");
+var UNFINISHED = new RegExp(String.raw`\[[a-z]{0,8}(?:: ?[\w\-]{0,${markers_default.nameLimit}}(?:\]\s*)?)?$`, "iu");
+function spaceLeft(before, space) {
+  if (before === "")
+    return "";
+  if (before.endsWith(`
+`))
+    return space.replace(/^[ \t]*\n?/u, "");
+  return /\s$/u.test(before) ? space.replace(/^[ \t]*/u, "") : space;
+}
+function readMarkers(raw, ended) {
+  const known = ended ? raw : raw.replace(UNFINISHED, "");
+  const marks = [];
+  let text = "";
+  let at = 0;
+  for (const { index, 0: marker, groups } of known.matchAll(MARKER)) {
+    text += known.slice(at, index);
+    text += spaceLeft(text, groups?.["space"] ?? "");
+    at = index + marker.length;
+    const said = KINDS[groups?.["kind"]?.toLowerCase() ?? ""]?.(groups?.["name"]?.toLowerCase() ?? "");
+    if (said !== undefined)
+      marks.push({ at: text.length, ...said });
+  }
+  return { text: text + known.slice(at), marks };
+}
+
 // plugins/companions/src/transcript.ts
 function isRow(value) {
   return typeof value === "object" && value !== null;
@@ -2979,14 +3014,24 @@ function stringOf(row, key) {
   return typeof value === "string" ? value : "";
 }
 var USERS_OWN_KINDS = new Set(["", "skill_invocation"]);
+function wasInterrupted(row) {
+  const metadata = row["display_metadata"];
+  return isRow(metadata) && metadata["interrupted"] === true;
+}
+function repliedIn(row) {
+  const text = stringOf(row, "text");
+  return wasInterrupted(row) ? readMarkers(text, false).text : text;
+}
 function entryOf(row) {
   const text = stringOf(row, "text");
   const kind = stringOf(row, "display_kind");
   switch (row["role"]) {
     case "user":
       return text.trim() === "" || !USERS_OWN_KINDS.has(kind) ? undefined : { role: "user", text };
-    case "assistant":
-      return text.trim() === "" || kind === "hidden" ? undefined : { role: "agent", text };
+    case "assistant": {
+      const reply = repliedIn(row);
+      return reply.trim() === "" || kind === "hidden" ? undefined : { role: "agent", text: reply };
+    }
     case "tool":
       return { role: "tool", name: stringOf(row, "name") || "tool", running: false };
     default:
@@ -3281,41 +3326,6 @@ function createProfileSession(profile, gateway, sessions) {
       liveId = undefined;
     }
   };
-}
-
-// plugins/companions/src/speech/markers.ts
-function isEmotion(name) {
-  return Object.hasOwn(markers_default.emotions, name);
-}
-var EMOTIONS = Object.keys(markers_default.emotions).filter((name) => isEmotion(name));
-var KINDS = {
-  face: (name) => isEmotion(name) ? { emotion: name } : undefined,
-  gesture: (gesture) => ({ gesture })
-};
-var MARKER = new RegExp(String.raw`(?<![\p{L}\p{N}_\x60])\[(?<kind>${Object.keys(KINDS).join("|")}): ?(?<name>[\w\-]{1,${markers_default.nameLimit}})\](?![\(\x60])(?<space>\s*)`, "giu");
-var UNFINISHED = new RegExp(String.raw`\[[a-z]{0,8}(?:: ?[\w\-]{0,${markers_default.nameLimit}}(?:\]\s*)?)?$`, "iu");
-function spaceLeft(before, space) {
-  if (before === "")
-    return "";
-  if (before.endsWith(`
-`))
-    return space.replace(/^[ \t]*\n?/u, "");
-  return /\s$/u.test(before) ? space.replace(/^[ \t]*/u, "") : space;
-}
-function readMarkers(raw, ended) {
-  const known = ended ? raw : raw.replace(UNFINISHED, "");
-  const marks = [];
-  let text = "";
-  let at = 0;
-  for (const { index, 0: marker, groups } of known.matchAll(MARKER)) {
-    text += known.slice(at, index);
-    text += spaceLeft(text, groups?.["space"] ?? "");
-    at = index + marker.length;
-    const said = KINDS[groups?.["kind"]?.toLowerCase() ?? ""]?.(groups?.["name"]?.toLowerCase() ?? "");
-    if (said !== undefined)
-      marks.push({ at: text.length, ...said });
-  }
-  return { text: text + known.slice(at), marks };
 }
 
 // plugins/companions/src/speech/marker-stream.ts

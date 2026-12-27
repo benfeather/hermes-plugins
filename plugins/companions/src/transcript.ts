@@ -1,3 +1,5 @@
+import { readMarkers } from './speech/markers.ts'
+
 /** What the user or the agent said. */
 export interface Said {
   readonly role: 'user' | 'agent'
@@ -37,14 +39,27 @@ export function stringOf(row: Row, key: string): string {
 // Hermes stores its own notices, such as a model switch, as rows of the user's with a display kind
 const USERS_OWN_KINDS = new Set(['', 'skill_invocation'])
 
+function wasInterrupted(row: Row): boolean {
+  const metadata = row['display_metadata']
+  return isRow(metadata) && metadata['interrupted'] === true
+}
+
+// An interruption may have cut a marker off at the end of what Hermes stored
+function repliedIn(row: Row): string {
+  const text = stringOf(row, 'text')
+  return wasInterrupted(row) ? readMarkers(text, false).text : text
+}
+
 function entryOf(row: Row): Entry | undefined {
   const text = stringOf(row, 'text')
   const kind = stringOf(row, 'display_kind')
   switch (row['role']) {
     case 'user':
       return text.trim() === '' || !USERS_OWN_KINDS.has(kind) ? undefined : { role: 'user', text }
-    case 'assistant':
-      return text.trim() === '' || kind === 'hidden' ? undefined : { role: 'agent', text }
+    case 'assistant': {
+      const reply = repliedIn(row)
+      return reply.trim() === '' || kind === 'hidden' ? undefined : { role: 'agent', text: reply }
+    }
     case 'tool':
       return { role: 'tool', name: stringOf(row, 'name') || 'tool', running: false }
     default:

@@ -194,16 +194,13 @@ The avatar's face shows how a sentence is meant. The companion's section of the 
 
 The page takes the markers out of what it shows and says, and the plugin takes them out of the replies that Hermes stores. A marker can still show in the normal chat in these cases:
 
-- **An interrupted reply** is stored as it was streamed. No Hermes hook sees it.
+- **An interrupted reply** is stored as it was streamed, even with a marker that the interruption cut off, such as `[face:ha`. No Hermes hook sees it.
 - **A reply that is still arriving**, in a companion's session that is open in the normal chat. The stored reply replaces it.
 - **Text before a tool call** is stored with its markers when signed reasoning follows it, since the model's API refuses a changed conversation, and in a runtime that calls the model itself, such as the Codex app server.
 - **A draft** that Hermes has the model go on from, such as a reply cut off at its length limit.
 - **A reply that is only a marker** is stored with it, since Hermes ignores a rewrite that leaves no text.
 
-The Companions page takes the markers out of those replies too. It shows one in two cases:
-
-- **A marker glued to a word**, such as `edges[face:surprised]`, is left as text, here and in the normal chat, since code is written like that.
-- **A marker that an interruption cut off**, such as `[face:ha`, is dropped while the reply arrives. Hermes stores it, so it shows when the page opens the conversation again.
+The Companions page takes the markers out of those replies too, also when it opens the conversation again. It leaves one alone only when it is glued to a word, such as `edges[face:surprised]`: code is written like that, so it stays as text here and in the normal chat.
 
 The model is still sent its earlier replies with their markers, since it stops writing any once it sees none of its own. To do so, the plugin keeps what the model wrote with markers in its own database, `plugin-data/companions/data.db` under the default Hermes root. It is deleted with its session, and kept while the session is only archived. A reply that the plugin can't match for certain, such as one that was edited or compressed, is sent as Hermes stores it.
 

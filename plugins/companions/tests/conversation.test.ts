@@ -107,6 +107,27 @@ it('resumes the current session, with what the normal chat added to it', async (
   expect(again.gateway.stored()).toHaveLength(1)
 })
 
+it('drops a marker that an interruption cut off from the stored reply alone', async () => {
+  const first = talk()
+  await first.send('hello')
+  first.gateway.finish()
+  first.close()
+  const { id } = first.gateway.stored()[0]!
+  first.gateway.store(id, {
+    role: 'assistant',
+    text: '[face:sad] Good. [face:ha',
+    row_id: 3,
+    display_metadata: { interrupted: true },
+  })
+  first.gateway.store(id, { role: 'assistant', text: 'The type is [face:ha', row_id: 4 })
+  const again = await reopened(first)
+  expect(again.lines()).toStrictEqual([
+    'user: hello',
+    'agent: Good. ',
+    'agent: The type is [face:ha',
+  ])
+})
+
 it('follows a turn that still runs when it opens', async () => {
   const first = talk()
   await first.send('hello')
