@@ -7,7 +7,7 @@ export type Sound = (manner?: Manner) => Promise<void>
 /** Hears the names of the gestures marked in a sentence, in order, as it starts to sound. */
 export type GestureListener = (gestures: readonly string[]) => void
 
-/** Plays sounds, one at a time. */
+/** Plays sounds, one at a time: each one stops the one before it. */
 export interface Speaker {
   /** Asks the browser to allow sound. It does so for a page the user has clicked or typed in. */
   readonly unlock: () => void
@@ -66,6 +66,7 @@ export function createSpeaker(): Speaker {
       throw new Error('The browser blocks sound until you click or type in the page.')
     }
     delay.delayTime.value = latencyOf(context)
+    playing?.stop()
     const source = new AudioBufferSourceNode(context, { buffer })
     source.connect(context.destination)
     source.connect(delay)

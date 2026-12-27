@@ -25,17 +25,23 @@ function fakeAnalyser(): object {
   return { getFloatTimeDomainData: connect, getFloatFrequencyData: connect }
 }
 const stops: (() => void)[] = []
+const sounding = new Set<object>()
 function fakeSource(): object {
   const source = new EventTarget()
+  const start = (): void => {
+    sounding.add(source)
+  }
   const stop = (): void => {
+    sounding.delete(source)
     source.dispatchEvent(new Event('ended'))
   }
   stops.push(stop)
-  return Object.assign(source, { connect, start: connect, stop })
+  return Object.assign(source, { connect, start, stop })
 }
 
 beforeEach(() => {
   stops.length = 0
+  sounding.clear()
   vi.stubGlobal('AudioContext', fakeContext)
   vi.stubGlobal('AnalyserNode', fakeAnalyser)
   vi.stubGlobal('AudioBufferSourceNode', fakeSource)
@@ -88,4 +94,14 @@ it('still hears a sound that started before the one it replaced had ended', asyn
   void (await speaker.load(FILE))()
   stops[0]!()
   expect(speaker.heard()).toBeDefined()
+})
+
+it('stops the sound that plays when another one starts', async () => {
+  const speaker = createSpeaker()
+  speaker.unlock()
+  const first = (await speaker.load(FILE))()
+  void (await speaker.load(FILE))({ emotion: 'happy', gestures: [] })
+  expect(sounding.size).toBe(1)
+  await expect(first).resolves.toBeUndefined()
+  expect(speaker.emotion()).toBe('happy')
 })
