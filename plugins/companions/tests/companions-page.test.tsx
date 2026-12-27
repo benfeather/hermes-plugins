@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { fakeGateway } from '@hermes-plugins/ui/testing/gateway'
 import { act, screen, waitFor, within } from '@testing-library/react'
+import type { FakeGateway } from '@hermes-plugins/ui/testing/gateway'
 import type { RenderResult } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 import { beforeEach, expect, it } from 'vitest'
@@ -74,6 +75,12 @@ it('frees the stage when the page closes', async () => {
   page.unmount()
   expect(stage.live()).toBe(0)
 })
+
+async function settled(): Promise<void> {
+  await new Promise((resolve) => {
+    setImmediate(resolve)
+  })
+}
 
 const message = (): HTMLTextAreaElement => screen.getByRole('textbox', { name: 'Message' })
 const transcript = (): HTMLElement => screen.getByRole('region', { name: 'Transcript' })
@@ -151,6 +158,34 @@ it('gives back a message that was not taken, and says why', async () => {
   await userEvent.type(await screen.findByRole('textbox'), 'hello{Enter}')
   expect((await screen.findByRole('alert')).textContent).toBe('The gateway is full.')
   expect(message().value).toBe('hello')
+})
+
+it('keeps a message that was not taken out of the box of another profile', async () => {
+  const gateway = fakeGateway()
+  const answered = Promise.withResolvers<void>()
+  const slow: FakeGateway = {
+    ...gateway,
+    request: async (method, params) => {
+      if (method === 'prompt.submit') await answered.promise
+      return gateway.request(method, params)
+    },
+  }
+  open(fakeStage(), listProfiles, slow)
+  gateway.failNext('prompt.submit', 'The gateway is full.')
+  await userEvent.type(await screen.findByRole('textbox'), 'for default{Enter}')
+  await userEvent.click(screen.getByRole('option', { name: 'coder' }))
+  await act(async () => {
+    answered.resolve()
+    await settled()
+  })
+  expect(message().value).toBe('')
+})
+
+it('keeps what the user is typing when another profile is picked', async () => {
+  open(fakeStage())
+  await userEvent.type(await screen.findByRole('textbox'), 'a draft')
+  await userEvent.click(screen.getByRole('option', { name: 'coder' }))
+  expect(message().value).toBe('a draft')
 })
 
 it('shows each profile its own conversation', async () => {

@@ -1,5 +1,5 @@
 import { ErrorMessage, IconButton } from '@hermes-plugins/ui'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { KeyboardEvent, ReactNode } from 'react'
 
 import type { Conversation } from './conversation.ts'
@@ -23,9 +23,19 @@ function MicFailure({ why }: { readonly why: string }): ReactNode {
   )
 }
 
+// Asked after a wait, during which the user may have picked another profile
+function useIsCurrent(conversation: Conversation): () => boolean {
+  const current = useRef(conversation)
+  useEffect(() => {
+    current.current = conversation
+  }, [conversation])
+  return () => current.current === conversation
+}
+
 /**
  * The box the user types a message in, or speaks it with the mic: Enter sends it, and Shift+Enter
- * starts a line. It gives back a message that was not taken.
+ * starts a line. It gives back a message that was not taken, while it still speaks to the same
+ * conversation.
  * @param props - The conversation, and whether the agent is thinking or waiting.
  * @returns The text box.
  */
@@ -40,12 +50,13 @@ export function TextBox({ conversation, thinking, waiting }: TextBoxProps): Reac
   useEffect(() => {
     conversation.listen(listening)
   }, [conversation, listening])
+  const isCurrent = useIsCurrent(conversation)
 
   const send = async (message: string): Promise<void> => {
     setSending(true)
     const taken = await conversation.send(message)
     setSending(false)
-    if (!taken) setText((typedSince) => typedSince || message)
+    if (!taken && isCurrent()) setText((typedSince) => typedSince || message)
   }
   const sendTyped = (): void => {
     if (text.trim() === '') return
