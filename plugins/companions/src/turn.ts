@@ -3,6 +3,8 @@ import type { GatewayEvent } from '@hermes/plugin-sdk'
 import { parseApproval } from './approval.ts'
 import type { Approval } from './approval.ts'
 import type { State } from './companion.ts'
+import { parseConnection } from './connection.ts'
+import type { Connection } from './connection.ts'
 import { parseQuestion, QUESTION_TOOL } from './question.ts'
 import type { Question } from './question.ts'
 import { stringOf } from './transcript.ts'
@@ -28,6 +30,8 @@ export interface ConversationView {
   readonly questions: readonly Question[]
   /** Whether the agent asks questions the page has yet to find: Hermes sends no event of a set. */
   readonly isMissingQuestions: boolean
+  /** The apps the turn waits for the user to connect. */
+  readonly connection: Connection | undefined
 }
 
 /** A conversation with nothing said. */
@@ -41,6 +45,7 @@ export const emptyView: ConversationView = {
   approvals: [],
   questions: [],
   isMissingQuestions: false,
+  connection: undefined,
 }
 
 type Payload = NonNullable<GatewayEvent['payload']>
@@ -84,12 +89,22 @@ export function withoutQuestions(view: ConversationView, id: string): Conversati
 }
 
 /**
+ * Takes back a request to connect apps, answered or not.
+ * @param view - The conversation that may wait for it.
+ * @param id - The request's ID.
+ * @returns The conversation without it.
+ */
+export function withoutConnection(view: ConversationView, id: string): ConversationView {
+  return view.connection?.id === id ? { ...view, connection: undefined } : view
+}
+
+/**
  * Says whether a conversation waits for the user.
  * @param view - The conversation.
- * @returns Whether a permission or an answer is asked for.
+ * @returns Whether a permission, an answer or the connection of an app is asked for.
  */
-export function isWaiting({ approvals, questions }: ConversationView): boolean {
-  return approvals.length > 0 || questions.length > 0
+export function isWaiting({ approvals, questions, connection }: ConversationView): boolean {
+  return approvals.length > 0 || questions.length > 0 || connection !== undefined
 }
 
 /**
@@ -98,7 +113,8 @@ export function isWaiting({ approvals, questions }: ConversationView): boolean {
  * @returns The conversation, waiting for nothing.
  */
 export function withoutWaits(view: ConversationView): ConversationView {
-  return { ...view, approvals: [], questions: [], isMissingQuestions: false }
+  const { approvals, questions, isMissingQuestions, connection } = emptyView
+  return { ...view, approvals, questions, isMissingQuestions, connection }
 }
 
 function withToolsEnded(entries: readonly Entry[]): readonly Entry[] {
@@ -168,6 +184,19 @@ const askApproval: Step = (view, payload) => {
   return { ...view, approvals: [...withoutApproval(view, approval.id).approvals, approval] }
 }
 
+const askToConnect: Step = (view, payload) => {
+  const connection = parseConnection(payload)
+  return connection === undefined ? view : { ...view, connection }
+}
+
+const moveConnection: Step = (view, payload) => {
+  if (payload['settled'] === true) return withoutConnection(view, stringOf(payload, 'op_id'))
+  const next = parseConnection(payload)
+  const { connection } = view
+  const isNewer = next?.id === connection?.id && Number(next?.seq) > Number(connection?.seq)
+  return isNewer ? { ...view, connection: next } : view
+}
+
 function endTurn(view: ConversationView): ConversationView {
   const entries = withToolsEnded(view.entries)
   return { ...withoutWaits(view), entries, state: 'idle', turn: 'none', open: false }
@@ -193,13 +222,15 @@ const steps: Readonly<Record<string, Step>> = {
   'tool.complete': endTool,
   'approval.request': askApproval,
   'clarify.request': askQuestion,
+  'connection.request': askToConnect,
 }
 
-// Hermes withdraws a request whatever has become of its turn here
+// Hermes withdraws or moves a request whatever has become of its turn here
 const withdrawals: Readonly<Record<string, Step>> = {
   'approval.settled': (view, payload) => withoutApproval(view, stringOf(payload, 'prompt_id')),
   'clarify.settled': (view, payload) => withoutQuestions(view, stringOf(payload, 'prompt_id')),
   'request.cancel': withdrawSet,
+  'connection.update': moveConnection,
 }
 
 /**
@@ -252,6 +283,7 @@ export function failWithinTurn(view: ConversationView, error: unknown): Conversa
  * @returns The conversation, idle, with the error's message. What waits for the user still does.
  */
 export function fail(view: ConversationView, error: unknown): ConversationView {
-  const { approvals, questions, isMissingQuestions } = view
-  return { ...endTurn(view), approvals, questions, isMissingQuestions, error: messageOf(error) }
+  const { approvals, questions, isMissingQuestions, connection } = view
+  const waits = { approvals, questions, isMissingQuestions, connection }
+  return { ...endTurn(view), ...waits, error: messageOf(error) }
 }

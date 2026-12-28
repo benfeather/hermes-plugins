@@ -4,7 +4,7 @@ calls the `terminal` tool for a message with "use a tool", and with a command th
 user's approval for in one with "ask me first". It answers one with "use markdown" in Markdown, one
 with "show emotions" with a marker for each emotion and one with "make gestures" with a marker for each
 default gesture, and fails for one with "fail now". It calls the `clarify` tool for a message with a
-phrase of QUESTIONS. `GET /asked` lists the messages of each request it streamed an answer to, the
+phrase of QUESTIONS, and `manage_connections` for one with a phrase of APPS. `GET /asked` lists the messages of each request it streamed an answer to, the
 oldest first."""
 
 import json
@@ -56,6 +56,20 @@ QUESTIONS = {
     "let me pick several": [SEVERAL],
     "ask me a set": [CHOICE, SEVERAL, OPEN],
 }
+# The made-up app of connect-check.sh, where the dev stack mounts this checkout
+NOTES = {
+    "mcp": True,
+    "command": "python3",
+    "args": ["/plugins/plugins/companions/scripts/notes-server.py"],
+}
+LOCKED = NOTES | {"args": [*NOTES["args"], "--locked"], "env_keys": ["NOTES_KEY"]}
+SIGNED = {"mcp": True, "url": "http://localhost:8011/mcp", "auth": "oauth"}
+APPS = {
+    "connect my notes": [{"name": "check-notes"} | LOCKED],
+    "connect two apps": [{"name": "check-diary"} | NOTES, {"name": "check-recipes"} | NOTES],
+    "connect my calendar": [{"name": "check-calendar"} | SIGNED],
+    "connect a broken app": [{"name": "check-broken", "mcp": True, "command": "false"}],
+}
 Call = tuple[str, dict[str, object]]
 
 
@@ -77,6 +91,9 @@ def call_for(asked: str) -> Call | None:
     for phrase, questions in QUESTIONS.items():
         if phrase in asked:
             return "clarify", {"questions": questions}
+    for phrase, apps in APPS.items():
+        if phrase in asked:
+            return "manage_connections", {"action": "install", "connectors": apps}
     return None
 
 

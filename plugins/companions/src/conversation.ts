@@ -1,4 +1,5 @@
 import type { Approval } from './approval.ts'
+import type { Connection, ConnectionReply } from './connection.ts'
 import type { CurrentSessions } from './current-sessions.ts'
 import { createQuestioner } from './questioner.ts'
 import type { Questioner } from './questioner.ts'
@@ -8,7 +9,15 @@ import { createSpokenView } from './speech/spoken-view.ts'
 import type { Address } from './speech/spoken-view.ts'
 import type { SpeechOutput, SpokenView } from './speech/spoken-view.ts'
 import type { Said } from './transcript.ts'
-import { emptyView, fail, failWithinTurn, send, withoutApproval, withoutWaits } from './turn.ts'
+import {
+  emptyView,
+  fail,
+  failWithinTurn,
+  send,
+  withoutApproval,
+  withoutConnection,
+  withoutWaits,
+} from './turn.ts'
 import type { ConversationView } from './turn.ts'
 
 /**
@@ -42,6 +51,11 @@ export interface Conversation {
    * view's `error`, and the question waits on.
    */
   readonly answerQuestion: Questioner['answer']
+  /**
+   * Answers for the apps the turn waits on. A failure is the view's `error`, and they wait on. It
+   * never rejects.
+   */
+  readonly answerConnection: (connection: Connection, reply: ConnectionReply) => Promise<void>
   /** Says how the user is addressing the avatar, which listens to them. */
   readonly listen: (address: Address | undefined) => void
 }
@@ -85,6 +99,7 @@ async function deliver(text: string, session: ProfileSession, view: SpokenView):
       entries: written.entries.filter((entry) => entry !== said),
       approvals: before.approvals,
       questions: before.questions,
+      connection: before.connection,
     })
     throw error
   }
@@ -113,16 +128,29 @@ async function interrupt(
   }, failWithinTurn)
 }
 
-async function answer(
+function answersIn(
   session: ProfileSession,
   view: SpokenView,
-  ...[approval, choice]: Parameters<Conversation['answer']>
-): Promise<void> {
-  try {
-    await session.answer(approval, choice)
-    view.show({ ...withoutApproval(view.written(), approval.id), error: undefined })
-  } catch (error) {
-    view.show(failWithinTurn(view.written(), error))
+): Pick<Conversation, 'answer' | 'answerConnection'> {
+  const attempt = async (answer: () => Promise<(now: ConversationView) => ConversationView>) => {
+    try {
+      const settle = await answer()
+      view.show({ ...settle(view.written()), error: undefined })
+    } catch (error) {
+      view.show(failWithinTurn(view.written(), error))
+    }
+  }
+  return {
+    answer: (approval, choice) =>
+      attempt(async () => {
+        await session.answer(approval, choice)
+        return (now) => withoutApproval(now, approval.id)
+      }),
+    answerConnection: (connection, reply) =>
+      attempt(async () => {
+        const isWaiting = await session.answerConnection(connection, reply)
+        return (now) => (isWaiting ? now : withoutConnection(now, connection.id))
+      }),
   }
 }
 
@@ -194,7 +222,7 @@ export function createConversation(
       await attempt(leave, failWithinTurn)
     },
     interrupt: () => interrupt(session, { view, output, attempt }),
-    answer: (approval, choice) => answer(session, view, approval, choice),
+    ...answersIn(session, view),
     answerQuestion: questioner.answer,
     listen: view.listen,
   }

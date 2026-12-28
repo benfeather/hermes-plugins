@@ -2,12 +2,13 @@ import type { GatewayEvent, host } from '@hermes/plugin-sdk'
 
 import type { CurrentSessions } from './current-sessions.ts'
 import type { Approval } from './approval.ts'
+import type { Connection, ConnectionReply } from './connection.ts'
 import type { Question } from './question.ts'
 import { parseTranscript, stringOf } from './transcript.ts'
 import type { Row } from './transcript.ts'
 import { emptyView, isQuestionCall, withQuestions } from './turn.ts'
 import type { ConversationView } from './turn.ts'
-import { openApprovals, openCalls, openQuestions } from './waiting-turn.ts'
+import { openApprovals, openCalls, openConnection, openQuestions } from './waiting-turn.ts'
 
 /** The Webapp's connection to the gateway. */
 export type Gateway = Pick<typeof host, 'request' | 'onEvent'>
@@ -35,6 +36,10 @@ export interface ProfileSession {
    * waited for it.
    */
   readonly answerQuestion: (question: Question, answer: string | undefined) => Promise<boolean>
+  /**
+   * Answers a request to connect apps. It resolves to whether Hermes still waits for more of them.
+   */
+  readonly answerConnection: (connection: Connection, reply: ConnectionReply) => Promise<boolean>
   /** Leaves the session, so the next message starts another. */
   readonly leave: () => Promise<void>
 }
@@ -74,6 +79,7 @@ function viewOf(resumed: Row): ConversationView {
     state: 'thinking',
     turn: 'running',
     approvals: openApprovals(resumed),
+    connection: openConnection(resumed),
     isMissingQuestions: questions.length === 0 && calls.some((call) => isQuestionCall(call)),
   }
 }
@@ -94,11 +100,33 @@ async function readQuestions(
   return openQuestions(record(await gateway.request('session.resume', params)))
 }
 
+// The gateway's code for a request to connect apps that is over
+const CONNECTION_OVER = 4004
+
+async function replyTo(
+  gateway: Gateway,
+  { id: op_id }: Connection,
+  reply: ConnectionReply,
+  owned: Row,
+): Promise<boolean> {
+  try {
+    if ('again' in reply) {
+      const params = { ...owned, connectors: [reply.again], reconnect: true }
+      return record(await gateway.request('connectors.connect', params))['settled'] !== true
+    }
+    const params = { ...owned, op_id, result: reply.result }
+    return record(await gateway.request('connection.respond', params))['settled'] !== true
+  } catch (error) {
+    if (error instanceof Error && 'code' in error && error.code === CONNECTION_OVER) return false
+    throw error
+  }
+}
+
 function answersOf(
   profile: string,
   gateway: Gateway,
   live: () => string | undefined,
-): Pick<ProfileSession, 'answer' | 'answerQuestion'> {
+): Pick<ProfileSession, 'answer' | 'answerQuestion' | 'answerConnection'> {
   return {
     answer: async (approval, choice) => {
       await gateway.request('approval.respond', answerTo(approval, choice, live()))
@@ -113,6 +141,10 @@ function answersOf(
       const params = { profile, request_id, question_id, answer: answer ?? null }
       const { status } = record(await gateway.request('clarify.lock', params))
       return status !== 'expired'
+    },
+    answerConnection: (connection, reply) => {
+      const owner = { type: 'session', session_id: live() }
+      return replyTo(gateway, connection, reply, { profile, owner })
     },
   }
 }

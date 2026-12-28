@@ -2,6 +2,7 @@ import { ErrorMessage, IconButton, useStoredFlag } from '@hermes-plugins/ui'
 import type { ReactNode } from 'react'
 
 import { ApprovalPopup } from './approval-popup.tsx'
+import { ConnectionPopup } from './connection-popup.tsx'
 import type { Conversation } from './conversation.ts'
 import { QuestionPopup } from './question-popup.tsx'
 import { Subtitle } from './subtitle.tsx'
@@ -16,6 +17,42 @@ export interface ChatControlsProps {
   readonly view: ConversationView
 }
 
+// One at a time, that of a permission first
+function Popup({ conversation, view }: ChatControlsProps): ReactNode {
+  const [approval] = view.approvals
+  const [question] = view.questions
+  const { connection } = view
+  if (approval !== undefined) {
+    return (
+      <ApprovalPopup
+        approval={approval}
+        entries={view.entries}
+        onAnswer={(choice) => {
+          void conversation.answer(approval, choice)
+        }}
+      />
+    )
+  }
+  if (question !== undefined) {
+    return (
+      <QuestionPopup
+        question={question}
+        onAnswer={(answer) => {
+          void conversation.answerQuestion(question, answer)
+        }}
+      />
+    )
+  }
+  if (connection === undefined) return null
+  return (
+    <ConnectionPopup
+      key={connection.id}
+      connection={connection}
+      onReply={(reply) => conversation.answerConnection(connection, reply)}
+    />
+  )
+}
+
 /**
  * The conversation over the stage: the transcript, the subtitle, the text box and their buttons.
  * @param props - The conversation and its view.
@@ -23,27 +60,9 @@ export interface ChatControlsProps {
  */
 export function ChatControls({ conversation, view }: ChatControlsProps): ReactNode {
   const [hidden, setHidden] = useStoredFlag('companions.transcript-hidden')
-  const [approval] = view.approvals
-  const [question] = view.questions
   return (
     <div className="companions-chat">
-      {approval !== undefined && (
-        <ApprovalPopup
-          approval={approval}
-          entries={view.entries}
-          onAnswer={(choice) => {
-            void conversation.answer(approval, choice)
-          }}
-        />
-      )}
-      {approval === undefined && question !== undefined && (
-        <QuestionPopup
-          question={question}
-          onAnswer={(answer) => {
-            void conversation.answerQuestion(question, answer)
-          }}
-        />
-      )}
+      <Popup conversation={conversation} view={view} />
       <div className="companions-tools">
         <IconButton
           icon="add"
