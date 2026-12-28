@@ -57,6 +57,11 @@ QUESTIONS = {
     "ask me a set": [CHOICE, SEVERAL, OPEN],
 }
 Call = tuple[str, dict[str, object]]
+SPIKE_CALLS: dict[str, Call] = {
+    "run it as root": ("terminal", {"command": "sudo id -un"}),
+    "use the secret skill": ("skill_view", {"name": "spike-secret"}),
+    "let me pick a theme": ("set_theme", {"picker": "accent"}),
+}
 
 
 asked_with: list[list[dict[str, object]]] = []
@@ -74,6 +79,9 @@ def call_for(asked: str) -> Call | None:
         return "terminal", {"command": COMMAND}
     if "ask me first" in asked:
         return "terminal", {"command": ASKED_COMMAND}
+    for phrase, call in SPIKE_CALLS.items():
+        if phrase in asked:
+            return call
     for phrase, questions in QUESTIONS.items():
         if phrase in asked:
             return "clarify", {"questions": questions}

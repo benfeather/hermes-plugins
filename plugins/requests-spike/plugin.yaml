@@ -1,0 +1,4 @@
+name: requests-spike
+version: 0.0.0
+description: Throwaway probe of who may answer a request that Hermes sends to a session's viewers.
+author: Ben Feather
