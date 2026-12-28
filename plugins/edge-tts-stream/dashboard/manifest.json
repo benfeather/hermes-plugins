@@ -1,0 +1,6 @@
+{
+  "name": "edge-tts-stream",
+  "label": "Edge TTS",
+  "description": "Voice, preview and file settings for Edge TTS.",
+  "api": "edge_settings.py"
+}

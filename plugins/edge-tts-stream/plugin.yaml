@@ -1,4 +1,4 @@
 name: edge-tts-stream
-version: 1.0.0
-description: Stream Microsoft Edge speech as 24 kHz mono PCM for Hermes voice playback.
+version: 1.1.0
+description: Stream Microsoft Edge speech and save MP3, WAV or Ogg Opus files.
 author: Ben Feather

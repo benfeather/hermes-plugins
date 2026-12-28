@@ -4,17 +4,24 @@ Plugins for the [Hermes agent](https://github.com/NousResearch/hermes-agent).
 
 ## edge-tts-stream
 
-`edge-tts-stream` decodes Microsoft Edge speech as it arrives and sends 24 kHz mono PCM to Hermes. Each sentence goes to Microsoft's online speech service. The plugin needs Python 3.11 or newer, `edge-tts` and PyAV (`av`) in Hermes' Python environment.
+Edge TTS Stream provides live speech and audio files. It needs Python 3.11 or newer, `edge-tts` and PyAV (`av`) in Hermes' Python environment, plus FFmpeg on the host for WAV and Ogg/Opus. Speech and preview text go to Microsoft's online Edge service.
 
 ```sh
 hermes plugins install benfeather/hermes-plugins#plugins/edge-tts-stream --no-enable
 hermes plugins enable edge-tts-stream
+hermes config set tts.provider edge-tts-stream
+hermes config set tts.streaming.provider edge-tts-stream
 ```
 
-Merge these keys into your Hermes config and restart Hermes. Setting only the streaming provider leaves your file and attachment provider in place.
+Restart Hermes and open **Settings → Plugins → Edge TTS Stream**. Select a profile with the plugin enabled. Choose a language and voice, adjust speed, pitch and volume, then preview before saving. Administrator-managed fields are read-only. Changes apply to the next speech request.
+
+**Auto** uses MP3 for ordinary files and Ogg/Opus for Discord and other voice messages. You can also select MP3, WAV or Ogg/Opus for files. Hermes may convert attachments to meet a messaging platform's requirements. Live playback always uses 24 kHz mono PCM.
+
+The same settings are available in the profile config. To keep another provider for files, set only `tts.streaming.provider`.
 
 ```yaml
 tts:
+  provider: edge-tts-stream
   streaming:
     provider: edge-tts-stream
 plugins:
@@ -24,9 +31,9 @@ plugins:
         voice: en-IE-EmilyNeural
         rate: '+10%'
         pitch: '+15Hz'
+        volume: '+0%'
+        output_format: auto
 ```
-
-The defaults are `en-US-AriaNeural`, `+0%` and `+0Hz`. Use signed percentages for rate and signed Hz for pitch. To use the same plugin for MP3 files, also set `tts.provider` to `edge-tts-stream`.
 
 ## wiki-browser
 
