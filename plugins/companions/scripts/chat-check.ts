@@ -1,5 +1,6 @@
-// The page's half of chat-check.sh, turn-check.sh, approval-check.sh and connection-check.sh: reads Hermes back through its own API, which the
-// Webapp's session lists and chats use, and follows what the page shows.
+// The page's half of chat-check.sh, turn-check.sh, approval-check.sh, clarify-check.sh, connect-check.sh
+// and connection-check.sh: reads Hermes back through its own API, which the Webapp's session lists and
+// chats use, and follows what the page shows.
 import type { host } from '@hermes/plugin-sdk'
 
 declare global {

@@ -1,2 +1,0 @@
-Worktree: this one, on branch feat/companions-connect.
-Done: merge of main b465b66 settled; this branch's "connection" renamed to app-connection (AppConnection, view.appConnection, answerAppConnection, .companions-app-connection), main's src/connection.ts untouched; unit tests for New conversation and a lost connection (seen red by mutation), both added to connect-check.sh. Next: fresh stack companions-75, run connect, connection, clarify, approval, turn, chat checks; then the gate; delete this file. Tried and failed: nothing.
