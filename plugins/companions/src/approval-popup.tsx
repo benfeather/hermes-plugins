@@ -7,12 +7,13 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@hermes/plugin-sdk'
-import { useEffect, useRef, useState } from 'react'
+import { useState } from 'react'
 import type { MouseEvent, ReactNode } from 'react'
 
 import { APPROVAL_CLASS } from './approval-rules.ts'
 import type { Approval } from './approval.ts'
 import type { Entry } from './transcript.ts'
+import { usePopupFocus } from './use-popup-focus.ts'
 
 /** The request the user answers, the conversation it stopped, and what takes the answer. */
 export interface ApprovalPopupProps {
@@ -118,38 +119,17 @@ function Answers({ choices, isConfirming, onPress, onBack }: AnswersProps): Reac
  * @returns The popup.
  */
 export function ApprovalPopup({ approval, entries, onAnswer }: ApprovalPopupProps): ReactNode {
-  const box = useRef<HTMLElement>(null)
-  const opener = useRef<Element>(null)
-  const asked = useRef(approval.id)
+  const { takeFocus, autoFocus } = usePopupFocus(approval.id)
   const [confirmingFor, setConfirmingFor] = useState<string>()
   const isConfirming = confirmingFor === approval.id
-  useEffect(() => {
-    if (asked.current === approval.id) return
-    asked.current = approval.id
-    box.current?.focus()
-  }, [approval.id])
   const answer = (event: MouseEvent, choice: string): void => {
-    if (event.detail > 1) box.current?.focus()
+    if (event.detail > 1) takeFocus()
     else if (choice === 'always' && !isConfirming) setConfirmingFor(approval.id)
     else onAnswer(choice)
   }
   return (
     <Dialog open modal={false}>
-      <DialogContent
-        className={APPROVAL_CLASS}
-        showCloseButton={false}
-        onOpenAutoFocus={(event) => {
-          event.preventDefault()
-          opener.current = document.activeElement
-          if (event.currentTarget instanceof HTMLElement) box.current = event.currentTarget
-          box.current?.focus()
-        }}
-        onCloseAutoFocus={(event) => {
-          event.preventDefault()
-          const lost = document.activeElement === document.body
-          if (lost && opener.current instanceof HTMLElement) opener.current.focus()
-        }}
-      >
+      <DialogContent className={APPROVAL_CLASS} showCloseButton={false} {...autoFocus}>
         <DialogHeader>
           <DialogTitle>Allow {toolOf(entries)} to run?</DialogTitle>
           <DialogDescription>{approval.description}</DialogDescription>

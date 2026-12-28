@@ -3,6 +3,12 @@
 # through HERMES_PORT. It needs `agent-browser` and `jq`.
 AGENT_BROWSER_SESSION=$(basename "$0" .sh)
 export AGENT_BROWSER_SESSION
+
+# A check's speech would sound on the machine of whoever runs it. Muted, the page still plays and
+# measures it
+MUTED=--mute-audio
+AGENT_BROWSER_ARGS=$MUTED
+export AGENT_BROWSER_ARGS
 trap 'agent-browser close >/dev/null 2>&1 || true' EXIT
 
 # Hermes greets a new user with a dialog, which can cover the page at any time after sign-in

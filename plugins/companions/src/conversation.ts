@@ -2,13 +2,23 @@ import type { Approval } from './approval.ts'
 import { createConnection } from './connection.ts'
 import type { Connection, WatchedGateway } from './connection.ts'
 import type { CurrentSessions } from './current-sessions.ts'
+import { createQuestioner } from './questioner.ts'
+import type { Questioner } from './questioner.ts'
 import { createProfileSession } from './session.ts'
 import type { ProfileSession } from './session.ts'
 import { createSpokenView } from './speech/spoken-view.ts'
 import type { Address } from './speech/spoken-view.ts'
 import type { SpeechOutput, SpokenView } from './speech/spoken-view.ts'
 import type { Said } from './transcript.ts'
-import { disconnect, emptyView, fail, failWithinTurn, send, withoutApproval } from './turn.ts'
+import {
+  disconnect,
+  emptyView,
+  fail,
+  failWithinTurn,
+  send,
+  withoutApproval,
+  withoutWaits,
+} from './turn.ts'
 import type { ConversationView } from './turn.ts'
 
 /**
@@ -41,6 +51,11 @@ export interface Conversation {
   readonly interrupt: () => Promise<void>
   /** Answers a tool call that waits for permission. A failure is the view's `error`, and it waits on. */
   readonly answer: (approval: Approval, choice: string) => Promise<void>
+  /**
+   * Answers a question the turn waits on, or skips it with an undefined answer. A failure is the
+   * view's `error`, and the question waits on.
+   */
+  readonly answerQuestion: Questioner['answer']
   /** Says how the user is addressing the avatar, which listens to them. */
   readonly listen: (address: Address | undefined) => void
 }
@@ -84,6 +99,7 @@ async function deliver(text: string, session: ProfileSession, view: SpokenView):
       ...written,
       entries: written.entries.filter((entry) => entry !== said),
       approvals: before.approvals,
+      questions: before.questions,
     })
     throw error
   }
@@ -108,7 +124,7 @@ async function interrupt(
   await attempt(async () => {
     if (view.written().turn === 'none') return
     await session.interrupt()
-    view.show({ ...view.written(), approvals: [] })
+    view.show(withoutWaits(view.written()))
   }, failWithinTurn)
 }
 
@@ -151,7 +167,7 @@ async function leave(
   const { turn, own } = view.written()
   if (turn === 'running' && own) {
     await session.interrupt()
-    view.show({ ...view.written(), approvals: [] })
+    view.show(withoutWaits(view.written()))
   }
   await session.leave()
   view.show(emptyView)
@@ -174,13 +190,14 @@ interface Hearing {
   readonly gateway: WatchedGateway
   readonly connection: Connection
   readonly attempt: Attempt
+  readonly questioner: Questioner
 }
 
 // Opens the session, and again whenever some of its events may have gone unheard
 function hearGateway(
   session: ProfileSession,
   view: SpokenView,
-  { gateway, connection, attempt }: Hearing,
+  { gateway, connection, attempt, questioner }: Hearing,
 ): () => void {
   const open = (): void => {
     void attempt(async () => {
@@ -188,10 +205,9 @@ function hearGateway(
     }, fail)
   }
   const stopEvents = gateway.onEvent('*', (event) => {
-    if (!session.owns(event)) return
     // The Webapp says so of a session whose events Hermes could not repeat after a drop
-    if (event.type === 'session.replay_gap') open()
-    else view.hear(event)
+    if (event.type === 'session.replay_gap' && session.owns(event)) open()
+    else questioner.hear(event)
   })
   const stopConnection = connection.follow({
     onLost: () => {
@@ -233,6 +249,7 @@ export function createConversation(
     start.check()
   })
   const start = createStart(view.written)
+  const questioner = createQuestioner(session, view)
 
   const attempt: Attempt = async (call, failed) => {
     try {
@@ -250,7 +267,7 @@ export function createConversation(
     follow: (onChange) => {
       changed = onChange
       output.speaker.unlock()
-      const stopHearing = hearGateway(session, view, { gateway, connection, attempt })
+      const stopHearing = hearGateway(session, view, { gateway, connection, attempt, questioner })
       return () => {
         changed = undefined
         stopHearing()
@@ -271,6 +288,7 @@ export function createConversation(
     },
     interrupt: () => interrupt(session, { view, output, attempt }),
     answer: (approval, choice) => answer(session, view, approval, choice),
+    answerQuestion: questioner.answer,
     listen: view.listen,
   }
 }

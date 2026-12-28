@@ -56,6 +56,7 @@ Each check is the recipe of one feature of `companions`, and its header says wha
 - [chat-check.sh](../../plugins/companions/scripts/chat-check.sh): a message becomes a normal session of the picked profile.
 - [turn-check.sh](../../plugins/companions/scripts/turn-check.sh): the page's states through a turn, its tool calls, an interruption, a failure.
 - [approval-check.sh](../../plugins/companions/scripts/approval-check.sh): a tool call that needs permission waits for the answer and obeys it.
+- [clarify-check.sh](../../plugins/companions/scripts/clarify-check.sh): a question of the agent's, alone or in a set, waits for the answer and gets it.
 - [connection-check.sh](../../plugins/companions/scripts/connection-check.sh): the page says when the connection to Hermes is lost, and catches up once it is back.
 - [speech-check.sh](../../plugins/companions/scripts/speech-check.sh): the reply is spoken in order and the mouth follows the sound.
 - [mic-check.sh](../../plugins/companions/scripts/mic-check.sh): a spoken question is transcribed, sent and answered.

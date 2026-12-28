@@ -1,6 +1,6 @@
 import type { GatewayEvent } from '@hermes/plugin-sdk'
 
-import { emptyView, hear } from '../turn.ts'
+import { emptyView, hear, isWaiting } from '../turn.ts'
 import type { ConversationView } from '../turn.ts'
 import { createMarkerStream, withoutMarkers } from './marker-stream.ts'
 import type { UnmarkedEvent } from './marker-stream.ts'
@@ -36,6 +36,10 @@ export interface SpokenView {
    * reply's markers are neither shown nor said.
    */
   readonly hear: (event: GatewayEvent) => void
+  /** Says a question the agent asks, after what is being said, unless the user stopped the sound. */
+  readonly say: (question: string) => void
+  /** Stops saying what the user has answered. What the turn says next is heard. */
+  readonly hush: () => void
   /** Stops the sound at once, and says nothing more before the next turn starts. */
   readonly silence: () => void
   /**
@@ -72,15 +76,30 @@ function shownOf(
   const sentence = speech.sentence()
   const failure = speech.failure()
   const unheard = speech.pending() && written.state === 'idle' ? 'thinking' : written.state
-  const asks = written.approvals.length > 0
   const spoken = sentence === undefined ? unheard : 'talking'
-  const state = asks ? 'thinking' : spoken
+  const state = isWaiting(written) ? 'thinking' : spoken
   const listens = address === 'recording' || (address === 'typing' && state === 'idle')
   return {
     ...written,
     state: listens ? 'listening' : state,
     reply: failure === undefined ? (sentence ?? '') : lastSentence(written.reply),
     error: written.error ?? failure?.message,
+  }
+}
+
+function questionsAloud(
+  speech: Speech,
+  isSilenced: () => boolean,
+  refresh: () => void,
+): Pick<SpokenView, 'say' | 'hush'> {
+  return {
+    say: (question) => {
+      if (!isSilenced()) speech.read({ text: question, marks: [] }, true)
+    },
+    hush: () => {
+      speech.stop()
+      refresh()
+    },
   }
 }
 
@@ -147,6 +166,7 @@ export function createSpokenView(
       }
       refresh()
     },
+    ...questionsAloud(speech, () => silenced, refresh),
     silence,
     listen: (next) => {
       address = next

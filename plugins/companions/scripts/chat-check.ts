@@ -56,9 +56,10 @@ const chatCheck = {
     const resumed = asJson(await sdk.host.request('session.resume', params))
     const replies = listOf(resumed, 'display_messages').filter((row) => row['role'] === 'assistant')
     const metadata = replies.at(-1)?.['display_metadata']
+    const sets = resumed['open_requests']
     return {
       running: resumed['running'],
-      waiting: listOf(resumed, 'prompts').length,
+      waiting: listOf(resumed, 'prompts').length + (Array.isArray(sets) ? sets.length : 0),
       interrupted: isJson(metadata) && metadata['interrupted'] === true,
     }
   },

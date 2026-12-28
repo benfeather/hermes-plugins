@@ -2,6 +2,7 @@ import { scopeRules, theme, uiStyles } from '@hermes-plugins/ui'
 import type { StyleRule } from '@hermes-plugins/ui'
 
 import { approvalStyles } from './approval-rules.ts'
+import { questionStyles } from './question-rules.ts'
 import { clipsRules } from './settings/clips-rules.ts'
 import { settingsRules } from './settings/settings-rules.ts'
 import { speechRules } from './settings/speech-rules.ts'
@@ -115,4 +116,5 @@ export const companionsStyles = [
   scopeRules(ROOT, thinkingMotionRules, '@media (prefers-reduced-motion:no-preference)'),
   thinkingKeyframes,
   approvalStyles,
+  questionStyles,
 ].join('\n')

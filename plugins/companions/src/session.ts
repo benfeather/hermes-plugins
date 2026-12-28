@@ -3,11 +3,12 @@ import type { GatewayEvent, host } from '@hermes/plugin-sdk'
 import type { CurrentSessions } from './current-sessions.ts'
 import type { Approval } from './approval.ts'
 import { createSubmissionId, runsOwnTurn } from './own-turns.ts'
+import type { Question } from './question.ts'
 import { parseTranscript, stringOf } from './transcript.ts'
 import type { Row } from './transcript.ts'
-import { emptyView } from './turn.ts'
+import { emptyView, isQuestionCall, withQuestions } from './turn.ts'
 import type { ConversationView } from './turn.ts'
-import { openApprovals, openCalls } from './waiting-turn.ts'
+import { openApprovals, openCalls, openQuestions } from './waiting-turn.ts'
 
 /** The Webapp's connection to the gateway. */
 export type Gateway = Pick<typeof host, 'request' | 'onEvent'>
@@ -30,6 +31,13 @@ export interface ProfileSession {
   readonly answer: (approval: Approval, choice: string) => Promise<void>
   /** Lets go of the live session, which is then opened again before its next use. */
   readonly letGo: () => void
+  /** Reads the questions the open session waits for, which it stays open for. */
+  readonly questions: () => Promise<readonly Question[]>
+  /**
+   * Answers a question, or skips it with an undefined answer. It resolves to whether Hermes still
+   * waited for it.
+   */
+  readonly answerQuestion: (question: Question, answer: string | undefined) => Promise<boolean>
   /** Leaves the session, so the next message starts another. */
   readonly leave: () => Promise<void>
 }
@@ -68,15 +76,19 @@ function idOf(session: Row, key: string): string {
 function viewOf(resumed: Row): ConversationView {
   // The server built into the Webapp, which stands in for a gateway that is down, projects `messages`
   const entries = parseTranscript(resumed['display_messages'] ?? resumed['messages'])
-  const view: ConversationView = { ...emptyView, entries }
+  const questions = openQuestions(resumed)
+  // A command of a plugin's can ask too, outside any turn
+  const view = withQuestions({ ...emptyView, entries }, questions)
   if (resumed['running'] !== true) return view
+  const calls = openCalls(resumed)
   return {
     ...view,
-    entries: [...entries, ...openCalls(resumed)],
+    entries: [...entries, ...calls],
     state: 'thinking',
     turn: 'running',
     own: runsOwnTurn(resumed),
     approvals: openApprovals(resumed),
+    isMissingQuestions: questions.length === 0 && calls.some((call) => isQuestionCall(call)),
   }
 }
 
@@ -108,6 +120,38 @@ async function submitTo(gateway: Gateway, liveId: string, text: string): Promise
   } catch (error) {
     if (!isIdRefused(error)) throw error
     await gateway.request('prompt.submit', message)
+  }
+}
+
+async function readQuestions(
+  profile: string,
+  gateway: Gateway,
+  sessions: CurrentSessions,
+): Promise<readonly Question[]> {
+  const params = { profile, session_id: await sessions.read(profile), omit_messages: true }
+  return openQuestions(record(await gateway.request('session.resume', params)))
+}
+
+function answersOf(
+  profile: string,
+  gateway: Gateway,
+  live: () => string | undefined,
+): Pick<ProfileSession, 'answer' | 'answerQuestion'> {
+  return {
+    answer: async (approval, choice) => {
+      await gateway.request('approval.respond', answerTo(approval, choice, live()))
+    },
+    answerQuestion: async ({ requestId: request_id, questionId: question_id }, answer) => {
+      if (question_id === undefined) {
+        // An empty answer is a skip
+        const params = { session_id: live(), request_id, answer: answer ?? '' }
+        const { status } = record(await gateway.request('clarify.respond', params))
+        return status !== 'already_resolved'
+      }
+      const params = { profile, request_id, question_id, answer: answer ?? null }
+      const { status } = record(await gateway.request('clarify.lock', params))
+      return status !== 'expired'
+    },
   }
 }
 
@@ -165,9 +209,8 @@ export function createProfileSession(
         if (!isNotFound(error)) throw error
       }
     },
-    answer: async (approval, choice) => {
-      await gateway.request('approval.respond', answerTo(approval, choice, liveId))
-    },
+    ...answersOf(profile, gateway, () => liveId),
+    questions: () => readQuestions(profile, gateway, sessions),
     letGo: () => {
       liveId = undefined
     },

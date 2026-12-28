@@ -4,7 +4,7 @@ calls the `terminal` tool for a message with "use a tool", and with a command th
 user's approval for in one with "ask me first". It answers one with "use markdown" in Markdown, one
 with "show emotions" with a marker for each emotion and one with "make gestures" with a marker for each
 default gesture. Its answer to one with "at length" takes half a minute, and it fails for one with
-"fail now". `GET /asked` lists the
+"fail now". It calls the `clarify` tool for a message with a phrase of QUESTIONS. `GET /asked` lists the
 messages of each request it streamed an answer to, the oldest first."""
 
 import json
@@ -44,6 +44,20 @@ GESTURES = (
     "back after the storm. [gesture:backflip] We can all do without it for another day or two."
 )
 PIECE = 5
+CHOICE = {"question": "Which colour?", "choices": ["Red", "Green", "Blue"]}
+SEVERAL = {
+    "question": "Which fruit?",
+    "choices": ["Apple", "Pear", "Plum"],
+    "multi_select": True,
+}
+OPEN = {"question": "What is it called?"}
+QUESTIONS = {
+    "let me choose": [CHOICE],
+    "let me name it": [OPEN],
+    "let me pick several": [SEVERAL],
+    "ask me a set": [CHOICE, SEVERAL, OPEN],
+}
+Call = tuple[str, dict[str, object]]
 
 
 asked_with: list[list[dict[str, object]]] = []
@@ -53,6 +67,18 @@ def chunk(delta: dict[str, object], finish: str | None = None) -> bytes:
     choice = {"index": 0, "delta": delta, "finish_reason": finish}
     body = {"id": "slow", "object": "chat.completion.chunk", "choices": [choice]}
     return f"data: {json.dumps(body | {'created': 0, 'model': 'slow'})}\n\n".encode()
+
+
+def call_for(asked: str) -> Call | None:
+    """The tool a message has the model call, with its arguments."""
+    if "use a tool" in asked:
+        return "terminal", {"command": COMMAND}
+    if "ask me first" in asked:
+        return "terminal", {"command": ASKED_COMMAND}
+    for phrase, questions in QUESTIONS.items():
+        if phrase in asked:
+            return "clarify", {"questions": questions}
+    return None
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -88,8 +114,7 @@ class Handler(BaseHTTPRequestHandler):
             self.send_json(200, {"object": "chat.completion", "choices": [choice]})
         else:
             asked_with.append(messages)
-            asks = ASKED_COMMAND if "ask me first" in asked else None
-            command = COMMAND if "use a tool" in asked else asks
+            call = call_for(asked)
             marked = EMOTIONS if "show emotions" in asked else None
             marked = GESTURES if "make gestures" in asked else marked
             if marked:
@@ -99,11 +124,11 @@ class Handler(BaseHTTPRequestHandler):
             else:
                 reply = MARKDOWN if "use markdown" in asked else REPLY
                 reply = LONG_REPLY if "at length" in asked else reply
-                words = ("Let me look. " if command else reply).split(" ")
+                words = ("Let me look. " if call else reply).split(" ")
                 pieces = [f"{word} " for word in words]
-            self.stream(pieces, command=command)
+            self.stream(pieces, call)
 
-    def stream(self, pieces: list[str], *, command: str | None) -> None:
+    def stream(self, pieces: list[str], call: Call | None) -> None:
         self.send_response(200)
         self.send_header("Content-Type", "text/event-stream")
         self.end_headers()
@@ -111,15 +136,13 @@ class Handler(BaseHTTPRequestHandler):
             for piece in pieces:
                 _ = self.wfile.write(chunk({"content": piece}))
                 time.sleep(WORD_SECONDS)
-            if command:
-                function = {
-                    "name": "terminal",
-                    "arguments": json.dumps({"command": command}),
-                }
-                call = {"index": 0, "id": f"call_{time.time_ns()}", "type": "function"}
-                calls = [call | {"function": function}]
+            if call:
+                name, arguments = call
+                function = {"name": name, "arguments": json.dumps(arguments)}
+                made = {"index": 0, "id": f"call_{time.time_ns()}", "type": "function"}
+                calls = [made | {"function": function}]
                 _ = self.wfile.write(chunk({"tool_calls": calls}))
-            _ = self.wfile.write(chunk({}, "tool_calls" if command else "stop"))
+            _ = self.wfile.write(chunk({}, "tool_calls" if call else "stop"))
             _ = self.wfile.write(b"data: [DONE]\n\n")
         except (BrokenPipeError, ConnectionResetError):
             # Hermes hangs up on an interrupted reply
