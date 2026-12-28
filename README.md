@@ -35,6 +35,17 @@ plugins:
         output_format: auto
 ```
 
+## opus-loader
+
+Loads libopus for Discord voice where Hermes logs `Opus codec not found`, as in a NixOS service. It needs `discord.py` in Hermes' Python environment and libopus on the host.
+
+```sh
+hermes plugins install benfeather/hermes-plugins#plugins/opus-loader --no-enable
+hermes plugins enable opus-loader
+```
+
+On NixOS, use this flake's `opus-loader` package, which brings libopus and its path. An installed copy only finds a library the dynamic loader can.
+
 ## wiki-browser
 
 `wiki-browser` adds a read-only **Wiki** page to the Hermes Webapp. The page lists the Markdown notes committed to a Git checkout of your wiki and renders them, following `[[wikilinks]]` and relative links between notes. It shows only what is committed on `HEAD`. Drafts, hidden folders such as `.obsidian/`, symlinks, and files other than Markdown stay out of the page.

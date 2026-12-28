@@ -1,0 +1,4 @@
+name: opus-loader
+version: 1.0.0
+description: Load libopus for Discord voice where Hermes can't find it, as on NixOS.
+author: Ben Feather

@@ -41,6 +41,11 @@
         let
           # A plugin as Hermes loads it, without what only builds or checks it. Named after the plugin:
           # Hermes' `extraPlugins` links each package under its derivation's name
+          # What a package adds to its plugin's own files
+          extras.opus-loader = ''
+            echo ${lib.getLib pkgs.libopus}/lib/libopus${pkgs.stdenv.hostPlatform.extensions.sharedLibrary} \
+              >$out/libopus-path
+          '';
           plugin =
             name:
             pkgs.runCommandLocal name { } ''
@@ -50,6 +55,7 @@
               for dir in dashboard desktop; do
                 if [ -d "$dir" ]; then cp -r --no-preserve=mode "$dir" $out; fi
               done
+              ${extras.${name} or ""}
             '';
         in
         lib.genAttrs (builtins.attrNames (
