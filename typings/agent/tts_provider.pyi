@@ -1,0 +1,9 @@
+from collections.abc import Iterator
+
+class TTSProvider:
+    @property
+    def name(self) -> str: ...
+    def synthesize(self, text: str, output_path: str, **kwargs: object) -> str: ...
+    def stream(
+        self, text: str, *, format: str = "opus", **kwargs: object
+    ) -> Iterator[bytes]: ...

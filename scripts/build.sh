@@ -6,8 +6,8 @@ cd "$(dirname "$0")/.."
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 stale=0
-for plugin in plugins/*/; do
-  plugin=${plugin%/}
+for entry in plugins/*/src/plugin.tsx; do
+  plugin=${entry%/src/plugin.tsx}
   bundle=$plugin/desktop/plugin.js
   notices=$plugin/desktop/THIRD-PARTY-LICENSES.txt
   out=$bundle

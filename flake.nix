@@ -15,8 +15,14 @@
           "x86_64-darwin"
           "x86_64-linux"
         ] (system: f nixpkgs.legacyPackages.${system});
-      # The Python the dashboard backend runs on inside Hermes, as far as its imports go
-      python = pkgs: pkgs.python3.withPackages (ps: [ ps.fastapi ]);
+      # Python dependencies the plugins import inside Hermes
+      python =
+        pkgs:
+        pkgs.python3.withPackages (ps: [
+          ps.fastapi
+          ps.av
+          ps.edge-tts
+        ]);
       pythonTools = pkgs: [
         pkgs.basedpyright
         pkgs.ruff
@@ -39,7 +45,10 @@
             pkgs.runCommandLocal name { } ''
               mkdir $out
               cd ${./plugins + "/${name}"}
-              cp -r --no-preserve=mode plugin.yaml __init__.py dashboard desktop $out
+              cp --no-preserve=mode plugin.yaml __init__.py $out
+              for dir in dashboard desktop; do
+                if [ -d "$dir" ]; then cp -r --no-preserve=mode "$dir" $out; fi
+              done
             '';
         in
         lib.genAttrs (builtins.attrNames (
