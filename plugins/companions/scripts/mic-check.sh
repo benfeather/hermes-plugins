@@ -50,8 +50,7 @@ open_page() {
   local profile=$1
   shift
   agent-browser close >/dev/null 2>&1 || true
-  AGENT_BROWSER_ARGS=$(printf '%s\n' "$@")
-  export AGENT_BROWSER_ARGS
+  AGENT_BROWSER_ARGS=$(printf '%s\n' "$MUTED" "$@")
   open_webapp
   agent-browser eval "$(bun build --no-bundle "$here/mic-check.ts"); undefined" >/dev/null
   open_companions
