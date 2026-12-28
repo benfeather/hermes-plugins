@@ -273,6 +273,7 @@ plugins/companions/scripts/stage-check.sh
 | `turn-check.sh`         | The page follows a turn: its states, tool calls, interruptions, failures and a turn already running |
 | `approval-check.sh`     | A tool call that needs permission waits for your answer, and obeys it                               |
 | `clarify-check.sh`      | A question of the agent's, alone or in a set, waits for your answer, and gets it                    |
+| `connect-check.sh`      | An app the agent asks to connect waits for you, takes its key or sign-in, and can be skipped        |
 | `speech-check.sh`       | The reply is said in order, the mouth moves only while it is heard, and a message cuts it off       |
 | `first-audio.sh`        | The first sound comes before the reply is complete. It prints both times                            |
 | `mic-check.sh`          | A spoken question is transcribed, sent and answered, and silence sends nothing                      |

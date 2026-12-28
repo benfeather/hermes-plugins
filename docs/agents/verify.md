@@ -57,6 +57,7 @@ Each check is the recipe of one feature of `companions`, and its header says wha
 - [turn-check.sh](../../plugins/companions/scripts/turn-check.sh): the page's states through a turn, its tool calls, an interruption, a failure.
 - [approval-check.sh](../../plugins/companions/scripts/approval-check.sh): a tool call that needs permission waits for the answer and obeys it.
 - [clarify-check.sh](../../plugins/companions/scripts/clarify-check.sh): a question of the agent's, alone or in a set, waits for the answer and gets it.
+- [connect-check.sh](../../plugins/companions/scripts/connect-check.sh): an app the agent asks to connect is allowed, signed in to, tried again or skipped on the page.
 - [speech-check.sh](../../plugins/companions/scripts/speech-check.sh): the reply is spoken in order and the mouth follows the sound.
 - [mic-check.sh](../../plugins/companions/scripts/mic-check.sh): a spoken question is transcribed, sent and answered.
 - [voice-check.sh](../../plugins/companions/scripts/voice-check.sh): each profile speaks in its picked voice.

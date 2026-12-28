@@ -19,9 +19,11 @@ notes_server=/plugins/plugins/companions/scripts/notes-server.py
 secret=made-up-secret-42
 
 forget_apps() {
-  in_hermes sh -c "pkill -f '$notes_server 8011'; sed -i '/^NOTES_KEY=/d' /opt/data/.env
-    for app in notes diary recipes calendar broken; do hermes mcp remove check-\$app; done
-    hermes -p coder mcp remove check-recipes" </dev/null >/dev/null 2>&1 || true
+  in_hermes pkill --full "$notes_server 8011" || true
+  # Removing an app asks first, and takes the end of its input for a yes
+  in_hermes sh -c "sed -i '/^NOTES_KEY=/d' /opt/data/.env
+    for app in notes recipes calendar; do hermes mcp remove check-\$app; done" \
+    </dev/null >/dev/null 2>&1 || true
 }
 clean_up() {
   agent-browser close >/dev/null 2>&1 || true
@@ -100,20 +102,16 @@ button Allow
 link="$(app 'Check Calendar')?.querySelector('a[target=_blank]')"
 check 'an app with a sign-in offers its page' "$(holds "$link" 30)"
 picture sign-in
-visit="import sys, urllib.request as r
-class Stay(r.HTTPRedirectHandler):
-  def redirect_request(self, *a): return None
-try: r.build_opener(Stay).open(sys.argv[1])
-except r.HTTPError as back: print(back.headers['Location'])"
-back=$(in_hermes python3 -c "$visit" "$(agent-browser eval "$link.href" | jq --raw-output .)")
-agent-browser eval "window.open($(jq --null-input --arg url "$back" '$url'), '_blank', 'noopener'); undefined" >/dev/null
+signed_in=$(in_hermes curl --silent --location --output /dev/null --write-out '%{http_code}' \
+  "$(agent-browser eval "$link.href" | jq --raw-output .)")
+check "the visit to it ends at Hermes (it answered $signed_in)" "$([[ $signed_in == 200 ]] && echo true)"
 ends_told 'an app that was signed in to' '["connected"]'
 
 ask 'connect a broken app' 'Check Broken'
 button Allow
-failed="$(app 'Check Broken')?.dataset.state === 'failed'"
+did_fail="$(app 'Check Broken')?.dataset.state === 'failed'"
 check 'an app that fails says so, and can be tried again' \
-  "$(holds "$failed && $card.querySelector('[type=submit]').textContent === 'Try again'" 40)"
+  "$(holds "$did_fail && $card.querySelector('[type=submit]').textContent === 'Try again'" 40)"
 picture failed
 button Skip
 ends_told 'an app that failed, skipped' '["skipped"]'

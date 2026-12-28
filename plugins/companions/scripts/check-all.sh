@@ -13,7 +13,7 @@ here=$(cd "$(dirname "$0")" && pwd)
 root=$(cd "$here/../../.." && pwd)
 
 # In this order: a check that uploads files comes after those that count on the defaults
-checks=(stage chat turn approval clarify speech mic voice spoken-style marker clip upload)
+checks=(stage chat turn approval clarify connect speech mic voice spoken-style marker clip upload)
 
 doctor() {
   local status
