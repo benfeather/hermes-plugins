@@ -2,6 +2,7 @@ import type { GatewayEvent, host } from '@hermes/plugin-sdk'
 
 import type { CurrentSessions } from './current-sessions.ts'
 import type { Approval } from './approval.ts'
+import { createSubmissionId, runsOwnTurn } from './own-turns.ts'
 import { parseTranscript, stringOf } from './transcript.ts'
 import type { Row } from './transcript.ts'
 import { emptyView } from './turn.ts'
@@ -38,6 +39,16 @@ function isNotFound(error: unknown): boolean {
   return error instanceof Error && 'code' in error && NOT_FOUND.has(error.code)
 }
 
+// The server built into the Webapp refuses the ID before it does anything with the message
+function isIdRefused(error: unknown): boolean {
+  return (
+    error instanceof Error &&
+    'code' in error &&
+    error.code === 4000 &&
+    error.message.includes('submission_id')
+  )
+}
+
 function record(value: unknown): Row {
   if (typeof value !== 'object' || value === null) {
     throw new TypeError('Hermes sent a malformed session.')
@@ -62,6 +73,7 @@ function viewOf(resumed: Row): ConversationView {
     entries: [...entries, ...openCalls(resumed)],
     state: 'thinking',
     turn: 'running',
+    own: runsOwnTurn(resumed),
     approvals: openApprovals(resumed),
   }
 }
@@ -71,6 +83,19 @@ function answerTo({ id, jobs }: Approval, choice: string, liveId: string | undef
   const answer = { session_id: liveId, request_id: id, choice }
   if (jobs.length === 0 || choice === 'deny') return answer
   return { ...answer, include: jobs.map(({ index }) => index) }
+}
+
+async function submitTo(gateway: Gateway, liveId: string, text: string): Promise<void> {
+  // `queued` makes a turn of its own of a message that arrives before the interrupted one has
+  // ended, where Hermes would otherwise fold it into that one as a correction
+  const message = { session_id: liveId, text, queued: true }
+  try {
+    const submission = { ...message, submission_id: createSubmissionId() }
+    await gateway.request('prompt.submit', submission)
+  } catch (error) {
+    if (!isIdRefused(error)) throw error
+    await gateway.request('prompt.submit', message)
+  }
 }
 
 /**
@@ -110,9 +135,7 @@ export function createProfileSession(
   }
   const submit = async (text: string): Promise<void> => {
     liveId ??= await create()
-    // `queued` makes a turn of its own of a message that arrives before the interrupted one has
-    // ended, where Hermes would otherwise fold it into that one as a correction
-    await gateway.request('prompt.submit', { session_id: liveId, text, queued: true })
+    await submitTo(gateway, liveId, text)
   }
 
   return {

@@ -2970,6 +2970,16 @@ function parseProfiles(data) {
 // plugins/companions/src/use-conversation.ts
 import { useMemo as useMemo4, useSyncExternalStore } from "react";
 
+// plugins/companions/src/rows.ts
+function rowOf(value) {
+  return typeof value === "object" && value !== null ? { ...value } : undefined;
+}
+function rowsOf(value) {
+  if (!Array.isArray(value))
+    return [];
+  return value.map((item) => rowOf(item)).filter((row) => row !== undefined);
+}
+
 // plugins/companions/src/speech/markers.ts
 function isEmotion(name) {
   return Object.hasOwn(markers_default.emotions, name);
@@ -3044,14 +3054,17 @@ function parseTranscript(messages) {
   return messages.filter((message) => isRow(message)).map((row) => entryOf(row)).filter((entry) => entry !== undefined);
 }
 
-// plugins/companions/src/rows.ts
-function rowOf(value) {
-  return typeof value === "object" && value !== null ? { ...value } : undefined;
+// plugins/companions/src/own-turns.ts
+var PREFIX = "companions-";
+function createSubmissionId() {
+  return `${PREFIX}${crypto.getRandomValues(new Uint32Array(4)).join("-")}`;
 }
-function rowsOf(value) {
-  if (!Array.isArray(value))
-    return [];
-  return value.map((item) => rowOf(item)).filter((row) => row !== undefined);
+function isOwnSubmission(submissionId) {
+  return submissionId.startsWith(PREFIX);
+}
+function runsOwnTurn(resumed) {
+  const started = rowsOf(resumed["pending"]).find((row) => row["status"] === "started");
+  return started !== undefined && isOwnSubmission(stringOf(started, "input_id"));
 }
 
 // plugins/companions/src/approval.ts
@@ -3124,6 +3137,7 @@ var emptyView = {
   reply: "",
   error: undefined,
   turn: "none",
+  own: false,
   open: false,
   approvals: []
 };
@@ -3177,6 +3191,11 @@ var complete = (view, payload) => {
   const delivered = payload["response_previewed"] === true || payload["response_reused"] === true;
   return endTurn(view.open || !delivered ? withText(view, text) : view);
 };
+var startTurn = (view, payload) => {
+  const id = stringOf(payload, "user_submission_id");
+  const own = id === "" ? view.turn === "awaited" : isOwnSubmission(id);
+  return { ...view, state: "thinking", turn: "running", own };
+};
 var steps = {
   "message.delta": hearText,
   "message.interim": hearInterim,
@@ -3188,7 +3207,7 @@ var steps = {
 function hear(view, event) {
   const payload = event.payload ?? {};
   if (event.type === "message.start")
-    return { ...view, state: "thinking", turn: "running" };
+    return startTurn(view, payload);
   if (event.type === "error") {
     return { ...endTurn(view), error: stringOf(payload, "message") || "Hermes reported an error." };
   }
@@ -3200,7 +3219,7 @@ function hear(view, event) {
 }
 function send(view, said) {
   const entries = [...withToolsEnded(view.entries), said];
-  return { ...emptyView, entries, state: "thinking", turn: "awaited" };
+  return { ...emptyView, entries, state: "thinking", turn: "awaited", own: true };
 }
 function messageOf(error) {
   return error instanceof Error ? error.message : String(error);
@@ -3235,6 +3254,9 @@ var NOT_FOUND = new Set([4001, 4007]);
 function isNotFound(error) {
   return error instanceof Error && "code" in error && NOT_FOUND.has(error.code);
 }
+function isIdRefused(error) {
+  return error instanceof Error && "code" in error && error.code === 4000 && error.message.includes("submission_id");
+}
 function record(value) {
   if (typeof value !== "object" || value === null) {
     throw new TypeError("Hermes sent a malformed session.");
@@ -3257,6 +3279,7 @@ function viewOf(resumed) {
     entries: [...entries, ...openCalls(resumed)],
     state: "thinking",
     turn: "running",
+    own: runsOwnTurn(resumed),
     approvals: openApprovals(resumed)
   };
 }
@@ -3265,6 +3288,17 @@ function answerTo({ id, jobs }, choice, liveId) {
   if (jobs.length === 0 || choice === "deny")
     return answer;
   return { ...answer, include: jobs.map(({ index }) => index) };
+}
+async function submitTo(gateway, liveId, text) {
+  const message = { session_id: liveId, text, queued: true };
+  try {
+    const submission = { ...message, submission_id: createSubmissionId() };
+    await gateway.request("prompt.submit", submission);
+  } catch (error) {
+    if (!isIdRefused(error))
+      throw error;
+    await gateway.request("prompt.submit", message);
+  }
 }
 function createProfileSession(profile, gateway, sessions) {
   let liveId;
@@ -3292,7 +3326,7 @@ function createProfileSession(profile, gateway, sessions) {
   };
   const submit = async (text) => {
     liveId ??= await create();
-    await gateway.request("prompt.submit", { session_id: liveId, text, queued: true });
+    await submitTo(gateway, liveId, text);
   };
   return {
     owns: (event) => liveId !== undefined && event.session_id === liveId,
@@ -3719,6 +3753,8 @@ function createQueue2() {
   };
 }
 async function deliver(text, session, view) {
+  if (!session.isOpen())
+    view.show(await session.resume());
   const said = { role: "user", text };
   const before = view.written();
   view.silence();
@@ -3754,6 +3790,32 @@ async function interrupt(session, { view, output, attempt }) {
     view.show({ ...view.written(), approvals: [] });
   }, failWithinTurn);
 }
+function createStart(view) {
+  let start = Promise.withResolvers();
+  const isAwaited = () => view().turn === "awaited";
+  return {
+    passed: async () => {
+      if (!isAwaited())
+        return;
+      start = Promise.withResolvers();
+      await start.promise;
+    },
+    check: (ended = false) => {
+      if (ended || !isAwaited())
+        start.resolve();
+    }
+  };
+}
+async function leave(session, view, start) {
+  await start.passed();
+  const { turn, own } = view.written();
+  if (turn === "running" && own) {
+    await session.interrupt();
+    view.show({ ...view.written(), approvals: [] });
+  }
+  await session.leave();
+  view.show(emptyView);
+}
 async function answer(session, view, ...[approval, choice]) {
   try {
     await session.answer(approval, choice);
@@ -3766,7 +3828,11 @@ function createConversation(profile, gateway, sessions, output) {
   const session = createProfileSession(profile, gateway, sessions);
   const inOrder = createQueue2();
   let changed;
-  const view = createSpokenView(profile, output, () => changed?.());
+  const view = createSpokenView(profile, output, () => {
+    changed?.();
+    start.check();
+  });
+  const start = createStart(view.written);
   const attempt = async (call, failed) => {
     try {
       return await inOrder(call);
@@ -3777,15 +3843,6 @@ function createConversation(profile, gateway, sessions, output) {
   };
   const open = async () => {
     view.show(await session.resume());
-  };
-  const leave = async () => {
-    await session.leave();
-    view.show(emptyView);
-  };
-  const sendNow = async (text) => {
-    if (!session.isOpen())
-      await open();
-    return deliver(text, session, view);
   };
   return {
     profile,
@@ -3801,18 +3858,19 @@ function createConversation(profile, gateway, sessions, output) {
       return () => {
         changed = undefined;
         stopHearing();
+        start.check(true);
         view.silence();
       };
     },
     send: async (text) => {
       output.speaker.unlock();
       view.silence();
-      const taken = await attempt(() => sendNow(text), fail);
+      const taken = await attempt(() => deliver(text, session, view), fail);
       return taken ?? false;
     },
     startNew: async () => {
       view.silence();
-      await attempt(leave, failWithinTurn);
+      await attempt(() => leave(session, view, start), failWithinTurn);
     },
     interrupt: () => interrupt(session, { view, output, attempt }),
     answer: (approval, choice) => answer(session, view, approval, choice),

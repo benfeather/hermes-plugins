@@ -3,7 +3,8 @@
 calls the `terminal` tool for a message with "use a tool", and with a command that Hermes asks the
 user's approval for in one with "ask me first". It answers one with "use markdown" in Markdown, one
 with "show emotions" with a marker for each emotion and one with "make gestures" with a marker for each
-default gesture, and fails for one with "fail now". `GET /asked` lists the
+default gesture. Its answer to one with "at length" takes half a minute, and it fails for one with
+"fail now". `GET /asked` lists the
 messages of each request it streamed an answer to, the oldest first."""
 
 import json
@@ -16,6 +17,7 @@ COMMAND = "sleep 3; echo done"
 # Hermes asks about any script given to a shell. This one prints `ran-42`, which its own text lacks
 ASKED_COMMAND = "bash -c 'echo ran-$((40 + 2))'"
 REPLY = "This is a slow reply, streamed word by word. " * 6
+LONG_REPLY = REPLY * 7
 MARKDOWN = """Here is **the first part** of the reply.
 
 ```sh
@@ -96,6 +98,7 @@ class Handler(BaseHTTPRequestHandler):
                 ]
             else:
                 reply = MARKDOWN if "use markdown" in asked else REPLY
+                reply = LONG_REPLY if "at length" in asked else reply
                 words = ("Let me look. " if command else reply).split(" ")
                 pieces = [f"{word} " for word in words]
             self.stream(pieces, command=command)

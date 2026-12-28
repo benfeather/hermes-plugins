@@ -29,7 +29,10 @@ export interface Conversation {
    * view's `error`.
    */
   readonly send: (text: string) => Promise<boolean>
-  /** Leaves the current session for a new one, which starts with the next message. */
+  /**
+   * Leaves the current session for a new one, which starts with the next message. It first interrupts a
+   * turn that this page started, and stays when Hermes refuses that. One of the normal chat's runs on.
+   */
   readonly startNew: () => Promise<void>
   /** Stops the sound at once, and then the turn in hand, with no message to follow it. */
   readonly interrupt: () => Promise<void>
@@ -56,6 +59,7 @@ function createQueue(): <T>(call: () => Promise<T>) => Promise<T> {
 
 // Whether the gateway took the message. The turn in hand goes on when Hermes would not interrupt it
 async function deliver(text: string, session: ProfileSession, view: SpokenView): Promise<boolean> {
+  if (!session.isOpen()) view.show(await session.resume())
   const said: Said = { role: 'user', text }
   const before = view.written()
   view.silence()
@@ -105,6 +109,40 @@ async function interrupt(
   }, failWithinTurn)
 }
 
+interface Start {
+  /** Resolves once no turn is awaited. */
+  readonly passed: () => Promise<void>
+  /** Told of each change of the view, and of its end. */
+  readonly check: (ended?: boolean) => void
+}
+
+function createStart(view: () => ConversationView): Start {
+  let start = Promise.withResolvers<void>()
+  const isAwaited = (): boolean => view().turn === 'awaited'
+  return {
+    passed: async () => {
+      if (!isAwaited()) return
+      start = Promise.withResolvers()
+      await start.promise
+    },
+    check: (ended = false) => {
+      if (ended || !isAwaited()) start.resolve()
+    },
+  }
+}
+
+async function leave(session: ProfileSession, view: SpokenView, start: Start): Promise<void> {
+  // Hermes has nothing to interrupt before the turn starts, which it would then do unseen
+  await start.passed()
+  const { turn, own } = view.written()
+  if (turn === 'running' && own) {
+    await session.interrupt()
+    view.show({ ...view.written(), approvals: [] })
+  }
+  await session.leave()
+  view.show(emptyView)
+}
+
 async function answer(
   session: ProfileSession,
   view: SpokenView,
@@ -135,7 +173,11 @@ export function createConversation(
   const session = createProfileSession(profile, gateway, sessions)
   const inOrder = createQueue()
   let changed: (() => void) | undefined
-  const view = createSpokenView(profile, output, () => changed?.())
+  const view = createSpokenView(profile, output, () => {
+    changed?.()
+    start.check()
+  })
+  const start = createStart(view.written)
 
   const attempt: Attempt = async (call, failed) => {
     try {
@@ -148,14 +190,6 @@ export function createConversation(
 
   const open = async (): Promise<void> => {
     view.show(await session.resume())
-  }
-  const leave = async (): Promise<void> => {
-    await session.leave()
-    view.show(emptyView)
-  }
-  const sendNow = async (text: string): Promise<boolean> => {
-    if (!session.isOpen()) await open()
-    return deliver(text, session, view)
   }
 
   return {
@@ -171,6 +205,7 @@ export function createConversation(
       return () => {
         changed = undefined
         stopHearing()
+        start.check(true)
         view.silence()
       }
     },
@@ -178,12 +213,12 @@ export function createConversation(
       // Within the user's click or key press, which is when a browser allows sound
       output.speaker.unlock()
       view.silence()
-      const taken = await attempt(() => sendNow(text), fail)
+      const taken = await attempt(() => deliver(text, session, view), fail)
       return taken ?? false
     },
     startNew: async () => {
       view.silence()
-      await attempt(leave, failWithinTurn)
+      await attempt(() => leave(session, view, start), failWithinTurn)
     },
     interrupt: () => interrupt(session, { view, output, attempt }),
     answer: (approval, choice) => answer(session, view, approval, choice),

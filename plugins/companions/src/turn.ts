@@ -3,6 +3,7 @@ import type { GatewayEvent } from '@hermes/plugin-sdk'
 import { parseApproval } from './approval.ts'
 import type { Approval } from './approval.ts'
 import type { State } from './companion.ts'
+import { isOwnSubmission } from './own-turns.ts'
 import { stringOf } from './transcript.ts'
 import type { Entry } from './transcript.ts'
 
@@ -18,6 +19,8 @@ export interface ConversationView {
   readonly error: string | undefined
   /** `awaited` from a send until its turn starts: what the turn before it still says is dropped. */
   readonly turn: 'none' | 'awaited' | 'running'
+  /** Whether the turn in hand answers a message sent from this page, rather than from the normal chat. */
+  readonly own: boolean
   /** Whether the next text continues the last entry, rather than starting one. */
   readonly open: boolean
   /** The tool calls that wait for the user's permission, oldest first. */
@@ -31,6 +34,7 @@ export const emptyView: ConversationView = {
   reply: '',
   error: undefined,
   turn: 'none',
+  own: false,
   open: false,
   approvals: [],
 }
@@ -108,6 +112,13 @@ const complete: Step = (view, payload) => {
   return endTurn(view.open || !delivered ? withText(view, text) : view)
 }
 
+// The server built into the Webapp names no submission, so there an awaited turn is the page's own
+const startTurn: Step = (view, payload) => {
+  const id = stringOf(payload, 'user_submission_id')
+  const own = id === '' ? view.turn === 'awaited' : isOwnSubmission(id)
+  return { ...view, state: 'thinking', turn: 'running', own }
+}
+
 const steps: Readonly<Record<string, Step>> = {
   'message.delta': hearText,
   'message.interim': hearInterim,
@@ -125,7 +136,7 @@ const steps: Readonly<Record<string, Step>> = {
  */
 export function hear(view: ConversationView, event: GatewayEvent): ConversationView {
   const payload = event.payload ?? {}
-  if (event.type === 'message.start') return { ...view, state: 'thinking', turn: 'running' }
+  if (event.type === 'message.start') return startTurn(view, payload)
   if (event.type === 'error') {
     return { ...endTurn(view), error: stringOf(payload, 'message') || 'Hermes reported an error.' }
   }
@@ -145,7 +156,7 @@ export function hear(view: ConversationView, event: GatewayEvent): ConversationV
  */
 export function send(view: ConversationView, said: Entry): ConversationView {
   const entries = [...withToolsEnded(view.entries), said]
-  return { ...emptyView, entries, state: 'thinking', turn: 'awaited' }
+  return { ...emptyView, entries, state: 'thinking', turn: 'awaited', own: true }
 }
 
 function messageOf(error: unknown): string {

@@ -1,5 +1,13 @@
 // The page's half of chat-check.sh, turn-check.sh and approval-check.sh: reads Hermes back through its own API, which the
 // Webapp's session lists and chats use, and follows what the page shows.
+import type { host } from '@hermes/plugin-sdk'
+
+declare global {
+  interface Window {
+    readonly __HERMES_PLUGIN_SDK__: { readonly host: typeof host }
+  }
+}
+
 type Json = Readonly<Record<string, unknown>>
 
 const isJson = (value: unknown): value is Json => typeof value === 'object' && value !== null
@@ -35,6 +43,19 @@ const chatCheck = {
     return {
       asked: found.some((row) => row['role'] === 'user' && row['content'] === text),
       answered: found.some((row) => row['role'] === 'assistant'),
+    }
+  },
+  // Whether Hermes runs a turn in a session, and what its last reply's row says of an interruption
+  left: async (profile: string, id: string): Promise<Json> => {
+    const { __HERMES_PLUGIN_SDK__: sdk } = window
+    const params = { profile, session_id: id, display_projection: true }
+    const resumed = asJson(await sdk.host.request('session.resume', params))
+    const replies = listOf(resumed, 'display_messages').filter((row) => row['role'] === 'assistant')
+    const metadata = replies.at(-1)?.['display_metadata']
+    return {
+      running: resumed['running'],
+      waiting: listOf(resumed, 'prompts').length,
+      interrupted: isJson(metadata) && metadata['interrupted'] === true,
     }
   },
   answers: async (profile: string): Promise<readonly number[]> => {

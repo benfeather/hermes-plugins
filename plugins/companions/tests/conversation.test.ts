@@ -153,6 +153,100 @@ it('starts another session for a new conversation, and keeps the old one', async
   ])
 })
 
+// Hermes ends an interrupted turn by itself, and names the submission that a running turn answers
+function endingGateway(): FakeGateway {
+  const gateway = fakeGateway()
+  let submitted: unknown
+  return {
+    ...gateway,
+    request: async (method, params) => {
+      if (method === 'prompt.submit') submitted = params?.['submission_id']
+      const answer = await gateway.request(method, params)
+      if (method === 'session.interrupt') gateway.finish({ status: 'interrupted' })
+      if (method !== 'session.resume' || typeof answer !== 'object') return answer
+      return { ...answer, pending: [{ status: 'started', input_id: submitted }] }
+    },
+  }
+}
+
+function leftBehind({ gateway }: Talk): Promise<unknown> {
+  const { id, profile } = gateway.stored()[0]!
+  return gateway.request('session.resume', { session_id: id, profile })
+}
+
+it('stops the turn it leaves for a new conversation, and the tool call that waits in it', async () => {
+  const on = talk('coder', endingGateway())
+  await on.send('old')
+  on.gateway.ask('1')
+  await on.startNew()
+  expect(on.view()).toMatchObject({ entries: [], state: 'idle', approvals: [] })
+  await expect(leftBehind(on)).resolves.toMatchObject({ running: false, prompts: [] })
+})
+
+it('stops a turn of its own that it found running when it opened', async () => {
+  const first = talk('coder', endingGateway())
+  await first.send('old')
+  first.close()
+  const again = await reopened(first)
+  await again.startNew()
+  await expect(leftBehind(again)).resolves.toMatchObject({ running: false })
+})
+
+it('leaves a turn of the normal chat running', async () => {
+  const on = talk('coder', endingGateway())
+  await on.send('old')
+  on.gateway.finish()
+  // The stand-in's first live session
+  await on.gateway.request('prompt.submit', { session_id: 'live-1', text: 'theirs' })
+  on.gateway.emit('message.start', { user_submission_id: 'x' })
+  await on.startNew()
+  await expect(leftBehind(on)).resolves.toMatchObject({ running: true })
+})
+
+it('stops a turn that has yet to start once it does', async () => {
+  const gateway = fakeGateway()
+  const stopped: string[] = []
+  let starts = false
+  const slow: FakeGateway = {
+    ...gateway,
+    request: (method, params) => {
+      if (method === 'session.interrupt') stopped.push(starts ? 'second' : 'first')
+      // Until the first turn has wound down, the second message is only queued
+      const winding = method === 'session.interrupt' && !starts
+      return winding ? Promise.resolve({}) : gateway.request(method, params)
+    },
+  }
+  const on = talk('coder', slow)
+  await on.send('first')
+  await on.send('second')
+  const left = on.startNew()
+  await settled()
+  expect(on.lines()).not.toStrictEqual([])
+  starts = true
+  gateway.emit('message.start')
+  await left
+  expect(stopped).toStrictEqual(['first', 'second'])
+  expect(on.lines()).toStrictEqual([])
+})
+
+it('sends to a Hermes that takes no submission ID', async () => {
+  const gateway = fakeGateway()
+  const old: FakeGateway = {
+    ...gateway,
+    request: (method, params = {}) =>
+      'submission_id' in params
+        ? Promise.reject(
+            Object.assign(new Error(`invalid params for ${method}: submission_id: extra`), {
+              code: 4000,
+            }),
+          )
+        : gateway.request(method, params),
+  }
+  const { send, lines } = talk('coder', old)
+  await expect(send('hello')).resolves.toBe(true)
+  expect(lines()).toStrictEqual(['user: hello'])
+})
+
 it('hears nothing of the session it left', async () => {
   const { gateway, send, startNew, view } = talk()
   await send('old')
@@ -288,6 +382,7 @@ it('takes back a message the gateway refused, and can send again', async () => {
 
 it.each([
   ['an interruption', (on: Talk) => on.interrupt()],
+  ['the interruption before a new conversation', (on: Talk) => on.startNew()],
   [
     'a message that would have interrupted it',
     async (on: Talk) => {
