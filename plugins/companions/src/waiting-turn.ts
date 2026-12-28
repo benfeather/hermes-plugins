@@ -1,6 +1,8 @@
 // What a session that is opened during a turn tells of the calls the turn waits for.
 import { parseApproval } from './approval.ts'
 import type { Approval } from './approval.ts'
+import { parseQuestion, parseSet, QUESTION_TOOL } from './question.ts'
+import type { Question } from './question.ts'
 import { rowOf, rowsOf } from './rows.ts'
 import { stringOf } from './transcript.ts'
 import type { Row, ToolCall } from './transcript.ts'
@@ -15,6 +17,25 @@ export function openApprovals(resumed: Row): readonly Approval[] {
     .filter((prompt) => prompt['kind'] === 'approval')
     .map((prompt) => parseApproval(prompt))
     .filter((approval) => approval !== undefined)
+}
+
+/**
+ * Reads the questions a resumed session waits for: one asked alone, or what is left of a set.
+ * @param resumed - The gateway's answer to `session.resume`.
+ * @returns The questions, oldest first.
+ */
+export function openQuestions(resumed: Row): readonly Question[] {
+  const now = Date.now()
+  const alone = rowsOf(resumed['prompts'])
+    .filter((prompt) => prompt['kind'] === QUESTION_TOOL)
+    .map((prompt) => parseQuestion(prompt, now))
+    .filter((question) => question !== undefined)
+  // The Webapp's client lists the prompts among the open requests too
+  const known = new Set(alone.map(({ requestId }) => requestId))
+  const sets = rowsOf(resumed['open_requests'])
+    .filter((request) => request['method'] === QUESTION_TOOL && !known.has(stringOf(request, 'id')))
+    .flatMap((request) => parseSet(request))
+  return [...alone, ...sets]
 }
 
 /**

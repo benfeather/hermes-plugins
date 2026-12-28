@@ -3,9 +3,11 @@ import type { ReactNode } from 'react'
 
 import { ApprovalPopup } from './approval-popup.tsx'
 import type { Conversation } from './conversation.ts'
+import { QuestionPopup } from './question-popup.tsx'
 import { Subtitle } from './subtitle.tsx'
 import { TextBox } from './text-box.tsx'
 import { TRANSCRIPT_ID, TranscriptPanel } from './transcript-panel.tsx'
+import { isWaiting } from './turn.ts'
 import type { ConversationView } from './turn.ts'
 
 /** The conversation the controls drive, and what it shows. */
@@ -22,6 +24,7 @@ export interface ChatControlsProps {
 export function ChatControls({ conversation, view }: ChatControlsProps): ReactNode {
   const [hidden, setHidden] = useStoredFlag('companions.transcript-hidden')
   const [approval] = view.approvals
+  const [question] = view.questions
   return (
     <div className="companions-chat">
       {approval !== undefined && (
@@ -30,6 +33,14 @@ export function ChatControls({ conversation, view }: ChatControlsProps): ReactNo
           entries={view.entries}
           onAnswer={(choice) => {
             void conversation.answer(approval, choice)
+          }}
+        />
+      )}
+      {approval === undefined && question !== undefined && (
+        <QuestionPopup
+          question={question}
+          onAnswer={(answer) => {
+            void conversation.answerQuestion(question, answer)
           }}
         />
       )}
@@ -62,7 +73,7 @@ export function ChatControls({ conversation, view }: ChatControlsProps): ReactNo
         <TextBox
           conversation={conversation}
           thinking={view.state === 'thinking'}
-          waiting={approval !== undefined}
+          waiting={isWaiting(view)}
         />
       </div>
     </div>

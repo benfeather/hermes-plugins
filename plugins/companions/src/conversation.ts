@@ -1,12 +1,14 @@
 import type { Approval } from './approval.ts'
 import type { CurrentSessions } from './current-sessions.ts'
+import { createQuestioner } from './questioner.ts'
+import type { Questioner } from './questioner.ts'
 import { createProfileSession } from './session.ts'
 import type { Gateway, ProfileSession } from './session.ts'
 import { createSpokenView } from './speech/spoken-view.ts'
 import type { Address } from './speech/spoken-view.ts'
 import type { SpeechOutput, SpokenView } from './speech/spoken-view.ts'
 import type { Said } from './transcript.ts'
-import { emptyView, fail, failWithinTurn, send, withoutApproval } from './turn.ts'
+import { emptyView, fail, failWithinTurn, send, withoutApproval, withoutWaits } from './turn.ts'
 import type { ConversationView } from './turn.ts'
 
 /**
@@ -35,6 +37,11 @@ export interface Conversation {
   readonly interrupt: () => Promise<void>
   /** Answers a tool call that waits for permission. A failure is the view's `error`, and it waits on. */
   readonly answer: (approval: Approval, choice: string) => Promise<void>
+  /**
+   * Answers a question the turn waits on, or skips it with an undefined answer. A failure is the
+   * view's `error`, and the question waits on.
+   */
+  readonly answerQuestion: Questioner['answer']
   /** Says how the user is addressing the avatar, which listens to them. */
   readonly listen: (address: Address | undefined) => void
 }
@@ -77,6 +84,7 @@ async function deliver(text: string, session: ProfileSession, view: SpokenView):
       ...written,
       entries: written.entries.filter((entry) => entry !== said),
       approvals: before.approvals,
+      questions: before.questions,
     })
     throw error
   }
@@ -101,7 +109,7 @@ async function interrupt(
   await attempt(async () => {
     if (view.written().turn === 'none') return
     await session.interrupt()
-    view.show({ ...view.written(), approvals: [] })
+    view.show(withoutWaits(view.written()))
   }, failWithinTurn)
 }
 
@@ -137,6 +145,8 @@ export function createConversation(
   let changed: (() => void) | undefined
   const view = createSpokenView(profile, output, () => changed?.())
 
+  const questioner = createQuestioner(session, view)
+
   const attempt: Attempt = async (call, failed) => {
     try {
       return await inOrder(call)
@@ -164,9 +174,7 @@ export function createConversation(
     follow: (onChange) => {
       changed = onChange
       output.speaker.unlock()
-      const stopHearing = gateway.onEvent('*', (event) => {
-        if (session.owns(event)) view.hear(event)
-      })
+      const stopHearing = gateway.onEvent('*', questioner.hear)
       void attempt(open, fail)
       return () => {
         changed = undefined
@@ -187,6 +195,7 @@ export function createConversation(
     },
     interrupt: () => interrupt(session, { view, output, attempt }),
     answer: (approval, choice) => answer(session, view, approval, choice),
+    answerQuestion: questioner.answer,
     listen: view.listen,
   }
 }
