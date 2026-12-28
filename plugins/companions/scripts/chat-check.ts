@@ -29,6 +29,9 @@ const listOf = (body: Json, key: string): readonly Json[] => {
   if (!Array.isArray(list)) throw new TypeError(`Hermes sent no ${key}.`)
   return list.map((item) => asJson(item))
 }
+const countOf = (list: unknown): number => (Array.isArray(list) ? list.length : 0)
+const isInterrupted = (metadata: unknown): boolean =>
+  isJson(metadata) && metadata['interrupted'] === true
 const query = (profile: string): string => `profile=${encodeURIComponent(profile)}`
 
 const current = async (profile: string): Promise<string> => {
@@ -55,12 +58,10 @@ const chatCheck = {
     const params = { profile, session_id: id, display_projection: true }
     const resumed = asJson(await sdk.host.request('session.resume', params))
     const replies = listOf(resumed, 'display_messages').filter((row) => row['role'] === 'assistant')
-    const metadata = replies.at(-1)?.['display_metadata']
-    const sets = resumed['open_requests']
     return {
       running: resumed['running'],
-      waiting: listOf(resumed, 'prompts').length + (Array.isArray(sets) ? sets.length : 0),
-      interrupted: isJson(metadata) && metadata['interrupted'] === true,
+      waiting: countOf(resumed['prompts']) + countOf(resumed['open_requests']),
+      interrupted: isInterrupted(replies.at(-1)?.['display_metadata']),
     }
   },
   answers: async (profile: string): Promise<readonly number[]> => {
