@@ -25,11 +25,6 @@ forget_apps() {
     for app in notes recipes calendar; do hermes mcp remove check-\$app; done" \
     </dev/null >/dev/null 2>&1 || true
 }
-clean_up() {
-  agent-browser close >/dev/null 2>&1 || true
-  forget_apps
-  "$here/slow-model.sh" --stop
-}
 
 card="document.querySelector('.companions-connection[role=dialog]')"
 app() { echo "$card?.querySelector('li[aria-label=\"$1\"]')"; }
@@ -71,7 +66,7 @@ picture() {
 }
 
 forget_apps
-trap clean_up EXIT
+trap 'agent-browser close >/dev/null 2>&1 || true; forget_apps; "$here/slow-model.sh" --stop' EXIT
 "$here/slow-model.sh"
 docker exec --detach --user 10000 "$hermes" python3 "$notes_server" 8011
 

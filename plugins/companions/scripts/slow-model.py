@@ -57,17 +57,18 @@ QUESTIONS = {
     "ask me a set": [CHOICE, SEVERAL, OPEN],
 }
 # The made-up app of connect-check.sh, where the dev stack mounts this checkout
-NOTES = {
-    "mcp": True,
-    "command": "python3",
-    "args": ["/plugins/plugins/companions/scripts/notes-server.py"],
-}
-LOCKED = NOTES | {"args": [*NOTES["args"], "--locked"], "env_keys": ["NOTES_KEY"]}
-SIGNED = {"mcp": True, "url": "http://localhost:8011/mcp", "auth": "oauth"}
-APPS = {
-    "connect my notes": [{"name": "check-notes"} | LOCKED],
-    "connect two apps": [{"name": "check-diary"} | NOTES, {"name": "check-recipes"} | NOTES],
-    "connect my calendar": [{"name": "check-calendar"} | SIGNED],
+SERVER = "/plugins/plugins/companions/scripts/notes-server.py"
+App = dict[str, object]
+NOTES: App = {"mcp": True, "command": "python3", "args": [SERVER]}
+LOCKED: App = NOTES | {"args": [SERVER, "--locked"], "env_keys": ["NOTES_KEY"]}
+SIGNED: App = {"mcp": True, "url": "http://localhost:8011/mcp", "auth": "oauth"}
+APPS: dict[str, list[App]] = {
+    "connect my notes": [LOCKED | {"name": "check-notes"}],
+    "connect two apps": [
+        NOTES | {"name": "check-diary"},
+        NOTES | {"name": "check-recipes"},
+    ],
+    "connect my calendar": [SIGNED | {"name": "check-calendar"}],
     "connect a broken app": [{"name": "check-broken", "mcp": True, "command": "false"}],
 }
 Call = tuple[str, dict[str, object]]

@@ -12,7 +12,11 @@ from typing import cast, override
 from urllib.parse import parse_qs, urlencode, urlsplit
 
 TOKEN = "made-up-token"
-TOOL = {"name": "read_notes", "description": "Reads notes.", "inputSchema": {"type": "object"}}
+TOOL = {
+    "name": "read_notes",
+    "description": "Reads notes.",
+    "inputSchema": {"type": "object"},
+}
 
 
 def answer(request: dict[str, object]) -> dict[str, object] | None:
@@ -55,7 +59,9 @@ class Handler(BaseHTTPRequestHandler):
         origin = f"http://{self.headers['Host']}"
         url = urlsplit(self.path)
         if url.path.startswith("/.well-known/oauth-protected-resource"):
-            self.send(200, {"resource": f"{origin}/mcp", "authorization_servers": [origin]})
+            self.send(
+                200, {"resource": f"{origin}/mcp", "authorization_servers": [origin]}
+            )
         elif url.path.startswith("/.well-known/"):
             endpoints = {
                 f"{name}_endpoint": f"{origin}/{path}"
@@ -84,9 +90,13 @@ class Handler(BaseHTTPRequestHandler):
             asked = cast("dict[str, object]", json.loads(raw))
             self.send(201, asked | {"client_id": "made-up-client"})
         elif self.path == "/token":
-            self.send(200, {"access_token": TOKEN, "token_type": "Bearer", "expires_in": 3600})
+            self.send(
+                200, {"access_token": TOKEN, "token_type": "Bearer", "expires_in": 3600}
+            )
         elif self.headers["Authorization"] != f"Bearer {TOKEN}":
-            metadata = f"http://{self.headers['Host']}/.well-known/oauth-protected-resource"
+            metadata = (
+                f"http://{self.headers['Host']}/.well-known/oauth-protected-resource"
+            )
             self.send(401, WWW_Authenticate=f'Bearer resource_metadata="{metadata}"')
         else:
             reply = answer(cast("dict[str, object]", json.loads(raw)))
