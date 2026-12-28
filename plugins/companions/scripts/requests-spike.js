@@ -4,8 +4,12 @@ window.spike = (() => {
   const { host, resolveSiblingWsUrl } = window.__HERMES_PLUGIN_SDK__
   const seen = { events: [], onRequest: [], frames: [], hook: [] }
   let sessionId
+  let started = 0
+  let took = 0
   host.onEvent('*', (event) => {
     if (event.type === 'message.start' || event.type === 'tool.start') sessionId = event.session_id
+    if (event.type === 'tool.start') started = performance.now()
+    if (event.type === 'tool.complete') took = performance.now() - started
     seen.events.push(event.type)
     if (event.type.startsWith('plugin.requests-spike.')) seen.hook.push({ type: event.type, ...event.payload })
   })
@@ -45,5 +49,5 @@ window.spike = (() => {
     host.getGateway().channel.transport.send(JSON.stringify({ jsonrpc: '2.0', id, result }))
   const respondByRpc = (id, value) =>
     host.request('plugin.requests-spike.answer', { session_id: sessionId, request_id: id, value })
-  return { seen, open, join, respondOnOwn, respondOnApps, respondByRpc, session: () => sessionId, leave: () => socket.close() }
+  return { took: () => took, seen, open, join, respondOnOwn, respondOnApps, respondByRpc, session: () => sessionId, leave: () => socket.close() }
 })()

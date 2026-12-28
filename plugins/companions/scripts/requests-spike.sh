@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # requests-spike.sh: throwaway proof for #74 and #76. It has a turn of the Companions page wait on a
-# password, a secret and a theme pick, and tries each door to answer. Every value is made up.
+# password, a secret and a theme pick, and tries each door to answer. Every value is made up. With `more`
+# it tries what the first run left open instead: another profile, a skip, a silent viewer, a theme card.
 set -euo pipefail
 
 here=$(cd "$(dirname "$0")" && pwd)
@@ -67,6 +68,48 @@ trap 'agent-browser close >/dev/null 2>&1 || true; "$here/slow-model.sh" --stop'
 open_webapp
 open_companions
 load_spike
+
+more() {
+  echo '== a skip, on a socket of the page own'
+  fresh
+  waits_on 'run it as root' sudo
+  echo "joined, open: $(page "spike.join('default').catch((e) => 'refused: ' + e.message)")"
+  page "spike.respondOnOwn('$request', { value: '' }); 'sent'"
+  told 'a skip' 'exit_code'
+  echo '== a viewer that ignores a request it does not handle'
+  send_message 'paint it violet'
+  check 'the turn goes on' "$(holds "$replied" 40)"
+  echo "silent viewer: $(last_result), frames: $(page 'spike.seen.frames.map((f) => f.method)')"
+  echo "took $(page 'Math.round(spike.took())') ms"
+  page "spike.leave(); 'left'"
+  sleep 1
+  send_message 'paint it violet'
+  sleep 2
+  check 'the turn goes on' "$(holds "$replied" 40)"
+  echo "app alone: $(last_result), took $(page 'Math.round(spike.took())') ms"
+
+  echo '== another profile'
+  pick_profile coder
+  fresh
+  waits_on 'run it as root' sudo
+  echo "joined, open: $(page "spike.join('coder').catch((e) => 'refused: ' + e.message)")"
+  page "spike.respondOnOwn('$request', { value: 'made-up-coder' }); 'sent'"
+  told 'coder, its own socket' sudo-got-13-characters
+  page "spike.leave(); 'left'"
+
+  echo '== a theme card in the chat of the session'
+  pick_profile default
+  fresh
+  waits_on 'let me pick a theme' theme.pick
+  page "window.__HERMES_PLUGIN_SDK__.host.navigate('/' + encodeURIComponent(spike.session())); 'went'"
+  sleep 4
+  agent-browser snapshot -i | grep --ignore-case 'violet\|pick\|accent\|pink' || echo 'no card seen'
+  if [[ -n ${SCREENSHOT-} ]]; then agent-browser screenshot "$SCREENSHOT-theme.png" >/dev/null; fi
+}
+if [[ ${1-} == more ]]; then
+  more
+  finish
+fi
 
 echo '== hear, and the socket of the app'
 fresh

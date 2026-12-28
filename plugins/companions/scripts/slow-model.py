@@ -60,6 +60,7 @@ Call = tuple[str, dict[str, object]]
 SPIKE_CALLS: dict[str, Call] = {
     "run it as root": ("terminal", {"command": "sudo id -un"}),
     "use the secret skill": ("skill_view", {"name": "spike-secret"}),
+    "paint it violet": ("set_theme", {"accent": "violet"}),
     "let me pick a theme": ("set_theme", {"picker": "accent"}),
 }
 
