@@ -1,0 +1,3 @@
+from sqlite3 import Connection
+
+def plugin_db(name: str, filename: str = "data.db") -> Connection: ...

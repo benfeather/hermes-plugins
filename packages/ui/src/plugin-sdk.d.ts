@@ -33,6 +33,27 @@ declare module '@hermes/plugin-sdk' {
       readonly size?: 'default' | 'xs' | 'sm' | 'lg'
     }
   >
+  /** The Webapp's dialog (a Radix dialog). One that is not modal leaves the page behind it in use. */
+  export const Dialog: ComponentType<{
+    readonly open: boolean
+    readonly modal?: boolean
+    readonly children?: ReactNode
+  }>
+  /** The dialog's box, laid out over the whole window. Its autofocus events come before the focus moves. */
+  export const DialogContent: ComponentType<{
+    readonly className?: string
+    readonly showCloseButton?: boolean
+    readonly onOpenAutoFocus?: (event: Event) => void
+    readonly onCloseAutoFocus?: (event: Event) => void
+    readonly children?: ReactNode
+  }>
+  export const DialogHeader: ComponentType<HTMLAttributes<HTMLDivElement>>
+  /** The dialog's accessible name. */
+  export const DialogTitle: ComponentType<HTMLAttributes<HTMLHeadingElement>>
+  /** The dialog's accessible description. */
+  export const DialogDescription: ComponentType<HTMLAttributes<HTMLParagraphElement>>
+  export const DialogFooter: ComponentType<HTMLAttributes<HTMLDivElement>>
+
   /** The Webapp's text field. */
   export const Input: ComponentType<InputHTMLAttributes<HTMLInputElement>>
   /** The Webapp's loading placeholder block. */
@@ -63,10 +84,49 @@ declare module '@hermes/plugin-sdk' {
     readonly description?: ReactNode
   }>
 
+  /** The Webapp's push-to-talk recorder, as a plugin's own text field drives it. */
+  export interface SurfaceDictation {
+    readonly status: 'idle' | 'recording' | 'transcribing'
+    /** Opens the microphone, or stops a recording and hands its words to `onTranscript`. */
+    readonly dictate: () => void
+    /** Stops the recording and hands its words to `onTranscriptAndSend`. */
+    readonly stopAndSend: () => void
+  }
+  /**
+   * The Webapp's own recorder and Hermes' STT. A failure shows as the Webapp's toast, and here only as
+   * a return to `idle` with no transcript. Unmounting drops the recording.
+   * @returns The recorder, idle until `dictate`.
+   */
+  export function useSurfaceDictation(options: {
+    readonly focusInput: () => void
+    /** Hears a recording that ended by itself, at the configured limit or with its device. */
+    readonly onTranscript: (text: string) => void
+    /** Hears a recording that `stopAndSend` ended, with an empty text when it held no words. */
+    readonly onTranscriptAndSend: (text: string) => void
+    /** Whose STT settings transcribe it. A null connection is the one the Webapp is on. */
+    readonly owner: { readonly connectionId: string | null; readonly profile: string | null }
+  }): SurfaceDictation
+
   /** The app-wide helpers a plugin may call. */
   export const host: {
     /** Opens a path of the Webapp's hash router, as `/memory?tab=sessions`. */
     readonly navigate: (path: string) => void
+    /** Calls a gateway JSON-RPC method. It rejects with the gateway's `code` on the error. */
+    readonly request: (method: string, params?: Record<string, unknown>) => Promise<unknown>
+    /** Hears the gateway's events of a type, or all of them for `*`, until the disposer it returns runs. */
+    readonly onEvent: (type: string, listener: (event: GatewayEvent) => void) => () => void
+    readonly profiles: {
+      /** Lists the user's Hermes profiles: resolves to `GET /api/profiles`'s parsed JSON. */
+      readonly list: () => Promise<unknown>
+    }
+  }
+
+  /** One event of the gateway's stream, such as a piece of a reply. */
+  export interface GatewayEvent {
+    readonly type: string
+    /** The live ID of the session it belongs to, which may differ from its stored ID. */
+    readonly session_id?: string
+    readonly payload?: Readonly<Record<string, unknown>>
   }
 
   /** An entry a plugin adds to one of the Webapp's areas. */
@@ -80,7 +140,17 @@ declare module '@hermes/plugin-sdk' {
   /** What the Webapp hands a plugin as it registers. */
   export interface PluginContext {
     /** Fetches a path under the plugin's own backend, resolving to its parsed JSON. */
-    readonly rest: (path: string) => Promise<unknown>
+    readonly rest: (
+      path: string,
+      options?: {
+        readonly method?: string
+        readonly body?: unknown
+        /** One file, sent as the field `file` of a multipart form in place of `body`. */
+        readonly upload?: { readonly filename: string; readonly bytes: ArrayBuffer }
+        /** How long to wait for the answer: 30 seconds unless set. */
+        readonly timeoutMs?: number
+      },
+    ) => Promise<unknown>
     readonly onDispose: (dispose: () => void) => void
     readonly registerMany: (entries: readonly PluginEntry[]) => void
   }

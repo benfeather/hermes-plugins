@@ -4,9 +4,10 @@ import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it } from 'vitest'
 
 import { MemoryPage } from '../src/memory-page.tsx'
-import { fakeBackend, PAGE_SIZE } from './support/fake-backend.ts'
+import { fakeBackend } from './support/fake-backend.ts'
 import type { FakeBackend, FakeConclusion, FakeWorkspace } from './support/fake-backend.ts'
 import type { FakeDream } from './support/fake-dreams.ts'
+import { fill } from './support/fill.ts'
 
 const cold: FakeConclusion = {
   id: 'c-cold',
@@ -130,12 +131,12 @@ describe('the Dreams sidebar', () => {
 
   it('appends the next page with "Load more"', async () => {
     const user = userEvent.setup()
-    const many = Array.from({ length: PAGE_SIZE + 2 }, (_, index) => ({
+    const many = Array.from({ length: 3 }, (_, index) => ({
       ...card,
       id: `d-${String(index)}`,
     }))
-    open(undefined, [{ ...shared, dreams: many }])
-    await listed(many.slice(0, PAGE_SIZE).map(({ id }) => id))
+    open(undefined, [{ ...shared, dreams: many, pageSize: 2 }])
+    await listed(many.slice(0, 2).map(({ id }) => id))
     await user.click(screen.getByRole('button', { name: 'Load more' }))
     await listed(many.map(({ id }) => id))
     expect(screen.queryByRole('button', { name: 'Load more' })).toBeNull()
@@ -162,9 +163,9 @@ describe('the Dreams sidebar', () => {
     await user.click(await option('Direction', 'By sam'))
     await listed([trams.id])
     await user.click(await option('Direction', 'About sam'))
-    await user.type(screen.getByLabelText('From'), '2026-11-01')
+    fill('From', '2026-11-01')
     await listed([bread.id, card.id])
-    await user.type(screen.getByLabelText('Search dream runs'), 'DAILY')
+    fill('Search dream runs', 'DAILY')
     await listed([bread.id])
     expect(window.location.hash).toContain('dreams.q=DAILY')
   })

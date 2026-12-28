@@ -37,7 +37,7 @@ describe(rewriteWikilinks, () => {
 describe(stripFrontmatter, () => {
   it.each([
     '---\ntitle: Plan\n---\n# Plan',
-    '﻿---\ntitle: Plan\n---\n# Plan',
+    '\uFEFF---\ntitle: Plan\n---\n# Plan',
     '---\r\ntitle: Plan\r\n---\r\n# Plan',
   ])('removes leading YAML frontmatter: %j', (markdown) => {
     expect(stripFrontmatter(markdown)).toBe('# Plan')

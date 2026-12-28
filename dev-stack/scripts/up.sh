@@ -2,8 +2,6 @@
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
-port=${HERMES_PORT:-19120}
-honcho_port=${HONCHO_PORT:-18000}
 
 case ${1-} in
   --reset) docker compose down --volumes --remove-orphans ;;
@@ -16,6 +14,11 @@ case ${1-} in
 esac
 
 docker compose up --detach --wait --quiet-pull
+
+port=$(docker compose port hermes 9120)
+port=${port##*:}
+honcho_port=$(docker compose port honcho 8000)
+honcho_port=${honcho_port##*:}
 
 # The gateway answers 503 while it starts, for up to a minute after its container is up.
 for _ in {1..120}; do

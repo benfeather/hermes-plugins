@@ -9,12 +9,23 @@ stale=0
 for plugin in plugins/*/; do
   plugin=${plugin%/}
   bundle=$plugin/desktop/plugin.js
+  notices=$plugin/desktop/THIRD-PARTY-LICENSES.txt
   out=$bundle
-  [[ ${1-} == --check ]] && out=$tmp/${plugin##*/}.js
-  bun build "$plugin/src/plugin.tsx" --outfile "$out" --format esm --target browser \
+  notices_out=$notices
+  if [[ ${1-} == --check ]]; then
+    out=$tmp/${plugin##*/}.js
+    notices_out=$tmp/${plugin##*/}.txt
+  fi
+  bun build "$plugin/src/plugin.tsx" --outfile "$out" --metafile="$tmp/meta.json" --format esm --target browser \
     --external react --external react/jsx-runtime --external @hermes/plugin-sdk >/dev/null
-  if [[ $out != "$bundle" ]] && ! cmp -s "$out" "$bundle"; then
+  scripts/third-party-licenses.py "$tmp/meta.json" "$notices_out"
+  if [[ ${1-} != --check ]]; then continue; fi
+  if ! cmp -s "$out" "$bundle"; then
     echo "build: $bundle is stale: run \`bun run build\` and commit it" >&2
+    stale=1
+  fi
+  if [[ -e $notices || -e $notices_out ]] && ! cmp -s "$notices_out" "$notices"; then
+    echo "build: $notices is stale or missing: run \`bun run build\` and commit it" >&2
     stale=1
   fi
 done

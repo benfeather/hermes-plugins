@@ -81,7 +81,7 @@ describe('the Search page', () => {
     const user = userEvent.setup()
     const backend = open()
     expect(await screen.findByText('Type a query and press Enter')).toBeInstanceOf(HTMLElement)
-    await user.type(searchBox(), 'sourdough')
+    await user.type(searchBox(), 'so')
     expect(searches(backend)).toStrictEqual([])
     await user.keyboard('{Enter}')
     await found(['m1', 'm3', 'm4'])

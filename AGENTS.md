@@ -13,3 +13,7 @@ The five default labels: `needs-triage`, `needs-info`, `ready-for-agent`, `ready
 ### Domain docs
 
 Single-context: one `GLOSSARY.md` and `docs/adr/` at the repo root. See `docs/agents/domain.md`.
+
+### Verification
+
+The plugins' pages are driven in the Webapp of a throwaway Hermes in Docker, by check scripts that print each claim they saw. See `docs/agents/verify.md`.

@@ -45,6 +45,8 @@ export interface FakeWorkspace {
   readonly conclusions?: readonly FakeConclusion[]
   readonly dreams?: readonly FakeDream[]
   readonly profiles?: Readonly<Record<string, FakeProfile>>
+  /** How many items each page holds, {@link PAGE_SIZE} unless given. */
+  readonly pageSize?: number
 }
 
 export interface FakeBackend {
@@ -63,9 +65,13 @@ function withoutEpoch(path: string): string {
 
 export const PAGE_SIZE = 50
 
-function page<T>(items: readonly T[], cursor: string | null): [T[], string | null] {
+function page<T>(
+  items: readonly T[],
+  cursor: string | null,
+  size = PAGE_SIZE,
+): [T[], string | null] {
   const start = Number(cursor ?? 0)
-  const end = start + PAGE_SIZE
+  const end = start + size
   return [items.slice(start, end), end < items.length ? String(end) : null]
 }
 
@@ -88,7 +94,7 @@ function sessionsOf(workspace: FakeWorkspace, query: URLSearchParams): unknown {
       (unset(before) || time(session.createdAt) < time(before)) &&
       (unset(q) || holds(session, q ?? '')),
   )
-  const [shown, nextCursor] = page(found, query.get('cursor'))
+  const [shown, nextCursor] = page(found, query.get('cursor'), workspace.pageSize)
   return {
     sessions: shown.map(({ id, createdAt, title }) => ({ id, createdAt, title: title ?? null })),
     nextCursor,
@@ -118,7 +124,7 @@ function conclusionsOf(workspace: FakeWorkspace, query: URLSearchParams): unknow
       (unset(before) || time(conclusion.createdAt) < time(before)) &&
       (unset(q) || conclusion.content.toLowerCase().includes((q ?? '').toLowerCase())),
   )
-  const [shown, nextCursor] = page(found, query.get('cursor'))
+  const [shown, nextCursor] = page(found, query.get('cursor'), workspace.pageSize)
   return {
     conclusions: shown.map((conclusion) => conclusionRow(conclusion)),
     nextCursor,
@@ -143,7 +149,7 @@ function sessionOf(workspace: FakeWorkspace, query: URLSearchParams): unknown {
   const session = allSessions(workspace).find(({ id }) => id === query.get('id'))
   if (session === undefined) throw new Error('404: {"detail": "Honcho has no such session."}')
   const cursor = query.get('cursor')
-  const [messages, nextCursor] = page(session.messages ?? [], cursor)
+  const [messages, nextCursor] = page(session.messages ?? [], cursor, workspace.pageSize)
   const shown = { messages, nextCursor }
   if (cursor !== null) return shown
   return {
@@ -221,7 +227,7 @@ function searchOf(workspace: FakeWorkspace, query: URLSearchParams): unknown {
 function answer(workspace: FakeWorkspace, url: URL): unknown {
   const query = url.searchParams
   if (url.pathname === '/peers') {
-    const [shown, nextCursor] = page(workspace.peers, query.get('cursor'))
+    const [shown, nextCursor] = page(workspace.peers, query.get('cursor'), workspace.pageSize)
     return { peers: shown.map((id) => ({ id, default: id === workspace.defaultPeer })), nextCursor }
   }
   if (url.pathname === '/scopes') {
@@ -236,7 +242,11 @@ function answer(workspace: FakeWorkspace, url: URL): unknown {
   if (url.pathname === '/conclusions') return conclusionsOf(workspace, query)
   if (url.pathname === '/conclusion') return conclusionOf(workspace, query)
   if (url.pathname === '/dreams') {
-    const [shown, nextCursor] = page(dreamsOf(workspace.dreams ?? [], query), query.get('cursor'))
+    const [shown, nextCursor] = page(
+      dreamsOf(workspace.dreams ?? [], query),
+      query.get('cursor'),
+      workspace.pageSize,
+    )
     return { dreams: shown, nextCursor }
   }
   if (url.pathname === '/dream') return dreamOf(workspace.dreams ?? [], query.get('id') ?? '')

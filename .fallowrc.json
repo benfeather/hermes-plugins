@@ -1,6 +1,7 @@
 {
   "$schema": "node_modules/fallow/schema.json",
   "ignoreDependencies": ["@hermes/plugin-sdk"],
+  "entry": ["plugins/*/scripts/*.ts"],
   "supportEntry": ["plugins/*/tests/support/setup.ts"],
   "health": {
     "coverage": ".tmp/coverage/coverage-final.json",

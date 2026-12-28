@@ -1,0 +1,31 @@
+[
+  ["[face:happy] It works. [face:sad] Then it broke.", "It works. Then it broke."],
+  ["It works.\n\n[face:angry]\nAgain!", "It works.\n\nAgain!"],
+  ["It works.\n[face:sad]\n\nAgain!", "It works.\n\nAgain!"],
+  ["It works.[face:sad] It broke.", "It works. It broke."],
+  ["[Face: Happy] It works.", "It works."],
+  ["Well. [face:smug-ish] It works.", "Well. It works."],
+  ["[face:odd] [face:sad] It broke.", "It broke."],
+  ["- [face:happy] one\n- [face:sad] two", "- one\n- two"],
+  ["[gesture:nod] Yes. [gesture:shake-head] No.", "Yes. No."],
+  ["[gesture:nod] [face:happy] Yes, [gesture:no-such-one] it works.", "Yes, it works."],
+  ["Use faces[face:end] to slice it.", "Use faces[face:end] to slice it."],
+  ["Write `[face:happy]` to smile.", "Write `[face:happy]` to smile."],
+  ["See [face:happy](https://example.com).", "See [face:happy](https://example.com)."],
+  [
+    "A [face], a [face:], a [face: very happy one] and a [link].",
+    "A [face], a [face:], a [face: very happy one] and a [link]."
+  ],
+  ["The type is [face:happy", "The type is [face:happy"],
+  ["Call hands[gesture:nod] or `[gesture:nod]`.", "Call hands[gesture:nod] or `[gesture:nod]`."],
+  ["An array: [1, 2], and [interface:name].", "An array: [1, 2], and [interface:name]."],
+  [
+    "[face:happy] One. [face:angry] Two. [face:sad] Three. [face:relaxed] Four. [face:surprised] Five.",
+    "One. Two. Three. Four. Five."
+  ],
+  ["[gesture:a-name-of-exactly-32-characters-] It works.", "It works."],
+  [
+    "[gesture:a-name-of-exactly-32-characters-y] It works.",
+    "[gesture:a-name-of-exactly-32-characters-y] It works."
+  ]
+]

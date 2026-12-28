@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 
 import { DATE_TIME } from '../src/dates.ts'
 import { MemoryPage } from '../src/memory-page.tsx'
-import { fakeBackend, PAGE_SIZE } from './support/fake-backend.ts'
+import { fakeBackend } from './support/fake-backend.ts'
 import type {
   FakeBackend,
   FakeMessage,
@@ -49,12 +49,13 @@ const chat = (count: number): FakeMessage[] =>
     createdAt: '2026-08-15T17:45:00Z',
   }))
 
-const workspace = (sessions: readonly FakeSession[]): FakeWorkspace => ({
+const workspace = (sessions: readonly FakeSession[], pageSize?: number): FakeWorkspace => ({
   key: 'w1',
   label: 'default',
   defaultPeer: 'sam',
   peers: ['sam', 'hermes'],
   sessions: { sam: sessions },
+  ...(pageSize === undefined ? {} : { pageSize }),
 })
 
 const dateOf = ({ createdAt }: FakeSession): string => DATE_TIME.format(new Date(createdAt))
@@ -66,9 +67,13 @@ const messageIds = (): string[] =>
 const sessionRequests = (backend: FakeBackend): string[] =>
   backend.requests.filter((path) => path.startsWith('/session?'))
 
-function open(hash: string, sessions: readonly FakeSession[] = [lisbon, garden]): FakeBackend {
+function open(
+  hash: string,
+  sessions: readonly FakeSession[] = [lisbon, garden],
+  pageSize?: number,
+): FakeBackend {
   window.history.replaceState(null, '', `/${hash}`)
-  const backend = fakeBackend([workspace(sessions)])
+  const backend = fakeBackend([workspace(sessions, pageSize)])
   render(<MemoryPage rest={backend.rest} />)
   return backend
 }
@@ -139,16 +144,16 @@ describe('the session detail', () => {
     expect(within(detail()).getByText('No summary yet')).toBeInstanceOf(HTMLElement)
   })
 
-  it('appends the next 50 messages with "Load more"', async () => {
+  it('appends the next page of messages with "Load more"', async () => {
     const user = userEvent.setup()
-    const long = { ...garden, messages: chat(PAGE_SIZE + 2) }
-    open(`#/memory?session=${long.id}`, [long])
+    const long = { ...garden, messages: chat(3) }
+    open(`#/memory?session=${long.id}`, [long], 2)
     await waitFor(() => {
-      expect(messageIds()).toHaveLength(PAGE_SIZE)
+      expect(messageIds()).toHaveLength(2)
     })
     await user.click(within(detail()).getByRole('button', { name: 'Load more' }))
     await waitFor(() => {
-      expect(messageIds()).toStrictEqual(chat(PAGE_SIZE + 2).map(({ id }) => id))
+      expect(messageIds()).toStrictEqual(chat(3).map(({ id }) => id))
     })
     expect(within(detail()).queryByRole('button', { name: 'Load more' })).toBeNull()
   })
@@ -163,15 +168,15 @@ describe('the session detail', () => {
     onTestFinished(() => {
       scroll.mockRestore()
     })
-    const long = { ...garden, messages: chat(PAGE_SIZE * 2 + 1) }
-    const wanted = `message-${String(PAGE_SIZE * 2)}`
-    open(`#/memory?session=${long.id}&message=${wanted}`, [long])
+    const long = { ...garden, messages: chat(5) }
+    const wanted = 'message-4'
+    open(`#/memory?session=${long.id}&message=${wanted}`, [long], 2)
     await waitFor(() => {
       expect(within(detail()).getByRole('article', { current: true }).dataset['message']).toBe(
         wanted,
       )
     })
-    expect(messageIds()).toHaveLength(PAGE_SIZE * 2 + 1)
+    expect(messageIds()).toHaveLength(5)
     expect(scrolled).toStrictEqual([wanted])
   })
 

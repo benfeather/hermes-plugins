@@ -1,0 +1,6 @@
+{
+  "name": "companions",
+  "label": "Companions",
+  "description": "Serves the avatars and clips of the Companions page.",
+  "api": "companions_backend/__init__.py"
+}

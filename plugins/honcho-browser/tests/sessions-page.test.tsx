@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it, onTestFinished } from 'vitest'
 import { MemoryPage } from '../src/memory-page.tsx'
 import { fakeBackend, PAGE_SIZE } from './support/fake-backend.ts'
 import type { FakeBackend, FakeSession, FakeWorkspace } from './support/fake-backend.ts'
+import { fill } from './support/fill.ts'
 
 const lisbon: FakeSession = {
   id: '20261003_191204_8c2f1a',
@@ -74,12 +75,12 @@ describe('the Sessions sidebar', () => {
 
   it('appends the next page with "Load more", keeping the rows already shown', async () => {
     const user = userEvent.setup()
-    const many = Array.from({ length: PAGE_SIZE + 3 }, (_, index) => ({
+    const many = Array.from({ length: 3 }, (_, index) => ({
       id: `session-${String(1000 - index)}`,
       createdAt: '2026-10-01T00:00:00Z',
     }))
-    open('', [{ ...shared, sessions: { sam: many } }])
-    await listed(sessionIds(many.slice(0, PAGE_SIZE)))
+    open('', [{ ...shared, sessions: { sam: many }, pageSize: 2 }])
+    await listed(sessionIds(many.slice(0, 2)))
     await user.click(screen.getByRole('button', { name: 'Load more' }))
     await listed(sessionIds(many))
     expect(screen.queryByRole('button', { name: 'Load more' })).toBeNull()
@@ -109,13 +110,13 @@ describe('the Sessions sidebar', () => {
     open()
     await listed(sessionIds([lisbon, plugins, garden]))
     await showFilters(user)
-    await user.type(screen.getByLabelText('From'), '2026-09-01')
+    fill('From', '2026-09-01')
     await listed(sessionIds([lisbon, plugins]))
-    await user.type(screen.getByLabelText('To'), '2026-09-30')
+    fill('To', '2026-09-30')
     await listed([plugins.id])
-    await user.clear(screen.getByLabelText('From'))
-    await user.clear(screen.getByLabelText('To'))
-    await user.type(screen.getByLabelText('Search sessions'), 'TOMATOES')
+    fill('From', '')
+    fill('To', '')
+    fill('Search sessions', 'TOMATOES')
     await listed([garden.id])
     expect(window.location.hash).toContain('sessions.q=TOMATOES')
   })
@@ -152,7 +153,7 @@ describe('the Sessions sidebar', () => {
     const entries = window.history.length
     await user.type(screen.getByLabelText('Search sessions'), 'trip')
     await showFilters(user)
-    await user.type(screen.getByLabelText('From'), '2026-10-01')
+    fill('From', '2026-10-01')
     await listed([lisbon.id])
     expect(window.location.hash).toContain('sessions.q=trip')
     expect(window.history.length).toBe(entries)

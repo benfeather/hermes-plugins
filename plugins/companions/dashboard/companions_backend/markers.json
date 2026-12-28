@@ -1,0 +1,14 @@
+{
+  "emotions": {
+    "happy": true,
+    "angry": true,
+    "sad": true,
+    "relaxed": true,
+    "surprised": true
+  },
+  "nameLimit": 32,
+  "gestures": {
+    "nod": "yes",
+    "shake-head": "no"
+  }
+}

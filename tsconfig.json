@@ -30,6 +30,7 @@
   },
   "include": [
     "plugins/*/src",
+    "plugins/*/scripts",
     "plugins/*/tests",
     "packages/*/src",
     "packages/*/tests",

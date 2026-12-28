@@ -773,7 +773,7 @@ function rewriteWikilinks(markdown) {
 `);
 }
 function stripFrontmatter(markdown) {
-  return markdown.replace(/^﻿?---\r?\n[\s\S]*?\r?\n---(?:\r?\n|$)/u, "");
+  return markdown.replace(/^\uFEFF?---\r?\n[\s\S]*?\r?\n---(?:\r?\n|$)/u, "");
 }
 
 // plugins/wiki-browser/src/resolve-note.ts
