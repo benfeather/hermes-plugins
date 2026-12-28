@@ -2,7 +2,7 @@ import { ErrorMessage, IconButton, useStoredFlag } from '@hermes-plugins/ui'
 import type { ReactNode } from 'react'
 
 import { ApprovalPopup } from './approval-popup.tsx'
-import { ConnectionPopup } from './connection-popup.tsx'
+import { AppConnectionPopup } from './app-connection-popup.tsx'
 import type { Conversation } from './conversation.ts'
 import { QuestionPopup } from './question-popup.tsx'
 import { Subtitle } from './subtitle.tsx'
@@ -21,7 +21,7 @@ export interface ChatControlsProps {
 function Popup({ conversation, view }: ChatControlsProps): ReactNode {
   const [approval] = view.approvals
   const [question] = view.questions
-  const { connection } = view
+  const { appConnection } = view
   if (approval !== undefined) {
     return (
       <ApprovalPopup
@@ -43,12 +43,12 @@ function Popup({ conversation, view }: ChatControlsProps): ReactNode {
       />
     )
   }
-  if (connection === undefined) return null
+  if (appConnection === undefined) return null
   return (
-    <ConnectionPopup
-      key={connection.id}
-      connection={connection}
-      onReply={(reply) => conversation.answerConnection(connection, reply)}
+    <AppConnectionPopup
+      key={appConnection.id}
+      appConnection={appConnection}
+      onReply={(reply) => conversation.answerAppConnection(appConnection, reply)}
     />
   )
 }

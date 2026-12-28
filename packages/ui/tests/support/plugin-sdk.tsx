@@ -11,11 +11,12 @@ export { Markdown as Streamdown } from './markdown.tsx'
 export const ROUTES_AREA = 'routes'
 export const SIDEBAR_NAV_AREA = 'sidebar-nav'
 
-const { request, onEvent } = fakeGateway()
+const { request, onEvent, state } = fakeGateway()
 
 export const host = {
   request,
   onEvent,
+  state,
   navigate: (path: string): void => {
     window.location.hash = `#${path}`
   },

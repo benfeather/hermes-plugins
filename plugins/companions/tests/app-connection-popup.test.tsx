@@ -6,8 +6,8 @@ import { userEvent } from '@testing-library/user-event'
 import { beforeEach, expect, it } from 'vitest'
 
 import type { CurrentSessions } from '../src/current-sessions.ts'
-import { connectingGateway } from './support/fake-connections.ts'
-import type { ConnectingGateway } from './support/fake-connections.ts'
+import { appConnectionGateway } from './support/fake-app-connections.ts'
+import type { AppConnectionGateway } from './support/fake-app-connections.ts'
 import { fakeSessions } from './support/fake-sessions.ts'
 import { renderPage } from './support/render-page.tsx'
 
@@ -24,7 +24,7 @@ const gmail: Payload = { name: 'gmail', kind: 'connector', action: 'connect' }
 const link = 'https://sign.in/?state=1'
 
 interface Asked {
-  readonly gateway: ConnectingGateway
+  readonly gateway: AppConnectionGateway
   readonly sessions: CurrentSessions
   readonly page: RenderResult
 }
@@ -43,7 +43,7 @@ const waits = (): boolean =>
     .some(({ textContent }) => textContent === 'The agent is waiting for your answer')
 
 async function asked(request: Payload): Promise<Asked> {
-  const gateway = connectingGateway()
+  const gateway = appConnectionGateway()
   const sessions = fakeSessions()
   const page = renderPage({ gateway, sessions })
   await userEvent.type(await screen.findByRole('textbox', { name: 'Message' }), 'hello{Enter}')

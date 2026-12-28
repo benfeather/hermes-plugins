@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # turn-check.sh: checks on a running dev stack how the Companions page follows a turn: its states, a tool
-# call's name, the text box's thinking indicator, an interrupted reply, a failed one, and one still
-# running as the page opens. It gives the stack that COMPOSE_PROJECT_NAME names the model of
+# call's name, the text box's thinking indicator, an interrupted reply, a failed one, one still running
+# as the page opens, and one that a new conversation leaves behind. It gives the stack that COMPOSE_PROJECT_NAME names the model of
 # slow-model.sh while it runs, and the mock one after. It needs `agent-browser`, `bun`, `docker` and
 # `jq`, and finds the stack through HERMES_PORT.
 set -euo pipefail
@@ -64,6 +64,32 @@ check 'a page opened during a reply shows the question and follows it' \
   "$(holds "chatCheck.said().includes('third') && $(state_is talking)")"
 check 'and ends with the whole reply' "$(holds "$(state_is idle) &&
   document.querySelector('.companions-transcript li:last-child').textContent.startsWith('This is')")"
+
+left() { agent-browser eval "chatCheck.left('default', '$1').then((left) => $2)"; }
+until_left() {
+  for _ in {1..25}; do
+    if [[ $(left "$1" "$2") == true ]]; then echo true && return; fi
+    sleep 0.2
+  done
+  echo false
+}
+send_message 'fourth, at length'
+agent-browser wait --fn "$(last_is agent)" >/dev/null
+old=$(agent-browser eval "chatCheck.current('default')" | jq --raw-output .)
+start_over
+check 'a new conversation interrupts the reply it leaves' \
+  "$(until_left "$old" 'left.running === false && left.interrupted === true')"
+check 'and the page is idle and empty' "$(holds "$(state_is idle) && chatCheck.said() === 'Nothing said yet.'" 2)"
+
+send_message 'fifth, at length'
+agent-browser wait --fn "$(last_is agent)" >/dev/null
+old=$(agent-browser eval "chatCheck.current('default')" | jq --raw-output .)
+button Chats
+open_companions
+agent-browser wait --fn "chatCheck.said().includes('fifth')" >/dev/null
+start_over
+check 'and one that it found running when it opened' \
+  "$(until_left "$old" 'left.running === false && left.interrupted === true')"
 
 send_message 'fail now'
 check 'a failed turn says why, and the avatar is idle' "$(holds "$(state_is idle) &&

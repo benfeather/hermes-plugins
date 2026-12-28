@@ -2,28 +2,28 @@ import { Button, Input } from '@hermes/plugin-sdk'
 import { useState } from 'react'
 import type { ReactNode } from 'react'
 
-import { progressOf } from './connection-words.ts'
-import { approve, stepOf } from './connection.ts'
-import type { Connection, ConnectionField, ConnectionTarget } from './connection.ts'
+import { progressOf } from './app-connection-words.ts'
+import { approve, stepOf } from './app-connection.ts'
+import type { AppConnection, AppConnectionField, AppConnectionTarget } from './app-connection.ts'
 import { useSending } from './use-sending.ts'
 import type { OnReply } from './use-sending.ts'
 
 /** A request to connect apps, and what takes the user's replies. */
-export interface ConnectionProps {
-  readonly connection: Connection
+export interface AppConnectionProps {
+  readonly appConnection: AppConnection
   readonly onReply: OnReply
 }
 
 /** One app of the request, and what takes the user's replies. */
-export interface ConnectionRowProps {
-  readonly target: ConnectionTarget
+export interface AppConnectionRowProps {
+  readonly target: AppConnectionTarget
   /** Whether it is the only one, which the card's own button skips. */
   readonly isAlone: boolean
   readonly onReply: OnReply
 }
 
 interface FieldsProps {
-  readonly fields: readonly ConnectionField[]
+  readonly fields: readonly AppConnectionField[]
   readonly values: Readonly<Record<string, string>>
   readonly onChange: (name: string, value: string) => void
 }
@@ -44,7 +44,7 @@ function Fields({ fields, values, onChange }: FieldsProps): ReactNode {
   ))
 }
 
-function Facts({ facts }: Pick<ConnectionTarget, 'facts'>): ReactNode {
+function Facts({ facts }: Pick<AppConnectionTarget, 'facts'>): ReactNode {
   if (facts.length === 0) return null
   return (
     <dl>
@@ -61,7 +61,7 @@ function Facts({ facts }: Pick<ConnectionTarget, 'facts'>): ReactNode {
  * @param props - The app, and what takes the replies.
  * @returns The row.
  */
-export function ConnectionRow({ target, isAlone, onReply }: ConnectionRowProps): ReactNode {
+export function AppConnectionRow({ target, isAlone, onReply }: AppConnectionRowProps): ReactNode {
   const { name, title, state, fields, facts, link } = target
   const step = stepOf(target)
   const { isSending, send } = useSending(onReply)
@@ -79,7 +79,7 @@ export function ConnectionRow({ target, isAlone, onReply }: ConnectionRowProps):
           if (asks && !lacks && !isSending) void send(approve(target, values))
         }}
       >
-        <div className="companions-connection-head">
+        <div className="companions-app-connection-head">
           <h3>{title}</h3>
           {asks && (
             <Button type="submit" size="sm" disabled={lacks || isSending}>

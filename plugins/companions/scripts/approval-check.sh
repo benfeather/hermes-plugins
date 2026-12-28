@@ -68,4 +68,16 @@ send_message 'never mind'
 check 'a message sent instead takes it away, and is answered' \
   "$(holds "!$popup && chatCheck.said().includes('never mind') && $replied" 40)"
 
+ask 'ask me first, and be left'
+old=$(agent-browser eval "chatCheck.current('default')" | jq --raw-output .)
+button 'New conversation'
+check 'a new conversation takes the popup away' "$(holds "!$popup && chatCheck.said() === 'Nothing said yet.'" 5)"
+withdrawn=false
+for _ in {1..25}; do
+  withdrawn=$(agent-browser eval "chatCheck.left('default', '$old').then((left) => left.running === false && left.waiting === 0)")
+  if [[ $withdrawn == true ]]; then break; fi
+  sleep 0.2
+done
+check 'and Hermes no longer waits for the answer' "$withdrawn"
+
 finish

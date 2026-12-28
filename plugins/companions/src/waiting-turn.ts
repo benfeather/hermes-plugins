@@ -1,8 +1,8 @@
 // What a session that is opened during a turn tells of the calls the turn waits for.
 import { parseApproval } from './approval.ts'
 import type { Approval } from './approval.ts'
-import { parseConnection } from './connection.ts'
-import type { Connection } from './connection.ts'
+import { parseAppConnection } from './app-connection.ts'
+import type { AppConnection } from './app-connection.ts'
 import { parseQuestion, parseSet, QUESTION_TOOL } from './question.ts'
 import type { Question } from './question.ts'
 import { rowOf, rowsOf } from './rows.ts'
@@ -45,8 +45,8 @@ export function openQuestions(resumed: Row): readonly Question[] {
  * @param resumed - The gateway's answer to `session.resume`.
  * @returns The request, or undefined when there is none.
  */
-export function openConnection(resumed: Row): Connection | undefined {
-  return parseConnection(rowOf(resumed['pending_connection']) ?? {})
+export function openAppConnection(resumed: Row): AppConnection | undefined {
+  return parseAppConnection(rowOf(resumed['pending_connection']) ?? {})
 }
 
 /**

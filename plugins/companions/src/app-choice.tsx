@@ -2,7 +2,7 @@ import { Button, DialogFooter, Input } from '@hermes/plugin-sdk'
 import { useState } from 'react'
 import type { ReactNode } from 'react'
 
-import { titleOf } from './connection.ts'
+import { titleOf } from './app-connection.ts'
 import { useSending } from './use-sending.ts'
 import type { OnReply } from './use-sending.ts'
 
@@ -32,7 +32,7 @@ export function AppChoice({ suggested, onReply }: AppChoiceProps): ReactNode {
       }}
     >
       {suggested.length > 0 && (
-        <div role="group" aria-label="Suggested apps" className="companions-connection-head">
+        <div role="group" aria-label="Suggested apps" className="companions-app-connection-head">
           {suggested.map((name) => (
             <Button
               key={name}
@@ -57,7 +57,7 @@ export function AppChoice({ suggested, onReply }: AppChoiceProps): ReactNode {
           setTyped(event.target.value)
         }}
       />
-      <DialogFooter className="companions-connection-buttons">
+      <DialogFooter className="companions-app-connection-buttons">
         <Button
           type="button"
           size="sm"

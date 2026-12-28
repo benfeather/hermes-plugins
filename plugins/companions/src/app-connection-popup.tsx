@@ -11,29 +11,29 @@ import { useEffect } from 'react'
 import type { ReactNode } from 'react'
 
 import { AppChoice } from './app-choice.tsx'
-import { ConnectionRow } from './connection-row.tsx'
-import type { ConnectionProps } from './connection-row.tsx'
-import { CONNECTION_CLASS } from './connection-rules.ts'
-import { verbOf } from './connection-words.ts'
-import { isOver, restOf } from './connection.ts'
-import type { Connection } from './connection.ts'
+import { AppConnectionRow } from './app-connection-row.tsx'
+import type { AppConnectionProps } from './app-connection-row.tsx'
+import { APP_CONNECTION_CLASS } from './app-connection-rules.ts'
+import { verbOf } from './app-connection-words.ts'
+import { isOver, restOf } from './app-connection.ts'
+import type { AppConnection } from './app-connection.ts'
 import { usePopupFocus } from './use-popup-focus.ts'
 import { useSending } from './use-sending.ts'
 
-function headingOf({ targets }: Connection): string {
+function headingOf({ targets }: AppConnection): string {
   const [first] = targets
   if (first === undefined) return 'Which apps do you want to connect?'
   return `${verbOf(first)} ${targets.length === 1 ? first.title : 'these'}?`
 }
 
-function Apps({ connection, onReply }: ConnectionProps): ReactNode {
-  const { targets } = connection
+function Apps({ appConnection, onReply }: AppConnectionProps): ReactNode {
+  const { targets } = appConnection
   const { isSending, send } = useSending(onReply)
   return (
     <>
-      <ul className="companions-connection-apps">
+      <ul className="companions-app-connection-apps">
         {targets.map((target) => (
-          <ConnectionRow
+          <AppConnectionRow
             key={target.name}
             target={target}
             isAlone={targets.length === 1}
@@ -42,7 +42,7 @@ function Apps({ connection, onReply }: ConnectionProps): ReactNode {
         ))}
       </ul>
       {!isOver(targets) && (
-        <DialogFooter className="companions-connection-buttons">
+        <DialogFooter className="companions-app-connection-buttons">
           <Button
             size="sm"
             variant="outline"
@@ -66,23 +66,23 @@ function Apps({ connection, onReply }: ConnectionProps): ReactNode {
  * @param props - The request, and what takes the user's replies.
  * @returns The card.
  */
-export function ConnectionPopup({ connection, onReply }: ConnectionProps): ReactNode {
-  const { takeFocus, autoFocus } = usePopupFocus(connection.id)
+export function AppConnectionPopup({ appConnection, onReply }: AppConnectionProps): ReactNode {
+  const { takeFocus, autoFocus } = usePopupFocus(appConnection.id)
   // A button that did its work goes, and the focus with it
   useEffect(() => {
     if (document.activeElement === document.body) takeFocus()
   })
   return (
     <Dialog open modal={false}>
-      <DialogContent className={CONNECTION_CLASS} showCloseButton={false} {...autoFocus}>
+      <DialogContent className={APP_CONNECTION_CLASS} showCloseButton={false} {...autoFocus}>
         <DialogHeader>
-          <DialogTitle>{headingOf(connection)}</DialogTitle>
+          <DialogTitle>{headingOf(appConnection)}</DialogTitle>
           <DialogDescription>The agent waits for your answer</DialogDescription>
         </DialogHeader>
-        {connection.targets.length === 0 ? (
-          <AppChoice suggested={connection.suggested} onReply={onReply} />
+        {appConnection.targets.length === 0 ? (
+          <AppChoice suggested={appConnection.suggested} onReply={onReply} />
         ) : (
-          <Apps connection={connection} onReply={onReply} />
+          <Apps appConnection={appConnection} onReply={onReply} />
         )}
       </DialogContent>
     </Dialog>

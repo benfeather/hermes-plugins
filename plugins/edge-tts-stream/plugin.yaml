@@ -1,0 +1,4 @@
+name: edge-tts-stream
+version: 1.0.0
+description: Stream Microsoft Edge speech as 24 kHz mono PCM for Hermes voice playback.
+author: Ben Feather

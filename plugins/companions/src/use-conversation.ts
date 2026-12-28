@@ -3,7 +3,7 @@ import { useMemo, useSyncExternalStore } from 'react'
 import { createConversation } from './conversation.ts'
 import type { Conversation } from './conversation.ts'
 import type { CurrentSessions } from './current-sessions.ts'
-import type { Gateway } from './session.ts'
+import type { WatchedGateway } from './connection.ts'
 import type { SpeechOutput } from './speech/spoken-view.ts'
 import { emptyView } from './turn.ts'
 import type { ConversationView } from './turn.ts'
@@ -23,7 +23,7 @@ const viewNothing = (): ConversationView => emptyView
  */
 export function useConversation(
   profile: string | undefined,
-  gateway: Gateway,
+  gateway: WatchedGateway,
   sessions: CurrentSessions,
   output: SpeechOutput,
 ): { readonly conversation: Conversation | undefined; readonly view: ConversationView } {

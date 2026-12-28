@@ -2,11 +2,12 @@
 # connect-check.sh: checks on a running dev stack that a turn which waits for the user to connect apps
 # is answered on the Companions page: an app that needs a key, one that needs a sign-in, one that fails,
 # two of which one is skipped, one still open when the page is loaded again, one that is over
-# elsewhere, and one that a message interrupts. The apps are notes-server.py, run inside the stack,
-# where the check also plays the browser's visit to the sign-in page. It gives the stack that
-# COMPOSE_PROJECT_NAME names the model of slow-model.sh, and takes it back after, with the apps and the
-# key. An account that Nous hosts, such as Gmail, needs a real sign-in, which this does not try. It
-# needs `agent-browser`, `bun`, `docker` and `jq`, and finds the stack through HERMES_PORT.
+# elsewhere, one that a message interrupts, one open when the connection to Hermes is lost, and one that
+# a new conversation leaves behind. The apps are notes-server.py, run inside the stack, where the check
+# also plays the browser's visit to the sign-in page. It gives the stack that COMPOSE_PROJECT_NAME names
+# the model of slow-model.sh, and takes it back after, with the apps and the key. An account that Nous
+# hosts, such as Gmail, needs a real sign-in, which this does not try. It needs `agent-browser`, `bun`,
+# `docker` and `jq`, and finds the stack through HERMES_PORT.
 set -euo pipefail
 
 here=$(cd "$(dirname "$0")" && pwd)
@@ -26,13 +27,15 @@ forget_apps() {
     </dev/null >/dev/null 2>&1 || true
 }
 
-card="document.querySelector('.companions-connection[role=dialog]')"
+card="document.querySelector('.companions-app-connection[role=dialog]')"
 app() { echo "$card?.querySelector('li[aria-label=\"$1\"]')"; }
 thinking="document.querySelector('.companions').dataset.state === 'thinking'"
 waiting="document.querySelector('.companions-text-box [role=status]').textContent ===
   'The agent is waiting for your answer'"
 replied="document.querySelector('.companions-transcript li:last-child')
   ?.textContent.match(/slow reply/g)?.length === 6"
+
+lost="document.querySelector('.companions-foot [role=alert]')?.textContent.includes('connection to Hermes was lost')"
 
 load_page_half() {
   local half
@@ -82,7 +85,7 @@ check 'the card has the focus, and says what the app runs' \
   "$(holds "document.activeElement === $card && $card.textContent.includes('$notes_server --locked')" 5)"
 check 'an app without its key cannot be allowed' "$(holds "$card.querySelector('[type=submit]').disabled" 2)"
 picture key
-agent-browser fill '.companions-connection input[type=password]' "$secret" >/dev/null
+agent-browser fill '.companions-app-connection input[type=password]' "$secret" >/dev/null
 button Allow
 ends_told 'an app with its key' '["connected"]'
 stored=$(in_hermes grep --count "^NOTES_KEY=.*$secret" /opt/data/.env || true)
@@ -112,7 +115,7 @@ button Skip
 ends_told 'an app that failed, skipped' '["skipped"]'
 
 ask 'connect two apps' 'Check Diary'
-agent-browser click '.companions-connection li[aria-label="Check Diary"] button[type=button]' >/dev/null
+agent-browser click '.companions-app-connection li[aria-label="Check Diary"] button[type=button]' >/dev/null
 check 'one of two is skipped, and the other still waits' \
   "$(holds "$(app 'Check Diary').dataset.state === 'skipped' && $(app 'Check Recipes').dataset.state === 'pending'" 5)"
 picture two
@@ -132,6 +135,29 @@ ends_told 'a wait that ends elsewhere' '["not_connected"]'
 ask 'connect a broken app' 'Check Broken'
 send_message 'never mind'
 check 'a message instead closes the card, and is answered' "$(holds "!$card && $replied" 40)"
+
+ask 'connect two apps' 'Check Diary'
+agent-browser click '.companions-app-connection li[aria-label="Check Diary"] button[type=button]' >/dev/null
+check 'one of two is skipped before the connection to Hermes is lost' \
+  "$(holds "$(app 'Check Diary').dataset.state === 'skipped'" 5)"
+agent-browser eval 'chatCheck.drop(5000)' >/dev/null
+check 'a lost connection takes the card away, and the avatar is idle' \
+  "$(holds "!$card && $lost && document.querySelector('.companions').dataset.state === 'idle'" 5)"
+check 'once it is back, the card shows as far as it had got' \
+  "$(holds "!$lost && $(app 'Check Diary')?.dataset.state === 'skipped' && $(app 'Check Recipes') && $thinking" 20)"
+
+old=$(agent-browser eval "chatCheck.current('default')" | jq --raw-output .)
+check 'Hermes waits for the answer' \
+  "$(agent-browser eval "chatCheck.left('default', '$old').then((left) => left.waiting > 0)")"
+button 'New conversation'
+check 'a new conversation takes the card away' "$(holds "!$card && chatCheck.said() === 'Nothing said yet.'" 5)"
+withdrawn=false
+for _ in {1..25}; do
+  withdrawn=$(agent-browser eval "chatCheck.left('default', '$old').then((left) => left.running === false && left.waiting === 0)")
+  if [[ $withdrawn == true ]]; then break; fi
+  sleep 0.2
+done
+check 'and Hermes no longer waits for the answer' "$withdrawn"
 
 pick_profile coder
 profile=coder

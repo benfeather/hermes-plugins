@@ -1,10 +1,11 @@
 import type { GatewayEvent } from '@hermes/plugin-sdk'
 
+import { parseAppConnection } from './app-connection.ts'
+import type { AppConnection } from './app-connection.ts'
 import { parseApproval } from './approval.ts'
 import type { Approval } from './approval.ts'
 import type { State } from './companion.ts'
-import { parseConnection } from './connection.ts'
-import type { Connection } from './connection.ts'
+import { isOwnSubmission } from './own-turns.ts'
 import { parseQuestion, QUESTION_TOOL } from './question.ts'
 import type { Question } from './question.ts'
 import { stringOf } from './transcript.ts'
@@ -22,6 +23,8 @@ export interface ConversationView {
   readonly error: string | undefined
   /** `awaited` from a send until its turn starts: what the turn before it still says is dropped. */
   readonly turn: 'none' | 'awaited' | 'running'
+  /** Whether the turn in hand answers a message sent from this page, rather than from the normal chat. */
+  readonly own: boolean
   /** Whether the next text continues the last entry, rather than starting one. */
   readonly open: boolean
   /** The tool calls that wait for the user's permission, oldest first. */
@@ -31,7 +34,7 @@ export interface ConversationView {
   /** Whether the agent asks questions the page has yet to find: Hermes sends no event of a set. */
   readonly isMissingQuestions: boolean
   /** The apps the turn waits for the user to connect. */
-  readonly connection: Connection | undefined
+  readonly appConnection: AppConnection | undefined
 }
 
 /** A conversation with nothing said. */
@@ -41,11 +44,12 @@ export const emptyView: ConversationView = {
   reply: '',
   error: undefined,
   turn: 'none',
+  own: false,
   open: false,
   approvals: [],
   questions: [],
   isMissingQuestions: false,
-  connection: undefined,
+  appConnection: undefined,
 }
 
 type Payload = NonNullable<GatewayEvent['payload']>
@@ -94,8 +98,8 @@ export function withoutQuestions(view: ConversationView, id: string): Conversati
  * @param id - The request's ID.
  * @returns The conversation without it.
  */
-export function withoutConnection(view: ConversationView, id: string): ConversationView {
-  return view.connection?.id === id ? { ...view, connection: undefined } : view
+export function withoutAppConnection(view: ConversationView, id: string): ConversationView {
+  return view.appConnection?.id === id ? { ...view, appConnection: undefined } : view
 }
 
 /**
@@ -103,8 +107,8 @@ export function withoutConnection(view: ConversationView, id: string): Conversat
  * @param view - The conversation.
  * @returns Whether a permission, an answer or the connection of an app is asked for.
  */
-export function isWaiting({ approvals, questions, connection }: ConversationView): boolean {
-  return approvals.length > 0 || questions.length > 0 || connection !== undefined
+export function isWaiting({ approvals, questions, appConnection }: ConversationView): boolean {
+  return approvals.length > 0 || questions.length > 0 || appConnection !== undefined
 }
 
 /**
@@ -113,8 +117,8 @@ export function isWaiting({ approvals, questions, connection }: ConversationView
  * @returns The conversation, waiting for nothing.
  */
 export function withoutWaits(view: ConversationView): ConversationView {
-  const { approvals, questions, isMissingQuestions, connection } = emptyView
-  return { ...view, approvals, questions, isMissingQuestions, connection }
+  const { approvals, questions, isMissingQuestions, appConnection } = emptyView
+  return { ...view, approvals, questions, isMissingQuestions, appConnection }
 }
 
 function withToolsEnded(entries: readonly Entry[]): readonly Entry[] {
@@ -185,16 +189,16 @@ const askApproval: Step = (view, payload) => {
 }
 
 const askToConnect: Step = (view, payload) => {
-  const connection = parseConnection(payload)
-  return connection === undefined ? view : { ...view, connection }
+  const appConnection = parseAppConnection(payload)
+  return appConnection === undefined ? view : { ...view, appConnection }
 }
 
-const moveConnection: Step = (view, payload) => {
-  if (payload['settled'] === true) return withoutConnection(view, stringOf(payload, 'op_id'))
-  const next = parseConnection(payload)
-  const { connection } = view
-  const isNewer = next?.id === connection?.id && Number(next?.seq) > Number(connection?.seq)
-  return isNewer ? { ...view, connection: next } : view
+const moveAppConnection: Step = (view, payload) => {
+  if (payload['settled'] === true) return withoutAppConnection(view, stringOf(payload, 'op_id'))
+  const next = parseAppConnection(payload)
+  const { appConnection } = view
+  const isNewer = next?.id === appConnection?.id && Number(next?.seq) > Number(appConnection?.seq)
+  return isNewer ? { ...view, appConnection: next } : view
 }
 
 function endTurn(view: ConversationView): ConversationView {
@@ -214,6 +218,13 @@ const complete: Step = (view, payload) => {
   return endTurn(view.open || !delivered ? withText(view, text) : view)
 }
 
+// The server built into the Webapp names no submission, so there an awaited turn is the page's own
+const startTurn: Step = (view, payload) => {
+  const id = stringOf(payload, 'user_submission_id')
+  const own = id === '' ? view.turn === 'awaited' : isOwnSubmission(id)
+  return { ...view, state: 'thinking', turn: 'running', own }
+}
+
 const steps: Readonly<Record<string, Step>> = {
   'message.delta': hearText,
   'message.interim': hearInterim,
@@ -230,7 +241,7 @@ const withdrawals: Readonly<Record<string, Step>> = {
   'approval.settled': (view, payload) => withoutApproval(view, stringOf(payload, 'prompt_id')),
   'clarify.settled': (view, payload) => withoutQuestions(view, stringOf(payload, 'prompt_id')),
   'request.cancel': withdrawSet,
-  'connection.update': moveConnection,
+  'connection.update': moveAppConnection,
 }
 
 /**
@@ -241,7 +252,7 @@ const withdrawals: Readonly<Record<string, Step>> = {
  */
 export function hear(view: ConversationView, event: GatewayEvent): ConversationView {
   const payload = event.payload ?? {}
-  if (event.type === 'message.start') return { ...view, state: 'thinking', turn: 'running' }
+  if (event.type === 'message.start') return startTurn(view, payload)
   if (event.type === 'error') {
     return { ...endTurn(view), error: stringOf(payload, 'message') || 'Hermes reported an error.' }
   }
@@ -252,6 +263,16 @@ export function hear(view: ConversationView, event: GatewayEvent): ConversationV
 }
 
 /**
+ * Shows that the connection to Hermes was lost, whatever has become of the turn there.
+ * @param view - The conversation when it was lost.
+ * @returns The conversation, idle, with nothing for the user to answer.
+ */
+export function disconnect(view: ConversationView): ConversationView {
+  const error = 'The connection to Hermes was lost. This conversation catches up once it is back.'
+  return { ...endTurn(view), error }
+}
+
+/**
  * Adds the user's message, and awaits the turn it starts.
  * @param view - The conversation before the message.
  * @param said - The message's entry.
@@ -259,7 +280,7 @@ export function hear(view: ConversationView, event: GatewayEvent): ConversationV
  */
 export function send(view: ConversationView, said: Entry): ConversationView {
   const entries = [...withToolsEnded(view.entries), said]
-  return { ...emptyView, entries, state: 'thinking', turn: 'awaited' }
+  return { ...emptyView, entries, state: 'thinking', turn: 'awaited', own: true }
 }
 
 function messageOf(error: unknown): string {
@@ -283,7 +304,7 @@ export function failWithinTurn(view: ConversationView, error: unknown): Conversa
  * @returns The conversation, idle, with the error's message. What waits for the user still does.
  */
 export function fail(view: ConversationView, error: unknown): ConversationView {
-  const { approvals, questions, isMissingQuestions, connection } = view
-  const waits = { approvals, questions, isMissingQuestions, connection }
+  const { approvals, questions, isMissingQuestions, appConnection } = view
+  const waits = { approvals, questions, isMissingQuestions, appConnection }
   return { ...endTurn(view), ...waits, error: messageOf(error) }
 }

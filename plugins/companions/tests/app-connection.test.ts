@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
-import { isOver, parseConnection, restOf, stepOf } from '../src/connection.ts'
-import type { Connection, ConnectionTarget } from '../src/connection.ts'
+import { isOver, parseAppConnection, restOf, stepOf } from '../src/app-connection.ts'
+import type { AppConnection, AppConnectionTarget } from '../src/app-connection.ts'
 import type { Row } from '../src/transcript.ts'
 
 const app = (target: Row): Row => ({
@@ -11,9 +11,9 @@ const app = (target: Row): Row => ({
   state: 'pending',
   ...target,
 })
-const parsed = (...targets: readonly Row[]): Connection =>
-  parseConnection({ op_id: 'op', seq: 0, targets })!
-const only = (target: Row): ConnectionTarget => parsed(app(target)).targets[0]!
+const parsed = (...targets: readonly Row[]): AppConnection =>
+  parseAppConnection({ op_id: 'op', seq: 0, targets })!
+const only = (target: Row): AppConnectionTarget => parsed(app(target)).targets[0]!
 const hosted = { kind: 'connector', action: 'connect' }
 const link = 'https://sign.in/?state=1'
 const key = { name: 'NOTES_KEY', required: true, secret: true, default: '', prompt: 'Enter it' }
@@ -35,14 +35,14 @@ describe('a request to connect apps', () => {
   })
 
   it('is none with nothing to answer, or no ID to answer by', () => {
-    expect(parseConnection({ op_id: 'op', targets: [] })).toBeUndefined()
-    expect(parseConnection({ targets: [app({})] })).toBeUndefined()
-    expect(parseConnection({ op_id: 'op', targets: [app({ name: '' })] })).toBeUndefined()
+    expect(parseAppConnection({ op_id: 'op', targets: [] })).toBeUndefined()
+    expect(parseAppConnection({ targets: [app({})] })).toBeUndefined()
+    expect(parseAppConnection({ op_id: 'op', targets: [app({ name: '' })] })).toBeUndefined()
   })
 
   it('may ask which apps, and suggest some', () => {
     const request = { op_id: 'op', targets: [], display: { suggested: ['gmail', 3] } }
-    expect(parseConnection(request)?.suggested).toStrictEqual(['gmail'])
+    expect(parseAppConnection(request)?.suggested).toStrictEqual(['gmail'])
   })
 
   it('requires a key of a server, and only offers one of a plugin, which installs without', () => {

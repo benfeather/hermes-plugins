@@ -123,6 +123,20 @@ check 'and the last' "$(holds "$(asks 'What is it called?')" 5)"
 answer_with_words 'Crumb'
 ends_told 'questions asked alone' '[null,["Pear"],"Crumb"]'
 
+ask 'ask me a set, and be left' 'Which colour?'
+old=$(agent-browser eval "chatCheck.current('default')" | jq --raw-output .)
+check 'Hermes waits for the answer' \
+  "$(agent-browser eval "chatCheck.left('default', '$old').then((left) => left.waiting > 0)")"
+button 'New conversation'
+check 'a new conversation takes the question away' "$(holds "!$popup && chatCheck.said() === 'Nothing said yet.'" 5)"
+withdrawn=false
+for _ in {1..25}; do
+  withdrawn=$(agent-browser eval "chatCheck.left('default', '$old').then((left) => left.running === false && left.waiting === 0)")
+  if [[ $withdrawn == true ]]; then break; fi
+  sleep 0.2
+done
+check 'and Hermes no longer waits for its answer' "$withdrawn"
+
 pick_profile coder
 profile=coder
 button 'New conversation'

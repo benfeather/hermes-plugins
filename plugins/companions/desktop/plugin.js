@@ -1400,7 +1400,7 @@ function ApprovalPopup({ approval, entries, onAnswer }) {
   });
 }
 
-// plugins/companions/src/connection-popup.tsx
+// plugins/companions/src/app-connection-popup.tsx
 import {
   Button as Button7,
   Dialog as Dialog2,
@@ -1515,7 +1515,7 @@ function parseTranscript(messages) {
   return messages.filter((message) => isRow(message)).map((row) => entryOf(row)).filter((entry) => entry !== undefined);
 }
 
-// plugins/companions/src/connection.ts
+// plugins/companions/src/app-connection.ts
 var MADE_BY_CATALOG = new Set(["plugin", "skill"]);
 function titleOf(name) {
   return name.replaceAll(/[_-]+/gu, " ").replaceAll(/\b\w/gu, (letter) => letter.toUpperCase());
@@ -1573,7 +1573,7 @@ function parseTarget(target) {
     facts: factsOf(target)
   };
 }
-function parseConnection(request) {
+function parseAppConnection(request) {
   const id = stringOf(request, "op_id");
   const targets = rowsOf(request["targets"]).map((target) => parseTarget(target)).filter(({ name }) => name !== "");
   const display = rowOf(request["display"]);
@@ -1640,7 +1640,7 @@ function AppChoice({ suggested, onReply }) {
       suggested.length > 0 && /* @__PURE__ */ jsx6("div", {
         role: "group",
         "aria-label": "Suggested apps",
-        className: "companions-connection-head",
+        className: "companions-app-connection-head",
         children: suggested.map((name) => /* @__PURE__ */ jsx6(Button5, {
           type: "button",
           size: "sm",
@@ -1661,7 +1661,7 @@ function AppChoice({ suggested, onReply }) {
         }
       }),
       /* @__PURE__ */ jsxs5(DialogFooter2, {
-        className: "companions-connection-buttons",
+        className: "companions-app-connection-buttons",
         children: [
           /* @__PURE__ */ jsx6(Button5, {
             type: "button",
@@ -1685,11 +1685,11 @@ function AppChoice({ suggested, onReply }) {
   });
 }
 
-// plugins/companions/src/connection-row.tsx
+// plugins/companions/src/app-connection-row.tsx
 import { Button as Button6, Input as Input4 } from "@hermes/plugin-sdk";
 import { useState as useState5 } from "react";
 
-// plugins/companions/src/connection-words.ts
+// plugins/companions/src/app-connection-words.ts
 var VERBS = {
   authorize: "Sign in to",
   install: "Install",
@@ -1722,7 +1722,7 @@ function progressOf(target) {
   return [state, target.detail].filter(Boolean).join(": ");
 }
 
-// plugins/companions/src/connection-row.tsx
+// plugins/companions/src/app-connection-row.tsx
 import { jsx as jsx7, jsxs as jsxs6 } from "react/jsx-runtime";
 function Fields({ fields, values, onChange }) {
   return fields.map(({ name, label, secret }) => /* @__PURE__ */ jsxs6("label", {
@@ -1753,7 +1753,7 @@ function Facts({ facts }) {
     ])
   });
 }
-function ConnectionRow({ target, isAlone, onReply }) {
+function AppConnectionRow({ target, isAlone, onReply }) {
   const { name, title, state, fields, facts, link } = target;
   const step = stepOf(target);
   const { isSending, send } = useSending(onReply);
@@ -1772,7 +1772,7 @@ function ConnectionRow({ target, isAlone, onReply }) {
       },
       children: [
         /* @__PURE__ */ jsxs6("div", {
-          className: "companions-connection-head",
+          className: "companions-app-connection-head",
           children: [
             /* @__PURE__ */ jsx7("h3", {
               children: title
@@ -1820,19 +1820,19 @@ function ConnectionRow({ target, isAlone, onReply }) {
   });
 }
 
-// plugins/companions/src/connection-rules.ts
-var CONNECTION_CLASS = "companions-connection";
+// plugins/companions/src/app-connection-rules.ts
+var APP_CONNECTION_CLASS = "companions-app-connection";
 var rules2 = [
   ["&:focus", "outline:none"],
   ["p", "margin:0;overflow-wrap:anywhere"],
   [
-    ".companions-connection-apps",
+    ".companions-app-connection-apps",
     "list-style:none;margin:0;padding:0;max-height:24rem;overflow:auto;display:grid;gap:.75rem"
   ],
-  [".companions-connection-apps>li", "display:grid;gap:.5rem;min-width:0"],
-  [".companions-connection-apps>li+li", `padding-top:.75rem;border-top:${theme.divider}`],
+  [".companions-app-connection-apps>li", "display:grid;gap:.5rem;min-width:0"],
+  [".companions-app-connection-apps>li+li", `padding-top:.75rem;border-top:${theme.divider}`],
   ["form", "display:grid;gap:.5rem;min-width:0"],
-  [".companions-connection-head", "display:flex;flex-wrap:wrap;align-items:center;gap:.5rem"],
+  [".companions-app-connection-head", "display:flex;flex-wrap:wrap;align-items:center;gap:.5rem"],
   ["h3", `margin:0 auto 0 0;font-size:${theme.bodySize};font-weight:600;overflow-wrap:anywhere`],
   ["[role=status]", `color:${theme.tertiaryText};font-size:${theme.metaSize}`],
   [
@@ -1851,13 +1851,13 @@ var rules2 = [
     `padding:.25rem .75rem;border:${theme.divider};border-radius:${theme.controlRadius};` + `color:${theme.brandText};font-size:${theme.bodySize};text-decoration:none`
   ],
   [
-    ".companions-connection-buttons",
+    ".companions-app-connection-buttons",
     "display:flex;flex-wrap:wrap;justify-content:flex-end;gap:.5rem"
   ]
 ];
-var connectionStyles = scopeRules(`.${CONNECTION_CLASS}`, rules2);
+var appConnectionStyles = scopeRules(`.${APP_CONNECTION_CLASS}`, rules2);
 
-// plugins/companions/src/connection-popup.tsx
+// plugins/companions/src/app-connection-popup.tsx
 import { jsx as jsx8, jsxs as jsxs7, Fragment as Fragment3 } from "react/jsx-runtime";
 function headingOf({ targets }) {
   const [first] = targets;
@@ -1865,21 +1865,21 @@ function headingOf({ targets }) {
     return "Which apps do you want to connect?";
   return `${verbOf(first)} ${targets.length === 1 ? first.title : "these"}?`;
 }
-function Apps({ connection, onReply }) {
-  const { targets } = connection;
+function Apps({ appConnection, onReply }) {
+  const { targets } = appConnection;
   const { isSending, send } = useSending(onReply);
   return /* @__PURE__ */ jsxs7(Fragment3, {
     children: [
       /* @__PURE__ */ jsx8("ul", {
-        className: "companions-connection-apps",
-        children: targets.map((target) => /* @__PURE__ */ jsx8(ConnectionRow, {
+        className: "companions-app-connection-apps",
+        children: targets.map((target) => /* @__PURE__ */ jsx8(AppConnectionRow, {
           target,
           isAlone: targets.length === 1,
           onReply
         }, target.name))
       }),
       !isOver(targets) && /* @__PURE__ */ jsx8(DialogFooter3, {
-        className: "companions-connection-buttons",
+        className: "companions-app-connection-buttons",
         children: /* @__PURE__ */ jsx8(Button7, {
           size: "sm",
           variant: "outline",
@@ -1893,8 +1893,8 @@ function Apps({ connection, onReply }) {
     ]
   });
 }
-function ConnectionPopup({ connection, onReply }) {
-  const { takeFocus, autoFocus } = usePopupFocus(connection.id);
+function AppConnectionPopup({ appConnection, onReply }) {
+  const { takeFocus, autoFocus } = usePopupFocus(appConnection.id);
   useEffect2(() => {
     if (document.activeElement === document.body)
       takeFocus();
@@ -1903,25 +1903,25 @@ function ConnectionPopup({ connection, onReply }) {
     open: true,
     modal: false,
     children: /* @__PURE__ */ jsxs7(DialogContent2, {
-      className: CONNECTION_CLASS,
+      className: APP_CONNECTION_CLASS,
       showCloseButton: false,
       ...autoFocus,
       children: [
         /* @__PURE__ */ jsxs7(DialogHeader2, {
           children: [
             /* @__PURE__ */ jsx8(DialogTitle2, {
-              children: headingOf(connection)
+              children: headingOf(appConnection)
             }),
             /* @__PURE__ */ jsx8(DialogDescription2, {
               children: "The agent waits for your answer"
             })
           ]
         }),
-        connection.targets.length === 0 ? /* @__PURE__ */ jsx8(AppChoice, {
-          suggested: connection.suggested,
+        appConnection.targets.length === 0 ? /* @__PURE__ */ jsx8(AppChoice, {
+          suggested: appConnection.suggested,
           onReply
         }) : /* @__PURE__ */ jsx8(Apps, {
-          connection,
+          appConnection,
           onReply
         })
       ]
@@ -2605,6 +2605,19 @@ function parseApproval(request) {
   };
 }
 
+// plugins/companions/src/own-turns.ts
+var PREFIX = "companions-";
+function createSubmissionId() {
+  return `${PREFIX}${crypto.getRandomValues(new Uint32Array(4)).join("-")}`;
+}
+function isOwnSubmission(submissionId) {
+  return submissionId.startsWith(PREFIX);
+}
+function runsOwnTurn(resumed) {
+  const started = rowsOf(resumed["pending"]).find((row) => row["status"] === "started");
+  return started !== undefined && isOwnSubmission(stringOf(started, "input_id"));
+}
+
 // plugins/companions/src/turn.ts
 var emptyView = {
   entries: [],
@@ -2612,11 +2625,12 @@ var emptyView = {
   reply: "",
   error: undefined,
   turn: "none",
+  own: false,
   open: false,
   approvals: [],
   questions: [],
   isMissingQuestions: false,
-  connection: undefined
+  appConnection: undefined
 };
 function withoutApproval(view, id) {
   return { ...view, approvals: view.approvals.filter((approval) => approval.id !== id) };
@@ -2632,15 +2646,15 @@ function withoutQuestions(view, id) {
   const questions = view.questions.filter((one) => one.id !== id && one.requestId !== id);
   return { ...view, questions };
 }
-function withoutConnection(view, id) {
-  return view.connection?.id === id ? { ...view, connection: undefined } : view;
+function withoutAppConnection(view, id) {
+  return view.appConnection?.id === id ? { ...view, appConnection: undefined } : view;
 }
-function isWaiting({ approvals, questions, connection }) {
-  return approvals.length > 0 || questions.length > 0 || connection !== undefined;
+function isWaiting({ approvals, questions, appConnection }) {
+  return approvals.length > 0 || questions.length > 0 || appConnection !== undefined;
 }
 function withoutWaits(view) {
-  const { approvals, questions, isMissingQuestions, connection } = emptyView;
-  return { ...view, approvals, questions, isMissingQuestions, connection };
+  const { approvals, questions, isMissingQuestions, appConnection } = emptyView;
+  return { ...view, approvals, questions, isMissingQuestions, appConnection };
 }
 function withToolsEnded(entries) {
   return entries.map((entry) => entry.role === "tool" && entry.running ? { ...entry, running: false } : entry);
@@ -2691,16 +2705,16 @@ var askApproval = (view, payload) => {
   return { ...view, approvals: [...withoutApproval(view, approval.id).approvals, approval] };
 };
 var askToConnect = (view, payload) => {
-  const connection = parseConnection(payload);
-  return connection === undefined ? view : { ...view, connection };
+  const appConnection = parseAppConnection(payload);
+  return appConnection === undefined ? view : { ...view, appConnection };
 };
-var moveConnection = (view, payload) => {
+var moveAppConnection = (view, payload) => {
   if (payload["settled"] === true)
-    return withoutConnection(view, stringOf(payload, "op_id"));
-  const next = parseConnection(payload);
-  const { connection } = view;
-  const isNewer = next?.id === connection?.id && Number(next?.seq) > Number(connection?.seq);
-  return isNewer ? { ...view, connection: next } : view;
+    return withoutAppConnection(view, stringOf(payload, "op_id"));
+  const next = parseAppConnection(payload);
+  const { appConnection } = view;
+  const isNewer = next?.id === appConnection?.id && Number(next?.seq) > Number(appConnection?.seq);
+  return isNewer ? { ...view, appConnection: next } : view;
 };
 function endTurn(view) {
   const entries = withToolsEnded(view.entries);
@@ -2717,6 +2731,11 @@ var complete = (view, payload) => {
   const delivered = payload["response_previewed"] === true || payload["response_reused"] === true;
   return endTurn(view.open || !delivered ? withText(view, text) : view);
 };
+var startTurn = (view, payload) => {
+  const id = stringOf(payload, "user_submission_id");
+  const own = id === "" ? view.turn === "awaited" : isOwnSubmission(id);
+  return { ...view, state: "thinking", turn: "running", own };
+};
 var steps = {
   "message.delta": hearText,
   "message.interim": hearInterim,
@@ -2731,12 +2750,12 @@ var withdrawals = {
   "approval.settled": (view, payload) => withoutApproval(view, stringOf(payload, "prompt_id")),
   "clarify.settled": (view, payload) => withoutQuestions(view, stringOf(payload, "prompt_id")),
   "request.cancel": withdrawSet,
-  "connection.update": moveConnection
+  "connection.update": moveAppConnection
 };
 function hear(view, event) {
   const payload = event.payload ?? {};
   if (event.type === "message.start")
-    return { ...view, state: "thinking", turn: "running" };
+    return startTurn(view, payload);
   if (event.type === "error") {
     return { ...endTurn(view), error: stringOf(payload, "message") || "Hermes reported an error." };
   }
@@ -2746,9 +2765,13 @@ function hear(view, event) {
   const heard = view.turn === "running" || payload["status"] === "error";
   return heard ? steps[event.type]?.(view, payload) ?? view : view;
 }
+function disconnect(view) {
+  const error = "The connection to Hermes was lost. This conversation catches up once it is back.";
+  return { ...endTurn(view), error };
+}
 function send(view, said) {
   const entries = [...withToolsEnded(view.entries), said];
-  return { ...emptyView, entries, state: "thinking", turn: "awaited" };
+  return { ...emptyView, entries, state: "thinking", turn: "awaited", own: true };
 }
 function messageOf(error) {
   return error instanceof Error ? error.message : String(error);
@@ -2757,8 +2780,8 @@ function failWithinTurn(view, error) {
   return { ...view, error: messageOf(error) };
 }
 function fail(view, error) {
-  const { approvals, questions, isMissingQuestions, connection } = view;
-  const waits = { approvals, questions, isMissingQuestions, connection };
+  const { approvals, questions, isMissingQuestions, appConnection } = view;
+  const waits = { approvals, questions, isMissingQuestions, appConnection };
   return { ...endTurn(view), ...waits, error: messageOf(error) };
 }
 
@@ -2767,7 +2790,7 @@ import { jsx as jsx15, jsxs as jsxs12 } from "react/jsx-runtime";
 function Popup({ conversation, view }) {
   const [approval] = view.approvals;
   const [question] = view.questions;
-  const { connection } = view;
+  const { appConnection } = view;
   if (approval !== undefined) {
     return /* @__PURE__ */ jsx15(ApprovalPopup, {
       approval,
@@ -2785,12 +2808,12 @@ function Popup({ conversation, view }) {
       }
     });
   }
-  if (connection === undefined)
+  if (appConnection === undefined)
     return null;
-  return /* @__PURE__ */ jsx15(ConnectionPopup, {
-    connection,
-    onReply: (reply) => conversation.answerConnection(connection, reply)
-  }, connection.id);
+  return /* @__PURE__ */ jsx15(AppConnectionPopup, {
+    appConnection,
+    onReply: (reply) => conversation.answerAppConnection(appConnection, reply)
+  }, appConnection.id);
 }
 function ChatControls({ conversation, view }) {
   const [hidden, setHidden] = useStoredFlag("companions.transcript-hidden");
@@ -3994,6 +4017,50 @@ function parseProfiles(data) {
 // plugins/companions/src/use-conversation.ts
 import { useMemo as useMemo4, useSyncExternalStore } from "react";
 
+// plugins/companions/src/connection.ts
+var LOST_AFTER_MS = 2000;
+function createConnection(state) {
+  let listener;
+  let waiting;
+  let lost = false;
+  const stopWaiting = () => {
+    clearTimeout(waiting);
+    waiting = undefined;
+  };
+  const lose = () => {
+    stopWaiting();
+    lost = true;
+    listener?.onLost();
+  };
+  const isDown = () => lost || waiting !== undefined;
+  const hear = (now) => {
+    if (now === "open") {
+      const wasLost = lost;
+      stopWaiting();
+      lost = false;
+      listener?.onOpen(wasLost);
+    } else if ((now === "closed" || now === "error") && !isDown()) {
+      waiting = setTimeout(lose, LOST_AFTER_MS);
+    }
+  };
+  return {
+    follow: (next) => {
+      listener = next;
+      const stopHearing = state.gateway.listen(hear);
+      if (state.gateway.get() !== "open")
+        hear(state.gateway.get());
+      return () => {
+        stopHearing();
+        stopWaiting();
+        lost = false;
+        listener = undefined;
+      };
+    },
+    isDown,
+    lose
+  };
+}
+
 // plugins/companions/src/questioner.ts
 function createQuestioner(session, view) {
   let looking = false;
@@ -4053,8 +4120,8 @@ function openQuestions(resumed) {
   const sets = rowsOf(resumed["open_requests"]).filter((request) => request["method"] === QUESTION_TOOL && !known.has(stringOf(request, "id"))).flatMap((request) => parseSet(request));
   return [...alone, ...sets];
 }
-function openConnection(resumed) {
-  return parseConnection(rowOf(resumed["pending_connection"]) ?? {});
+function openAppConnection(resumed) {
+  return parseAppConnection(rowOf(resumed["pending_connection"]) ?? {});
 }
 function openCalls(resumed) {
   const messages = rowsOf(resumed["messages"]);
@@ -4074,6 +4141,9 @@ function openCalls(resumed) {
 var NOT_FOUND = new Set([4001, 4007]);
 function isNotFound(error) {
   return error instanceof Error && "code" in error && NOT_FOUND.has(error.code);
+}
+function isIdRefused(error) {
+  return error instanceof Error && "code" in error && error.code === 4000 && error.message.includes("submission_id");
 }
 function record(value) {
   if (typeof value !== "object" || value === null) {
@@ -4099,8 +4169,9 @@ function viewOf(resumed) {
     entries: [...entries, ...calls],
     state: "thinking",
     turn: "running",
+    own: runsOwnTurn(resumed),
     approvals: openApprovals(resumed),
-    connection: openConnection(resumed),
+    appConnection: openAppConnection(resumed),
     isMissingQuestions: questions.length === 0 && calls.some((call) => isQuestionCall(call))
   };
 }
@@ -4110,11 +4181,27 @@ function answerTo({ id, jobs }, choice, liveId) {
     return answer;
   return { ...answer, include: jobs.map(({ index }) => index) };
 }
+async function create(profile, gateway, sessions) {
+  const created = record(await gateway.request("session.create", { profile }));
+  await sessions.write(profile, idOf(created, "stored_session_id"));
+  return idOf(created, "session_id");
+}
+async function submitTo(gateway, liveId, text) {
+  const message = { session_id: liveId, text, queued: true };
+  try {
+    const submission = { ...message, submission_id: createSubmissionId() };
+    await gateway.request("prompt.submit", submission);
+  } catch (error) {
+    if (!isIdRefused(error))
+      throw error;
+    await gateway.request("prompt.submit", message);
+  }
+}
 async function readQuestions(profile, gateway, sessions) {
   const params = { profile, session_id: await sessions.read(profile), omit_messages: true };
   return openQuestions(record(await gateway.request("session.resume", params)));
 }
-var CONNECTION_OVER = 4004;
+var APP_CONNECTION_OVER = 4004;
 async function replyTo(gateway, { id: op_id }, reply, owned) {
   try {
     if ("again" in reply) {
@@ -4124,7 +4211,7 @@ async function replyTo(gateway, { id: op_id }, reply, owned) {
     const params = { ...owned, op_id, result: reply.result };
     return record(await gateway.request("connection.respond", params))["settled"] !== true;
   } catch (error) {
-    if (error instanceof Error && "code" in error && error.code === CONNECTION_OVER)
+    if (error instanceof Error && "code" in error && error.code === APP_CONNECTION_OVER)
       return false;
     throw error;
   }
@@ -4144,9 +4231,9 @@ function answersOf(profile, gateway, live) {
       const { status } = record(await gateway.request("clarify.lock", params));
       return status !== "expired";
     },
-    answerConnection: (connection, reply) => {
+    answerAppConnection: (appConnection, reply) => {
       const owner = { type: "session", session_id: live() };
-      return replyTo(gateway, connection, reply, { profile, owner });
+      return replyTo(gateway, appConnection, reply, { profile, owner });
     }
   };
 }
@@ -4169,14 +4256,9 @@ function createProfileSession(profile, gateway, sessions) {
       throw error;
     }
   };
-  const create = async () => {
-    const created = record(await gateway.request("session.create", { profile }));
-    await sessions.write(profile, idOf(created, "stored_session_id"));
-    return idOf(created, "session_id");
-  };
   const submit = async (text) => {
-    liveId ??= await create();
-    await gateway.request("prompt.submit", { session_id: liveId, text, queued: true });
+    liveId ??= await create(profile, gateway, sessions);
+    await submitTo(gateway, liveId, text);
   };
   return {
     owns: (event) => liveId !== undefined && event.session_id === liveId,
@@ -4202,6 +4284,9 @@ function createProfileSession(profile, gateway, sessions) {
     },
     ...answersOf(profile, gateway, () => liveId),
     questions: () => readQuestions(profile, gateway, sessions),
+    letGo: () => {
+      liveId = undefined;
+    },
     leave: async () => {
       await sessions.write(profile, undefined);
       liveId = undefined;
@@ -4614,6 +4699,8 @@ function createQueue2() {
   };
 }
 async function deliver(text, session, view) {
+  if (!session.isOpen())
+    view.show(await session.resume());
   const said = { role: "user", text };
   const before = view.written();
   view.silence();
@@ -4636,7 +4723,7 @@ async function deliver(text, session, view) {
       entries: written.entries.filter((entry) => entry !== said),
       approvals: before.approvals,
       questions: before.questions,
-      connection: before.connection
+      appConnection: before.appConnection
     });
     throw error;
   }
@@ -4650,6 +4737,34 @@ async function interrupt(session, { view, output, attempt }) {
     await session.interrupt();
     view.show(withoutWaits(view.written()));
   }, failWithinTurn);
+}
+function createStart(view) {
+  let start = Promise.withResolvers();
+  const isAwaited = () => view().turn === "awaited";
+  return {
+    passed: async () => {
+      if (!isAwaited())
+        return;
+      start = Promise.withResolvers();
+      await start.promise;
+    },
+    check: (ended = false) => {
+      if (ended || !isAwaited())
+        start.resolve();
+    }
+  };
+}
+async function leave(session, view, { start, connection }) {
+  await start.passed();
+  if (connection.isDown())
+    throw new Error("The connection to Hermes is down.");
+  const { turn, own } = view.written();
+  if (turn === "running" && own) {
+    await session.interrupt();
+    view.show(withoutWaits(view.written()));
+  }
+  await session.leave();
+  view.show(emptyView);
 }
 function answersIn(session, view) {
   const attempt = async (answer) => {
@@ -4665,37 +4780,62 @@ function answersIn(session, view) {
       await session.answer(approval, choice);
       return (now) => withoutApproval(now, approval.id);
     }),
-    answerConnection: (connection, reply) => attempt(async () => {
-      const isWaiting = await session.answerConnection(connection, reply);
-      return (now) => isWaiting ? now : withoutConnection(now, connection.id);
+    answerAppConnection: (appConnection, reply) => attempt(async () => {
+      const isWaiting = await session.answerAppConnection(appConnection, reply);
+      return (now) => isWaiting ? now : withoutAppConnection(now, appConnection.id);
     })
+  };
+}
+function hearGateway(session, view, { gateway, connection, attempt, questioner }) {
+  const open = () => {
+    attempt(async () => {
+      view.show(await session.resume());
+    }, fail);
+  };
+  const stopEvents = gateway.onEvent("*", (event) => {
+    if (event.type === "session.replay_gap" && session.owns(event))
+      open();
+    else
+      questioner.hear(event);
+  });
+  const stopConnection = connection.follow({
+    onLost: () => {
+      session.letGo();
+      view.silence();
+      view.show(disconnect(view.written()));
+    },
+    onOpen: (wasLost) => {
+      if (wasLost || !session.isOpen())
+        open();
+    }
+  });
+  open();
+  return () => {
+    stopEvents();
+    stopConnection();
   };
 }
 function createConversation(profile, gateway, sessions, output) {
   const session = createProfileSession(profile, gateway, sessions);
+  const connection = createConnection(gateway.state);
   const inOrder = createQueue2();
   let changed;
-  const view = createSpokenView(profile, output, () => changed?.());
+  const view = createSpokenView(profile, output, () => {
+    changed?.();
+    start.check();
+  });
+  const start = createStart(view.written);
   const questioner = createQuestioner(session, view);
   const attempt = async (call, failed) => {
     try {
       return await inOrder(call);
     } catch (error) {
-      view.show(failed(view.written(), error));
+      if (connection.isDown())
+        connection.lose();
+      else
+        view.show(failed(view.written(), error));
       return;
     }
-  };
-  const open = async () => {
-    view.show(await session.resume());
-  };
-  const leave = async () => {
-    await session.leave();
-    view.show(emptyView);
-  };
-  const sendNow = async (text) => {
-    if (!session.isOpen())
-      await open();
-    return deliver(text, session, view);
   };
   return {
     profile,
@@ -4703,23 +4843,23 @@ function createConversation(profile, gateway, sessions, output) {
     follow: (onChange) => {
       changed = onChange;
       output.speaker.unlock();
-      const stopHearing = gateway.onEvent("*", questioner.hear);
-      attempt(open, fail);
+      const stopHearing = hearGateway(session, view, { gateway, connection, attempt, questioner });
       return () => {
         changed = undefined;
         stopHearing();
+        start.check(true);
         view.silence();
       };
     },
     send: async (text) => {
       output.speaker.unlock();
       view.silence();
-      const taken = await attempt(() => sendNow(text), fail);
+      const taken = await attempt(() => deliver(text, session, view), fail);
       return taken ?? false;
     },
     startNew: async () => {
       view.silence();
-      await attempt(leave, failWithinTurn);
+      await attempt(() => leave(session, view, { start, connection }), failWithinTurn);
     },
     interrupt: () => interrupt(session, { view, output, attempt }),
     ...answersIn(session, view),
@@ -78963,7 +79103,7 @@ var companionsStyles = [
   thinkingKeyframes,
   approvalStyles,
   questionStyles,
-  connectionStyles
+  appConnectionStyles
 ].join(`
 `);
 

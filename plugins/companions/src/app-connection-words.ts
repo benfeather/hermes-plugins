@@ -1,5 +1,5 @@
-import type { ConnectionTarget } from './connection.ts'
-import { stepOf } from './connection.ts'
+import type { AppConnectionTarget } from './app-connection.ts'
+import { stepOf } from './app-connection.ts'
 
 const VERBS: Readonly<Record<string, string>> = {
   authorize: 'Sign in to',
@@ -28,7 +28,7 @@ const STATES: Readonly<Record<string, string>> = {
  * @param target - The app.
  * @returns The words its title follows.
  */
-export function verbOf({ action }: ConnectionTarget): string {
+export function verbOf({ action }: AppConnectionTarget): string {
   return VERBS[action] ?? 'Connect'
 }
 
@@ -37,7 +37,7 @@ export function verbOf({ action }: ConnectionTarget): string {
  * @param target - The app.
  * @returns The words, with what Hermes says of it.
  */
-export function progressOf(target: ConnectionTarget): string {
+export function progressOf(target: AppConnectionTarget): string {
   const step = stepOf(target)
   if (step === 'open') return 'Sign in on the page that opens in a new tab, then come back here'
   if (step === 'work') return target.state === 'pending' ? 'Getting its sign-in page…' : 'Working…'

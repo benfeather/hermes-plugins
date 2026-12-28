@@ -109,6 +109,14 @@ declare module '@hermes/plugin-sdk' {
 
   /** The app-wide helpers a plugin may call. */
   export const host: {
+    readonly state: {
+      /** The state of the Webapp's socket to the gateway: `idle`, `connecting`, `open`, `closed` or `error`. */
+      readonly gateway: {
+        readonly get: () => string
+        /** Hears each later change, until the disposer it returns runs. */
+        readonly listen: (listener: (state: string) => void) => () => void
+      }
+    }
     /** Opens a path of the Webapp's hash router, as `/memory?tab=sessions`. */
     readonly navigate: (path: string) => void
     /** Calls a gateway JSON-RPC method. It rejects with the gateway's `code` on the error. */

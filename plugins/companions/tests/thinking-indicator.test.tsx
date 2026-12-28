@@ -80,7 +80,7 @@ it('has none while listening', () => {
     interrupt: () => Promise.resolve(),
     answer: () => Promise.resolve(),
     answerQuestion: () => Promise.resolve(),
-    answerConnection: () => Promise.resolve(),
+    answerAppConnection: () => Promise.resolve(),
     listen: () => {},
   }
   const controls = (state: State) => (

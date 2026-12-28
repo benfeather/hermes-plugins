@@ -3,7 +3,7 @@ import { fakeGateway } from '@hermes-plugins/ui/testing/gateway'
 import type { FakeGateway, Payload } from '@hermes-plugins/ui/testing/gateway'
 
 /** The stand-in gateway, whose turns can also wait for the user to connect apps. */
-export interface ConnectingGateway extends FakeGateway {
+export interface AppConnectionGateway extends FakeGateway {
   /** Asks the user to connect apps, or which ones, with an event. */
   readonly askToConnect: (id: string, request: Payload) => void
   /** Moves an app of the open request on, and says so. An app it does not name says so alone. */
@@ -86,7 +86,7 @@ function respond(waits: Waits, gateway: FakeGateway, params: Payload): unknown {
  * Creates a gateway with no sessions, whose turns can ask the user to connect apps.
  * @returns The gateway.
  */
-export function connectingGateway(): ConnectingGateway {
+export function appConnectionGateway(): AppConnectionGateway {
   const gateway = fakeGateway()
   const waits: Waits = { open: undefined, replies: [] }
   return {

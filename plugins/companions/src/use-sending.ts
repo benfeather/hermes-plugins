@@ -1,9 +1,9 @@
 import { useState } from 'react'
 
-import type { ConnectionReply } from './connection.ts'
+import type { AppConnectionReply } from './app-connection.ts'
 
 /** Takes a reply, and resolves once Hermes has it or the page shows why not. */
-export type OnReply = (reply: ConnectionReply) => Promise<void>
+export type OnReply = (reply: AppConnectionReply) => Promise<void>
 
 /**
  * Tells while a reply is on its way, so that it is not sent twice.

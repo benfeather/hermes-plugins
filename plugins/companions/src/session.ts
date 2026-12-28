@@ -1,14 +1,15 @@
 import type { GatewayEvent, host } from '@hermes/plugin-sdk'
 
 import type { CurrentSessions } from './current-sessions.ts'
+import type { AppConnection, AppConnectionReply } from './app-connection.ts'
 import type { Approval } from './approval.ts'
-import type { Connection, ConnectionReply } from './connection.ts'
+import { createSubmissionId, runsOwnTurn } from './own-turns.ts'
 import type { Question } from './question.ts'
 import { parseTranscript, stringOf } from './transcript.ts'
 import type { Row } from './transcript.ts'
 import { emptyView, isQuestionCall, withQuestions } from './turn.ts'
 import type { ConversationView } from './turn.ts'
-import { openApprovals, openCalls, openConnection, openQuestions } from './waiting-turn.ts'
+import { openApprovals, openCalls, openAppConnection, openQuestions } from './waiting-turn.ts'
 
 /** The Webapp's connection to the gateway. */
 export type Gateway = Pick<typeof host, 'request' | 'onEvent'>
@@ -29,6 +30,8 @@ export interface ProfileSession {
   readonly interrupt: () => Promise<void>
   /** Answers a tool call that waits for the user's permission. */
   readonly answer: (approval: Approval, choice: string) => Promise<void>
+  /** Lets go of the live session, which is then opened again before its next use. */
+  readonly letGo: () => void
   /** Reads the questions the open session waits for, which it stays open for. */
   readonly questions: () => Promise<readonly Question[]>
   /**
@@ -39,7 +42,10 @@ export interface ProfileSession {
   /**
    * Answers a request to connect apps. It resolves to whether Hermes still waits for more of them.
    */
-  readonly answerConnection: (connection: Connection, reply: ConnectionReply) => Promise<boolean>
+  readonly answerAppConnection: (
+    appConnection: AppConnection,
+    reply: AppConnectionReply,
+  ) => Promise<boolean>
   /** Leaves the session, so the next message starts another. */
   readonly leave: () => Promise<void>
 }
@@ -49,6 +55,16 @@ const NOT_FOUND: ReadonlySet<unknown> = new Set([4001, 4007])
 
 function isNotFound(error: unknown): boolean {
   return error instanceof Error && 'code' in error && NOT_FOUND.has(error.code)
+}
+
+// The server built into the Webapp refuses the ID before it does anything with the message
+function isIdRefused(error: unknown): boolean {
+  return (
+    error instanceof Error &&
+    'code' in error &&
+    error.code === 4000 &&
+    error.message.includes('submission_id')
+  )
 }
 
 function record(value: unknown): Row {
@@ -78,8 +94,9 @@ function viewOf(resumed: Row): ConversationView {
     entries: [...entries, ...calls],
     state: 'thinking',
     turn: 'running',
+    own: runsOwnTurn(resumed),
     approvals: openApprovals(resumed),
-    connection: openConnection(resumed),
+    appConnection: openAppConnection(resumed),
     isMissingQuestions: questions.length === 0 && calls.some((call) => isQuestionCall(call)),
   }
 }
@@ -89,6 +106,30 @@ function answerTo({ id, jobs }: Approval, choice: string, liveId: string | undef
   const answer = { session_id: liveId, request_id: id, choice }
   if (jobs.length === 0 || choice === 'deny') return answer
   return { ...answer, include: jobs.map(({ index }) => index) }
+}
+
+// The session is recorded before its first message, since Hermes' hooks look it up in that turn
+async function create(
+  profile: string,
+  gateway: Gateway,
+  sessions: CurrentSessions,
+): Promise<string> {
+  const created = record(await gateway.request('session.create', { profile }))
+  await sessions.write(profile, idOf(created, 'stored_session_id'))
+  return idOf(created, 'session_id')
+}
+
+async function submitTo(gateway: Gateway, liveId: string, text: string): Promise<void> {
+  // `queued` makes a turn of its own of a message that arrives before the interrupted one has
+  // ended, where Hermes would otherwise fold it into that one as a correction
+  const message = { session_id: liveId, text, queued: true }
+  try {
+    const submission = { ...message, submission_id: createSubmissionId() }
+    await gateway.request('prompt.submit', submission)
+  } catch (error) {
+    if (!isIdRefused(error)) throw error
+    await gateway.request('prompt.submit', message)
+  }
 }
 
 async function readQuestions(
@@ -101,12 +142,12 @@ async function readQuestions(
 }
 
 // The gateway's code for a request to connect apps that is over
-const CONNECTION_OVER = 4004
+const APP_CONNECTION_OVER = 4004
 
 async function replyTo(
   gateway: Gateway,
-  { id: op_id }: Connection,
-  reply: ConnectionReply,
+  { id: op_id }: AppConnection,
+  reply: AppConnectionReply,
   owned: Row,
 ): Promise<boolean> {
   try {
@@ -117,7 +158,8 @@ async function replyTo(
     const params = { ...owned, op_id, result: reply.result }
     return record(await gateway.request('connection.respond', params))['settled'] !== true
   } catch (error) {
-    if (error instanceof Error && 'code' in error && error.code === CONNECTION_OVER) return false
+    if (error instanceof Error && 'code' in error && error.code === APP_CONNECTION_OVER)
+      return false
     throw error
   }
 }
@@ -126,7 +168,7 @@ function answersOf(
   profile: string,
   gateway: Gateway,
   live: () => string | undefined,
-): Pick<ProfileSession, 'answer' | 'answerQuestion' | 'answerConnection'> {
+): Pick<ProfileSession, 'answer' | 'answerQuestion' | 'answerAppConnection'> {
   return {
     answer: async (approval, choice) => {
       await gateway.request('approval.respond', answerTo(approval, choice, live()))
@@ -142,9 +184,9 @@ function answersOf(
       const { status } = record(await gateway.request('clarify.lock', params))
       return status !== 'expired'
     },
-    answerConnection: (connection, reply) => {
+    answerAppConnection: (appConnection, reply) => {
       const owner = { type: 'session', session_id: live() }
-      return replyTo(gateway, connection, reply, { profile, owner })
+      return replyTo(gateway, appConnection, reply, { profile, owner })
     },
   }
 }
@@ -178,17 +220,9 @@ export function createProfileSession(
       throw error
     }
   }
-  // The session is recorded before its first message, since Hermes' hooks look it up in that turn
-  const create = async (): Promise<string> => {
-    const created = record(await gateway.request('session.create', { profile }))
-    await sessions.write(profile, idOf(created, 'stored_session_id'))
-    return idOf(created, 'session_id')
-  }
   const submit = async (text: string): Promise<void> => {
-    liveId ??= await create()
-    // `queued` makes a turn of its own of a message that arrives before the interrupted one has
-    // ended, where Hermes would otherwise fold it into that one as a correction
-    await gateway.request('prompt.submit', { session_id: liveId, text, queued: true })
+    liveId ??= await create(profile, gateway, sessions)
+    await submitTo(gateway, liveId, text)
   }
 
   return {
@@ -213,6 +247,9 @@ export function createProfileSession(
     },
     ...answersOf(profile, gateway, () => liveId),
     questions: () => readQuestions(profile, gateway, sessions),
+    letGo: () => {
+      liveId = undefined
+    },
     leave: async () => {
       await sessions.write(profile, undefined)
       liveId = undefined

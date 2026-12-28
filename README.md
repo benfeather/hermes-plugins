@@ -2,6 +2,32 @@
 
 Plugins for the [Hermes agent](https://github.com/NousResearch/hermes-agent).
 
+## edge-tts-stream
+
+`edge-tts-stream` decodes Microsoft Edge speech as it arrives and sends 24 kHz mono PCM to Hermes. Each sentence goes to Microsoft's online speech service. The plugin needs Python 3.11 or newer, `edge-tts` and PyAV (`av`) in Hermes' Python environment.
+
+```sh
+hermes plugins install benfeather/hermes-plugins#plugins/edge-tts-stream --no-enable
+hermes plugins enable edge-tts-stream
+```
+
+Merge these keys into your Hermes config and restart Hermes. Setting only the streaming provider leaves your file and attachment provider in place.
+
+```yaml
+tts:
+  streaming:
+    provider: edge-tts-stream
+plugins:
+  entries:
+    edge-tts-stream:
+      settings:
+        voice: en-IE-EmilyNeural
+        rate: '+10%'
+        pitch: '+15Hz'
+```
+
+The defaults are `en-US-AriaNeural`, `+0%` and `+0Hz`. Use signed percentages for rate and signed Hz for pitch. To use the same plugin for MP3 files, also set `tts.provider` to `edge-tts-stream`.
+
 ## wiki-browser
 
 `wiki-browser` adds a read-only **Wiki** page to the Hermes Webapp. The page lists the Markdown notes committed to a Git checkout of your wiki and renders them, following `[[wikilinks]]` and relative links between notes. It shows only what is committed on `HEAD`. Drafts, hidden folders such as `.obsidian/`, symlinks, and files other than Markdown stay out of the page.
@@ -274,6 +300,7 @@ plugins/companions/scripts/stage-check.sh
 | `approval-check.sh`     | A tool call that needs permission waits for your answer, and obeys it                               |
 | `clarify-check.sh`      | A question of the agent's, alone or in a set, waits for your answer, and gets it                    |
 | `connect-check.sh`      | An app the agent asks to connect waits for you, takes its key or sign-in, and can be skipped        |
+| `connection-check.sh`   | The page says when the connection to Hermes is lost, and catches up once it is back                 |
 | `speech-check.sh`       | The reply is said in order, the mouth moves only while it is heard, and a message cuts it off       |
 | `first-audio.sh`        | The first sound comes before the reply is complete. It prints both times                            |
 | `mic-check.sh`          | A spoken question is transcribed, sent and answered, and silence sends nothing                      |
