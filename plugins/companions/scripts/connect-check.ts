@@ -2,22 +2,18 @@
 // window of the user's would, on the Webapp's own socket.
 interface Asked {
   readonly socket: WebSocket
-  readonly sessionId: unknown
-  readonly opId: unknown
+  /** What OPENED matched: the whole, the session's ID and the request's. */
+  readonly found: RegExpExecArray
 }
 
 let asked: Asked | undefined
 
-const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
-  typeof value === 'object' && value !== null
+const OPENED = /"type":"connection\.request","session_id":"([^"]+)","payload":\{"op_id":"([^"]+)"/u
 
 const followed = new WeakSet<WebSocket>()
 const hear = (socket: WebSocket, data: unknown): void => {
-  const frame: unknown = typeof data === 'string' ? JSON.parse(data) : undefined
-  const params = isRecord(frame) ? frame['params'] : undefined
-  if (!isRecord(params) || params['type'] !== 'connection.request') return
-  const { session_id: sessionId, payload } = params
-  if (isRecord(payload)) asked = { socket, sessionId, opId: payload['op_id'] }
+  const found = OPENED.exec(String(data))
+  if (found !== null) asked = { socket, found }
 }
 
 const send = Reflect.get(WebSocket.prototype, 'send')
@@ -35,7 +31,8 @@ const connectCheck = {
   /** Ends the last wait that opened. */
   endElsewhere: (): void => {
     if (asked === undefined) throw new Error('No app was asked for.')
-    const { socket, sessionId, opId } = asked
+    const { socket, found } = asked
+    const [, sessionId, opId] = found
     const params = {
       op_id: opId,
       owner: { type: 'session', session_id: sessionId },
