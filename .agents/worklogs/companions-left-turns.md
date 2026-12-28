@@ -29,4 +29,9 @@ Decisions:
 
 Outside the first owned files, with the orchestrator's yes, add-only: `packages/ui/src/plugin-sdk.d.ts`, `packages/ui/tests/support/gateway.ts`, `packages/ui/tests/support/plugin-sdk.tsx`.
 
-Next: the gate, then `chat-check.sh`, `turn-check.sh`, `approval-check.sh`. `mic-check.sh` waits for the mute fix on `main`.
+## Checkpoint 3: `origin/main` (`e8ecf53`) merged, all done
+
+- New conversation withdraws a waiting question too. The claim in `clarify-check.sh` was seen red on the bundle of `main`, green on this one.
+- Green on the merged code: `clarify` (33 claims), `chat` (23), `turn` (16), `approval` (19), `connection` (9), `mic` (19).
+
+Next: nothing. The stack is down.
