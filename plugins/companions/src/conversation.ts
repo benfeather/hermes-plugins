@@ -1,12 +1,14 @@
 import type { Approval } from './approval.ts'
+import { createConnection } from './connection.ts'
+import type { Connection, WatchedGateway } from './connection.ts'
 import type { CurrentSessions } from './current-sessions.ts'
 import { createProfileSession } from './session.ts'
-import type { Gateway, ProfileSession } from './session.ts'
+import type { ProfileSession } from './session.ts'
 import { createSpokenView } from './speech/spoken-view.ts'
 import type { Address } from './speech/spoken-view.ts'
 import type { SpeechOutput, SpokenView } from './speech/spoken-view.ts'
 import type { Said } from './transcript.ts'
-import { emptyView, fail, failWithinTurn, send, withoutApproval } from './turn.ts'
+import { disconnect, emptyView, fail, failWithinTurn, send, withoutApproval } from './turn.ts'
 import type { ConversationView } from './turn.ts'
 
 /**
@@ -20,7 +22,8 @@ export interface Conversation {
   readonly view: () => ConversationView
   /**
    * Opens the current session, if there is one, and hears each change of the view until the function
-   * it returns runs. The session carries on in Hermes after that, unheard.
+   * it returns runs. The session carries on in Hermes after that, unheard. A lost connection is the
+   * view's `error` until the session is read again, once the connection is back.
    */
   readonly follow: (onChange: () => void) => () => void
   /**
@@ -131,9 +134,20 @@ function createStart(view: () => ConversationView): Start {
   }
 }
 
-async function leave(session: ProfileSession, view: SpokenView, start: Start): Promise<void> {
+interface Leaving {
+  readonly start: Start
+  readonly connection: Connection
+}
+
+async function leave(
+  session: ProfileSession,
+  view: SpokenView,
+  { start, connection }: Leaving,
+): Promise<void> {
   // Hermes has nothing to interrupt before the turn starts, which it would then do unseen
   await start.passed()
+  // Nobody knows what the session still runs
+  if (connection.isDown()) throw new Error('The connection to Hermes is down.')
   const { turn, own } = view.written()
   if (turn === 'running' && own) {
     await session.interrupt()
@@ -156,6 +170,46 @@ async function answer(
   }
 }
 
+interface Hearing {
+  readonly gateway: WatchedGateway
+  readonly connection: Connection
+  readonly attempt: Attempt
+}
+
+// Opens the session, and again whenever some of its events may have gone unheard
+function hearGateway(
+  session: ProfileSession,
+  view: SpokenView,
+  { gateway, connection, attempt }: Hearing,
+): () => void {
+  const open = (): void => {
+    void attempt(async () => {
+      view.show(await session.resume())
+    }, fail)
+  }
+  const stopEvents = gateway.onEvent('*', (event) => {
+    if (!session.owns(event)) return
+    // The Webapp says so of a session whose events Hermes could not repeat after a drop
+    if (event.type === 'session.replay_gap') open()
+    else view.hear(event)
+  })
+  const stopConnection = connection.follow({
+    onLost: () => {
+      session.letGo()
+      view.silence()
+      view.show(disconnect(view.written()))
+    },
+    onOpen: (wasLost) => {
+      if (wasLost || !session.isOpen()) open()
+    },
+  })
+  open()
+  return () => {
+    stopEvents()
+    stopConnection()
+  }
+}
+
 /**
  * Creates a profile's conversation, which opens once it is followed.
  * @param profile - The profile's name.
@@ -166,11 +220,12 @@ async function answer(
  */
 export function createConversation(
   profile: string,
-  gateway: Gateway,
+  gateway: WatchedGateway,
   sessions: CurrentSessions,
   output: SpeechOutput,
 ): Conversation {
   const session = createProfileSession(profile, gateway, sessions)
+  const connection = createConnection(gateway.state)
   const inOrder = createQueue()
   let changed: (() => void) | undefined
   const view = createSpokenView(profile, output, () => {
@@ -183,13 +238,10 @@ export function createConversation(
     try {
       return await inOrder(call)
     } catch (error) {
-      view.show(failed(view.written(), error))
+      if (connection.isDown()) connection.lose()
+      else view.show(failed(view.written(), error))
       return undefined
     }
-  }
-
-  const open = async (): Promise<void> => {
-    view.show(await session.resume())
   }
 
   return {
@@ -198,10 +250,7 @@ export function createConversation(
     follow: (onChange) => {
       changed = onChange
       output.speaker.unlock()
-      const stopHearing = gateway.onEvent('*', (event) => {
-        if (session.owns(event)) view.hear(event)
-      })
-      void attempt(open, fail)
+      const stopHearing = hearGateway(session, view, { gateway, connection, attempt })
       return () => {
         changed = undefined
         stopHearing()
@@ -218,7 +267,7 @@ export function createConversation(
     },
     startNew: async () => {
       view.silence()
-      await attempt(() => leave(session, view, start), failWithinTurn)
+      await attempt(() => leave(session, view, { start, connection }), failWithinTurn)
     },
     interrupt: () => interrupt(session, { view, output, attempt }),
     answer: (approval, choice) => answer(session, view, approval, choice),

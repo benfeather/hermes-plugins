@@ -31,7 +31,10 @@ export interface StoredSession {
 }
 
 /** The stand-in: what the page calls, and what a test plays and reads. */
-export interface FakeGateway extends Pick<typeof host, 'request' | 'onEvent'> {
+export interface FakeGateway extends Pick<typeof host, 'request' | 'onEvent' | 'state'> {
+  /** Cuts the connection: calls fail and events go unheard, while what runs in Hermes runs on. */
+  readonly disconnect: () => void
+  readonly reconnect: () => void
   /** Sends an event of the session that last took a message or was opened. */
   readonly emit: (type: string, payload?: Payload) => void
   /** Streams a piece of the running turn's reply. */
@@ -56,10 +59,51 @@ export interface FakeGateway extends Pick<typeof host, 'request' | 'onEvent'> {
   readonly stored: () => readonly StoredSession[]
 }
 
+interface Connection {
+  state: string
+  readonly listeners: Set<(state: string) => void>
+}
+
+function moveTo(connection: Connection, state: string): void {
+  connection.state = state
+  for (const listener of connection.listeners) listener(state)
+}
+
+async function reach({ state }: Connection): Promise<void> {
+  await Promise.resolve()
+  if (state !== 'open') throw new Error('gateway not connected')
+}
+
+function connectionOf(
+  connection: Connection,
+): Pick<FakeGateway, 'state' | 'disconnect' | 'reconnect'> {
+  return {
+    state: {
+      gateway: {
+        get: () => connection.state,
+        listen: (listener) => {
+          connection.listeners.add(listener)
+          return () => {
+            connection.listeners.delete(listener)
+          }
+        },
+      },
+    },
+    disconnect: () => {
+      moveTo(connection, 'closed')
+    },
+    reconnect: () => {
+      moveTo(connection, 'connecting')
+      moveTo(connection, 'open')
+    },
+  }
+}
+
 interface State {
   readonly sessions: Session[]
   readonly listeners: Set<readonly [type: string, listener: Listener]>
   readonly answers: Answer[]
+  readonly connection: Connection
   made: number
   latest: Session | undefined
 }
@@ -70,6 +114,7 @@ function refusal(message: string, code: number): Error {
 
 function emitTo(state: State, session: Session, type: string, payload: Payload = {}): void {
   if (session.liveId === undefined) throw new Error('The session is not live.')
+  if (state.connection.state !== 'open') return
   const event = { type, session_id: session.liveId, payload }
   for (const [heard, listener] of state.listeners) {
     if (heard === '*' || heard === type) listener(event)
@@ -219,6 +264,7 @@ export function fakeGateway(): FakeGateway {
     sessions: [],
     listeners: new Set(),
     answers: [],
+    connection: { state: 'open', listeners: new Set() },
     made: 0,
     latest: undefined,
   }
@@ -226,7 +272,7 @@ export function fakeGateway(): FakeGateway {
   const failures = new Map<string, string>()
   return {
     request: async (method, params = {}) => {
-      await Promise.resolve()
+      await reach(state.connection)
       const failure = failures.get(method)
       if (failures.delete(method)) throw refusal(failure ?? '', 5000)
       const run = methods[method]
@@ -241,6 +287,7 @@ export function fakeGateway(): FakeGateway {
       }
     },
     ...eventsOf(state),
+    ...connectionOf(state.connection),
     say: (text) => {
       const session = latestOf(state)
       if (session.said !== undefined) session.said += text

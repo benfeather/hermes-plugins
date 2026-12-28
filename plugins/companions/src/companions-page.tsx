@@ -8,7 +8,7 @@ import { ConfiguredStage } from './configured-stage.tsx'
 import type { ConfiguredStageProps } from './configured-stage.tsx'
 import type { CurrentSessions } from './current-sessions.ts'
 import { parseProfiles } from './profiles.ts'
-import type { Gateway } from './session.ts'
+import type { WatchedGateway } from './connection.ts'
 import type { CreateStage } from './stage/stage.ts'
 import { useConversation } from './use-conversation.ts'
 import type { SpeechOutput } from './use-conversation.ts'
@@ -18,7 +18,7 @@ export interface CompanionsPageProps {
   /** Resolves to Hermes' profile list, as its parsed JSON. */
   readonly listProfiles: () => Promise<unknown>
   readonly createStage: CreateStage
-  readonly gateway: Gateway
+  readonly gateway: WatchedGateway
   readonly sessions: CurrentSessions
   readonly companions: CompanionStore
   /** What the companion's replies are said aloud with. */

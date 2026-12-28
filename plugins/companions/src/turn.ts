@@ -149,6 +149,16 @@ export function hear(view: ConversationView, event: GatewayEvent): ConversationV
 }
 
 /**
+ * Shows that the connection to Hermes was lost, whatever has become of the turn there.
+ * @param view - The conversation when it was lost.
+ * @returns The conversation, idle, with nothing for the user to answer.
+ */
+export function disconnect(view: ConversationView): ConversationView {
+  const error = 'The connection to Hermes was lost. This conversation catches up once it is back.'
+  return { ...endTurn(view), error }
+}
+
+/**
  * Adds the user's message, and awaits the turn it starts.
  * @param view - The conversation before the message.
  * @param said - The message's entry.

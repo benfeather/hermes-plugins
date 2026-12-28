@@ -28,6 +28,8 @@ export interface ProfileSession {
   readonly interrupt: () => Promise<void>
   /** Answers a tool call that waits for the user's permission. */
   readonly answer: (approval: Approval, choice: string) => Promise<void>
+  /** Lets go of the live session, which is then opened again before its next use. */
+  readonly letGo: () => void
   /** Leaves the session, so the next message starts another. */
   readonly leave: () => Promise<void>
 }
@@ -85,6 +87,17 @@ function answerTo({ id, jobs }: Approval, choice: string, liveId: string | undef
   return { ...answer, include: jobs.map(({ index }) => index) }
 }
 
+// The session is recorded before its first message, since Hermes' hooks look it up in that turn
+async function create(
+  profile: string,
+  gateway: Gateway,
+  sessions: CurrentSessions,
+): Promise<string> {
+  const created = record(await gateway.request('session.create', { profile }))
+  await sessions.write(profile, idOf(created, 'stored_session_id'))
+  return idOf(created, 'session_id')
+}
+
 async function submitTo(gateway: Gateway, liveId: string, text: string): Promise<void> {
   // `queued` makes a turn of its own of a message that arrives before the interrupted one has
   // ended, where Hermes would otherwise fold it into that one as a correction
@@ -127,14 +140,8 @@ export function createProfileSession(
       throw error
     }
   }
-  // The session is recorded before its first message, since Hermes' hooks look it up in that turn
-  const create = async (): Promise<string> => {
-    const created = record(await gateway.request('session.create', { profile }))
-    await sessions.write(profile, idOf(created, 'stored_session_id'))
-    return idOf(created, 'session_id')
-  }
   const submit = async (text: string): Promise<void> => {
-    liveId ??= await create()
+    liveId ??= await create(profile, gateway, sessions)
     await submitTo(gateway, liveId, text)
   }
 
@@ -160,6 +167,9 @@ export function createProfileSession(
     },
     answer: async (approval, choice) => {
       await gateway.request('approval.respond', answerTo(approval, choice, liveId))
+    },
+    letGo: () => {
+      liveId = undefined
     },
     leave: async () => {
       await sessions.write(profile, undefined)

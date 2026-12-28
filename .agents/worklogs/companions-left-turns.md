@@ -11,12 +11,22 @@ Done: New conversation interrupts the page's own turn before it leaves, and stay
 - A turn that is only queued cannot be interrupted, so `startNew` waits for its start.
 - `turn-check.sh` first waited for `talking`, which on a loaded machine comes after a short reply has ended. The slow model now has a long reply, "at length".
 
-## #62: reproduced, not fixed
+## Checkpoint 2: #62 done
 
-Container stopped mid-reply: the page stays `thinking`, also after Hermes is back. Socket dropped alone (`host.getGateway().invalidate()`): the Webapp reconnects in 0.3 s and replays, so nothing is lost.
+Done: the page says that the connection was lost, goes idle, and reads the session again once the connection is back. `src/connection.ts` watches it; unit tests in `tests/lost-connection.test.ts`; `connection-check.sh` seen red on the bundle of checkpoint 1 (5 claims failed), green on the new one (9 claims, 90 s).
 
-What the page can rely on, in `/opt/hermes` 1.1.1: `host.state.gateway` (`apps/desktop/src/sdk/index.ts:541`), a readonly nanostores atom of `$gatewayState` (`apps/desktop/src/store/session.ts:987`): `idle`, `connecting`, `open`, `closed`, `error` (`apps/shared/src/json-rpc-gateway.ts:19`). The Webapp's own composer reads the same atom (`apps/desktop/src/app/chat/composer/hooks/use-composer-connection.ts`).
+Relied on, in `/opt/hermes` 1.1.1:
 
-Plan: on `closed` or `error`, wait 2 s (a brief drop heals by itself), then silence, go idle and say so. On `open` after that, resume the session. Also resume on `session.replay_gap`.
+- `host.state.gateway` (`apps/desktop/src/sdk/index.ts:541`), a readonly nanostores atom of `$gatewayState` (`apps/desktop/src/store/session.ts:987`): `idle`, `connecting`, `open`, `closed`, `error` (`apps/shared/src/json-rpc-gateway.ts:19`). The Webapp's own composer reads the same atom (`apps/desktop/src/app/chat/composer/hooks/use-composer-connection.ts:63`).
+- `session.replay_gap`, which the Webapp's client emits when Hermes cannot repeat the events of a drop (`json-rpc-gateway.ts`, `applyReplayEpochs`). Covered by a unit test only.
 
-Next: needs `packages/ui` (outside the owned files): asked the orchestrator.
+Decisions:
+
+- A drop counts as lost after `LOST_AFTER_MS` (2 s), or at once when a call fails for it. The Webapp mends a short one in about 0.3 s and replays its events.
+- `idle` and `connecting` before the first open are not a loss.
+- New conversation is refused while the connection is down, since nobody can stop the turn then.
+- `Gateway` in `src/session.ts` stays as it was, since `scripts/marker-rates-stack.ts` builds one: `WatchedGateway` adds the state.
+
+Outside the first owned files, with the orchestrator's yes, add-only: `packages/ui/src/plugin-sdk.d.ts`, `packages/ui/tests/support/gateway.ts`, `packages/ui/tests/support/plugin-sdk.tsx`.
+
+Next: the gate, then `chat-check.sh`, `turn-check.sh`, `approval-check.sh`. `mic-check.sh` waits for the mute fix on `main`.

@@ -1,10 +1,14 @@
-// The page's half of chat-check.sh, turn-check.sh and approval-check.sh: reads Hermes back through its own API, which the
+// The page's half of chat-check.sh, turn-check.sh, approval-check.sh and connection-check.sh: reads Hermes back through its own API, which the
 // Webapp's session lists and chats use, and follows what the page shows.
 import type { host } from '@hermes/plugin-sdk'
 
 declare global {
   interface Window {
-    readonly __HERMES_PLUGIN_SDK__: { readonly host: typeof host }
+    readonly __HERMES_PLUGIN_SDK__: {
+      readonly host: typeof host & {
+        readonly getGateway: () => { readonly invalidate: (reason: string) => void }
+      }
+    }
   }
 }
 
@@ -71,6 +75,19 @@ const chatCheck = {
   listed: async (profile: string, id: string): Promise<boolean> => {
     const body = await getJson(`/api/profiles/sessions?${query(profile)}&limit=50`)
     return listOf(body, 'sessions').some((row) => row['id'] === id && row['profile'] === profile)
+  },
+  // Drops the Webapp's socket to the gateway, and keeps it from opening another for a while
+  drop: (forMs: number): void => {
+    const { __HERMES_PLUGIN_SDK__: sdk, WebSocket: Socket } = window
+    window.WebSocket = new Proxy(Socket, {
+      construct: () => {
+        throw new Error('The check keeps the connection down.')
+      },
+    })
+    sdk.host.getGateway().invalidate('connection-check')
+    setTimeout(() => {
+      window.WebSocket = Socket
+    }, forMs)
   },
   states: (): readonly string[] => states,
   watch: (): void => {

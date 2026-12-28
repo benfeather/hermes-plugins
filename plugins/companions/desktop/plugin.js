@@ -2970,6 +2970,50 @@ function parseProfiles(data) {
 // plugins/companions/src/use-conversation.ts
 import { useMemo as useMemo4, useSyncExternalStore } from "react";
 
+// plugins/companions/src/connection.ts
+var LOST_AFTER_MS = 2000;
+function createConnection(state) {
+  let listener;
+  let waiting;
+  let lost = false;
+  const stopWaiting = () => {
+    clearTimeout(waiting);
+    waiting = undefined;
+  };
+  const lose = () => {
+    stopWaiting();
+    lost = true;
+    listener?.onLost();
+  };
+  const isDown = () => lost || waiting !== undefined;
+  const hear = (now) => {
+    if (now === "open") {
+      const wasLost = lost;
+      stopWaiting();
+      lost = false;
+      listener?.onOpen(wasLost);
+    } else if ((now === "closed" || now === "error") && !isDown()) {
+      waiting = setTimeout(lose, LOST_AFTER_MS);
+    }
+  };
+  return {
+    follow: (next) => {
+      listener = next;
+      const stopHearing = state.gateway.listen(hear);
+      if (state.gateway.get() !== "open")
+        hear(state.gateway.get());
+      return () => {
+        stopHearing();
+        stopWaiting();
+        lost = false;
+        listener = undefined;
+      };
+    },
+    isDown,
+    lose
+  };
+}
+
 // plugins/companions/src/rows.ts
 function rowOf(value) {
   return typeof value === "object" && value !== null ? { ...value } : undefined;
@@ -3217,6 +3261,10 @@ function hear(view, event) {
   const heard = view.turn === "running" || payload["status"] === "error";
   return heard ? steps[event.type]?.(view, payload) ?? view : view;
 }
+function disconnect(view) {
+  const error = "The connection to Hermes was lost. This conversation catches up once it is back.";
+  return { ...endTurn(view), error };
+}
 function send(view, said) {
   const entries = [...withToolsEnded(view.entries), said];
   return { ...emptyView, entries, state: "thinking", turn: "awaited", own: true };
@@ -3289,6 +3337,11 @@ function answerTo({ id, jobs }, choice, liveId) {
     return answer;
   return { ...answer, include: jobs.map(({ index }) => index) };
 }
+async function create(profile, gateway, sessions) {
+  const created = record(await gateway.request("session.create", { profile }));
+  await sessions.write(profile, idOf(created, "stored_session_id"));
+  return idOf(created, "session_id");
+}
 async function submitTo(gateway, liveId, text) {
   const message = { session_id: liveId, text, queued: true };
   try {
@@ -3319,13 +3372,8 @@ function createProfileSession(profile, gateway, sessions) {
       throw error;
     }
   };
-  const create = async () => {
-    const created = record(await gateway.request("session.create", { profile }));
-    await sessions.write(profile, idOf(created, "stored_session_id"));
-    return idOf(created, "session_id");
-  };
   const submit = async (text) => {
-    liveId ??= await create();
+    liveId ??= await create(profile, gateway, sessions);
     await submitTo(gateway, liveId, text);
   };
   return {
@@ -3352,6 +3400,9 @@ function createProfileSession(profile, gateway, sessions) {
     },
     answer: async (approval, choice) => {
       await gateway.request("approval.respond", answerTo(approval, choice, liveId));
+    },
+    letGo: () => {
+      liveId = undefined;
     },
     leave: async () => {
       await sessions.write(profile, undefined);
@@ -3806,8 +3857,10 @@ function createStart(view) {
     }
   };
 }
-async function leave(session, view, start) {
+async function leave(session, view, { start, connection }) {
   await start.passed();
+  if (connection.isDown())
+    throw new Error("The connection to Hermes is down.");
   const { turn, own } = view.written();
   if (turn === "running" && own) {
     await session.interrupt();
@@ -3824,8 +3877,40 @@ async function answer(session, view, ...[approval, choice]) {
     view.show(failWithinTurn(view.written(), error));
   }
 }
+function hearGateway(session, view, { gateway, connection, attempt }) {
+  const open = () => {
+    attempt(async () => {
+      view.show(await session.resume());
+    }, fail);
+  };
+  const stopEvents = gateway.onEvent("*", (event) => {
+    if (!session.owns(event))
+      return;
+    if (event.type === "session.replay_gap")
+      open();
+    else
+      view.hear(event);
+  });
+  const stopConnection = connection.follow({
+    onLost: () => {
+      session.letGo();
+      view.silence();
+      view.show(disconnect(view.written()));
+    },
+    onOpen: (wasLost) => {
+      if (wasLost || !session.isOpen())
+        open();
+    }
+  });
+  open();
+  return () => {
+    stopEvents();
+    stopConnection();
+  };
+}
 function createConversation(profile, gateway, sessions, output) {
   const session = createProfileSession(profile, gateway, sessions);
+  const connection = createConnection(gateway.state);
   const inOrder = createQueue2();
   let changed;
   const view = createSpokenView(profile, output, () => {
@@ -3837,12 +3922,12 @@ function createConversation(profile, gateway, sessions, output) {
     try {
       return await inOrder(call);
     } catch (error) {
-      view.show(failed(view.written(), error));
+      if (connection.isDown())
+        connection.lose();
+      else
+        view.show(failed(view.written(), error));
       return;
     }
-  };
-  const open = async () => {
-    view.show(await session.resume());
   };
   return {
     profile,
@@ -3850,11 +3935,7 @@ function createConversation(profile, gateway, sessions, output) {
     follow: (onChange) => {
       changed = onChange;
       output.speaker.unlock();
-      const stopHearing = gateway.onEvent("*", (event) => {
-        if (session.owns(event))
-          view.hear(event);
-      });
-      attempt(open, fail);
+      const stopHearing = hearGateway(session, view, { gateway, connection, attempt });
       return () => {
         changed = undefined;
         stopHearing();
@@ -3870,7 +3951,7 @@ function createConversation(profile, gateway, sessions, output) {
     },
     startNew: async () => {
       view.silence();
-      await attempt(() => leave(session, view, start), failWithinTurn);
+      await attempt(() => leave(session, view, { start, connection }), failWithinTurn);
     },
     interrupt: () => interrupt(session, { view, output, attempt }),
     answer: (approval, choice) => answer(session, view, approval, choice),
