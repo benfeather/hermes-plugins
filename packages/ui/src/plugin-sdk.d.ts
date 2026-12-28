@@ -147,6 +147,13 @@ declare module '@hermes/plugin-sdk' {
 
   /** What the Webapp hands a plugin as it registers. */
   export interface PluginContext {
+    /** Adds a custom page to Settings → Plugins. */
+    readonly registerSettingsPage?: (page: {
+      readonly id: string
+      readonly title: string
+      readonly icon?: string
+      readonly render: () => ReactNode
+    }) => () => void
     /** Fetches a path under the plugin's own backend, resolving to its parsed JSON. */
     readonly rest: (
       path: string,

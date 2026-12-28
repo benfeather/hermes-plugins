@@ -6,6 +6,7 @@
 typeCheckingMode = "recommended"
 extraPaths = [
   "plugins/wiki-browser/dashboard",
+  "plugins/edge-tts-stream/dashboard",
   "plugins/honcho-browser/dashboard",
   "plugins/honcho-browser/tests",
   "plugins/companions/dashboard",

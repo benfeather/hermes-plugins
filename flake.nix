@@ -24,6 +24,7 @@
           ps.edge-tts
         ]);
       pythonTools = pkgs: [
+        pkgs.ffmpeg-headless
         pkgs.basedpyright
         pkgs.ruff
         (python pkgs)

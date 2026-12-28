@@ -1,6 +1,8 @@
 """Stream Edge MP3 frames to Hermes without waiting for a complete sentence file."""
 
 import asyncio
+import subprocess
+import tempfile
 from collections.abc import Generator, Iterator
 from pathlib import Path
 from typing import Protocol
@@ -9,10 +11,17 @@ from agent.tts_provider import TTSProvider
 from av import AudioResampler, CodecContext
 from edge_tts.communicate import Communicate
 from edge_tts.typing import TTSChunk
+from hermes_constants import reset_hermes_home_override, set_hermes_home_override
 from typing_extensions import override
 
 
+class Policy(Protocol):
+    def profile_home(self) -> str: ...
+
+
 class PluginContext(Protocol):
+    policy: Policy
+
     def get_config(self, key: str, default: str) -> str: ...
     def register_tts_provider(self, provider: TTSProvider) -> object: ...
 
@@ -22,22 +31,73 @@ class EdgeStream(TTSProvider):
     stream_sample_rate: int = 24000
 
     def __init__(self, ctx: PluginContext) -> None:
-        self.voice: str = ctx.get_config("voice", "en-US-AriaNeural")
-        self.rate: str = ctx.get_config("rate", "+0%")
-        self.pitch: str = ctx.get_config("pitch", "+0Hz")
+        self._ctx: PluginContext = ctx
+        self._home: str = ctx.policy.profile_home()
+
+    @property
+    @override
+    def voice_compatible(self) -> bool:
+        from gateway.session_context import get_session_env
+        from tools.tts_tool import wants_opus_voice
+
+        platform = get_session_env("HERMES_SESSION_PLATFORM", "").lower()
+        return platform == "discord" or wants_opus_voice(platform)
 
     @property
     @override
     def name(self) -> str:
         return "edge-tts-stream"
 
-    def _request(self, text: str) -> Communicate:
-        return Communicate(text, self.voice, rate=self.rate, pitch=self.pitch)
+    def _request(self, text: str) -> tuple[Communicate, str]:
+        # Streaming workers may have no ambient profile. Read the owner's current
+        # settings for each utterance so a dashboard save takes effect immediately.
+        token = set_hermes_home_override(self._home)
+        try:
+            get = self._ctx.get_config
+            return Communicate(
+                text,
+                get("voice", "en-US-AriaNeural"),
+                rate=get("rate", "+0%"),
+                pitch=get("pitch", "+0Hz"),
+                volume=get("volume", "+0%"),
+            ), get("output_format", "auto")
+        finally:
+            reset_hermes_home_override(token)
 
     @override
     def synthesize(self, text: str, output_path: str, **kwargs: object) -> str:
-        path = str(Path(output_path).with_suffix(".mp3"))
-        self._request(text).save_sync(path)
+        request, selected = self._request(text)
+        if selected == "auto":
+            selected = "ogg" if self.voice_compatible else kwargs.get("format", "mp3")
+        if selected == "opus":
+            selected = "ogg"
+        if selected not in ("ogg", "wav"):
+            path = str(Path(output_path).with_suffix(".mp3"))
+            request.save_sync(path)
+            return path
+        path = str(Path(output_path).with_suffix("." + selected))
+        codec = "libopus" if selected == "ogg" else "pcm_s16le"
+        with tempfile.TemporaryDirectory() as folder:
+            source = str(Path(folder) / "speech.mp3")
+            request.save_sync(source)
+            _ = subprocess.run(
+                [
+                    "ffmpeg",
+                    "-nostdin",
+                    "-loglevel",
+                    "error",
+                    "-y",
+                    "-i",
+                    source,
+                    "-c:a",
+                    codec,
+                    "-ac",
+                    "1",
+                    path,
+                ],
+                check=True,
+                timeout=30,
+            )
         return path
 
     @override
@@ -61,7 +121,8 @@ class EdgeStream(TTSProvider):
         # Hermes prefetches sentences concurrently. Each worker owns its socket and
         # decoder, and leaving the iterator early closes the async generator.
         with asyncio.Runner() as runner:
-            chunks = self._request(text).stream()
+            request, _ = self._request(text)
+            chunks = request.stream()
 
             async def next_chunk() -> TTSChunk | None:
                 return await anext(chunks, None)

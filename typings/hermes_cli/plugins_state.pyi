@@ -1,0 +1,3 @@
+def save_plugin_setting(
+    plugin_id: str, segments: tuple[str, ...], value: object
+) -> None: ...

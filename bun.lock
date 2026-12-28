@@ -45,6 +45,12 @@
         "@types/three": "^0.188.0",
       },
     },
+    "plugins/edge-tts-stream": {
+      "name": "edge-tts-stream",
+      "dependencies": {
+        "@hermes-plugins/ui": "workspace:*",
+      },
+    },
     "plugins/honcho-browser": {
       "name": "honcho-browser",
       "dependencies": {
@@ -420,6 +426,8 @@
     "detect-libc": ["detect-libc@2.1.2", "", {}, "sha512-Btj2BOOO83o3WyH59e8MgXsxEQVcarkUOpEYrubB0urwnN10yQ364rsiByU11nZlqWYZm05i/of7io4mzihBtQ=="],
 
     "dom-accessibility-api": ["dom-accessibility-api@0.5.16", "", {}, "sha512-X7BJ2yElsnOJ30pZF4uIIDfBEVgF4XEBxL9Bxhy6dnrm5hkzqmsWHGTiHqRiITNhMyFLyAiWndIJP7Z1NTteDg=="],
+
+    "edge-tts-stream": ["edge-tts-stream@workspace:plugins/edge-tts-stream"],
 
     "entities": ["entities@7.0.1", "", {}, "sha512-TWrgLOFUQTH994YUyl1yT4uyavY5nNB5muff+RtWaqNVCAK408b5ZnnbNAUEWLTCpum9w6arT70i1XdQ4UeOPA=="],
 
